@@ -181,7 +181,7 @@ object RoyalBroodProgression {
           .using(a => a.copy(royalBrood = None, daughterQueens = a.daughterQueens + u))
           .modify(_.statistics.daughterQueensMatured)
           .using(_.addValue(1))
-          .addMessage("A daughter queen has matured!")
+          .addEvent(EventLog.important("A daughter queen has matured!"))
       )
     else updated
   }

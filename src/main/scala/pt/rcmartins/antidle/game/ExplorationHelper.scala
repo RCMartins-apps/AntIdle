@@ -244,8 +244,13 @@ object ExplorationHelper {
             )
           )
         )
-        .addMessage(
-          s"${destination.name}: collected ${UINumbersUtils.prettyNumberStr(retained)} $key."
+        .addEvent(
+          EventLog.returned(
+            s"${destination.name}: collected ${UINumbersUtils.prettyNumberStr(retained)} $key.",
+            destination.id,
+            key,
+            "haul"
+          )
         )
       val discovered =
         if (RaidProgression.isRaid(destination))

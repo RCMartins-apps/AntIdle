@@ -276,7 +276,7 @@ object PopulationAging {
           Option.when(nextAges.pendingRepletes > 0L)(s"${nextAges.pendingRepletes} repletes")
         ).flatten.mkString(" and ")
         updated
-          .addMessage(s"Aging: $losses lost in the last minute.")
+          .addEvent(EventLog.loss(s"Aging: $losses lost in the last minute."))
           .modify(_.ants.ages)
           .using(_.copy(pendingWorkers = 0L, pendingScouts = 0L, pendingRepletes = 0L))
       } else updated

@@ -19,6 +19,6 @@ object UpgradeResearch {
     else
       UpgradeVisibility
         .reconcile(data.spendResources(upgrade.cost).copy(upgrades = data.upgrades.unlock(upgrade)))
-        .addMessage(s"Research completed: ${upgrade.title}.")
+        .addEvent(EventLog.important(s"Research completed: ${upgrade.title}."))
 
 }

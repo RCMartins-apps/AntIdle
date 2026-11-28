@@ -4,6 +4,7 @@ import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.game.{
   ChamberBonuses,
   DefaultWorkerAssignment,
+  EventLog,
   ExplorationProgression,
   PheromoneTrails,
   PopulationAging,
@@ -24,6 +25,7 @@ case class AllDataForSave(
     statistics: StatisticsData,
     messages: Seq[String],
     chamberCapacityBase: Option[ChamberBonuses.CapacityBase] = None,
+    events: Option[Seq[EventLog.Event]] = None,
 ) {
 
   def toAllData: AllData = {
@@ -37,7 +39,7 @@ case class AllDataForSave(
       upgrades = toUpgrades,
       exploration = exploration,
       statistics = statistics,
-      messages = messages,
+      events = events.filter(_.map(_.text) == messages).getOrElse(messages.map(EventLog.legacy)),
     )
     DefaultWorkerAssignment.normalize(
       UpgradeVisibility.reconcile(
@@ -98,6 +100,7 @@ object AllDataForSave {
       exploration = allData.exploration,
       statistics = allData.statistics,
       messages = allData.messages,
+      events = Option.when(allData.events.nonEmpty)(allData.events),
       chamberCapacityBase = ChamberBonuses.savedCapacityBase(allData),
     )
 
