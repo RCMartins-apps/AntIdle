@@ -4,6 +4,7 @@ from functools import partial
 from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from threading import Thread
+from pathlib import Path
 import os
 import shutil
 from playwright.sync_api import expect, sync_playwright
@@ -159,6 +160,36 @@ def check_timing_layout(page, width, url):
         if width <= 767 and not expanded:
             assert all(m['chips'] == measurements[0]['chips'] for m in measurements), (width, expanded, measurements)
         assert_fits(page, width)
+    fixture = copy.deepcopy(game)
+    fixture['ants'].update(workers=20 * UNIT, tasks=[[{'SugarCollector': {}}, 20 * UNIT]])
+    fixture['basicResources']['sugar']['amount'] = 1160 * UNIT
+    load_game(page, fixture)
+    page.clock.run_for(1000)
+    disclosure = sugar_row.locator('.resource-rate-disclosure')
+    header = disclosure.locator('summary')
+    rate = disclosure.locator('.resource-rate')
+    breakdown = disclosure.locator('.resource-rate-details')
+    expect(header.locator('.resource-icon-sugar')).to_be_visible()
+    expect(header.locator('.resource-amount')).to_be_visible()
+    expect(rate).to_contain_text('/s')
+    expect(breakdown).not_to_be_visible()
+    assert header.bounding_box()['height'] >= 44
+    rows = panel.locator('.resource-row').all()
+    gaps = [b.bounding_box()['y'] - (a.bounding_box()['y'] + a.bounding_box()['height'])
+            for a, b in zip(rows, rows[1:])]
+    assert all(-1 <= gap <= 4 for gap in gaps), gaps
+    header.focus()
+    page.keyboard.press('Enter')
+    expect(disclosure).to_have_attribute('open', '')
+    expect(breakdown).to_contain_text('Net')
+    assert breakdown.locator('.resource-rate-entry').count() > 0
+    assert_fits(page, width)
+    artifacts = os.environ.get('ANTIDLE_ARTIFACTS')
+    if width == 390 and artifacts:
+        Path(artifacts).mkdir(parents=True, exist_ok=True)
+        panel.screenshot(path=str(Path(artifacts) / 'resource-panel-open-390.png'))
+    header.locator('.resource-amount').click()
+    expect(breakdown).not_to_be_visible()
     print(f'PASS stable resource timing {width}px: repeated full/empty/zero and value-width changes preserve panel/chip geometry', flush=True)
 
 
