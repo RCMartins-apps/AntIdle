@@ -781,7 +781,14 @@ object MainForm {
 
     div(
       className := "row",
-      div(className := "settings-build col-12 px-3 py-2 small text-body-secondary", buildVersion),
+      div(
+        className := "settings-build col-12 px-3 py-2 small text-body-secondary",
+        buildVersion,
+        div(
+          className := "balance-version",
+          s"Balance ${pt.rcmartins.antidle.game.balance.BalanceIdentity.current}"
+        )
+      ),
       statisticsDiv,
       settingsButton(
         "Manual Save",

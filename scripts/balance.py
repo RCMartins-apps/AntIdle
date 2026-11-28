@@ -139,6 +139,7 @@ def main():
     subprocess.run(['node', str(bundle), str(output / 'config.json'), str(output)], cwd=ROOT, check=True)
     report = json.loads((output / 'report.json').read_text())
     report['provenance'] = dict(commit=command('git', 'rev-parse', 'HEAD'),
+        balanceId=report.pop('balanceId', None),
         sourceHash=source_hash(),
         configHash=hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
         node=command('node', '--version'), wallSeconds=round(time.monotonic() - started, 2), reusedBuild=args.skip_build)

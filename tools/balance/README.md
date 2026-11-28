@@ -109,7 +109,7 @@ All three saves are under `checkpoints/balanced-42/` in the generated report.
 - Starvation and aging deaths use the engine's permanent statistics. Event logs
   cap at 20,000 entries; total decision counts still include all actions. Samples
   adapt to roughly 5,000/run. Larger budgets/seeds still take CPU and disk space.
-- Provenance includes the commit, source hash, config hash, Node version and execution
+- Provenance includes the effective Workshop balance ID shown in Settings, the commit, source hash, simulator config hash, Node version and execution
   time. Commit custom configurations to make experiments reproducible. Reusing a
   bundle with `--skip-build` is convenient but may be stale after editing code.
 

@@ -11,7 +11,7 @@ object ChamberPricing {
   case class LinearCap(base: Long, perLevel: Long)
 
   object LinearCap {
-    implicit val decoder: JsonDecoder[LinearCap] = DeriveJsonDecoder.gen[LinearCap]
+    implicit val codec: JsonCodec[LinearCap] = DeriveJsonCodec.gen[LinearCap]
   }
 
   @jsonNoExtraFields
@@ -33,7 +33,7 @@ object ChamberPricing {
   }
 
   object Price {
-    implicit val decoder: JsonDecoder[Price] = DeriveJsonDecoder.gen[Price]
+    implicit val codec: JsonCodec[Price] = DeriveJsonCodec.gen[Price]
   }
 
   private val chambers =
@@ -90,7 +90,7 @@ object ChamberPricing {
   case class Definition(costs: Map[String, Price], bonuses: List[UpgradeBonus] = Nil)
 
   object Definition {
-    implicit val decoder: JsonDecoder[Definition] = DeriveJsonDecoder.gen[Definition]
+    implicit val codec: JsonCodec[Definition] = DeriveJsonCodec.gen[Definition]
   }
 
   private[balance] def load(json: String): Either[String, Map[String, Definition]] =
@@ -146,7 +146,7 @@ object ChamberPricing {
 
   private var scenarioDefinitions: Option[Map[String, Definition]] = None
 
-  private def prices: Map[String, Definition] = scenarioDefinitions.getOrElse(embedded)
+  private[balance] def prices: Map[String, Definition] = scenarioDefinitions.getOrElse(embedded)
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenarioDefinitions.isEmpty, "A chamber scenario catalog is already active")
