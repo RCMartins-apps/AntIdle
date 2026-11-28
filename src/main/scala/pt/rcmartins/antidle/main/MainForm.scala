@@ -4,7 +4,6 @@ import com.raquo.airstream.ownership.OneTimeOwner
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.modifiers.EventListener
 import com.raquo.laminar.nodes.ReactiveHtmlElement
-import org.querki.jquery
 import org.scalajs.dom
 import org.scalajs.dom.{svg => _, _}
 import pt.rcmartins.antidle.game.Constants._
@@ -837,18 +836,25 @@ object MainForm {
         },
         buttonClass = "btn-outline-secondary"
       ),
-      settingsButton(
-        "Import",
-        () => {
-          jquery.$(s"#${Constants.ImportModalId}").asInstanceOf[js.Dynamic].modal("show")
-        },
+      div(
+        className := "col-6 px-3 py-2 d-grid",
+        button(
+          className := "btn btn-primary fs-4",
+          typ := "button",
+          dataAttr("bs-toggle") := "modal",
+          dataAttr("bs-target") := s"#${Constants.ImportModalId}",
+          "Import",
+        ),
       ),
-      settingsButton(
-        "Hard Reset",
-        () => {
-          jquery.$(s"#${Constants.NewGameModalId}").asInstanceOf[js.Dynamic].modal("show")
-        },
-        buttonClass = "btn-danger",
+      div(
+        className := "col-6 px-3 py-2 d-grid",
+        button(
+          className := "btn btn-danger fs-4",
+          typ := "button",
+          dataAttr("bs-toggle") := "modal",
+          dataAttr("bs-target") := s"#${Constants.NewGameModalId}",
+          "Hard Reset",
+        ),
       ),
     )
   }
@@ -2046,7 +2052,23 @@ object MainForm {
       label,
       onClick --> (_ => action)
     )
-    def advance(next: Int): Unit = { acknowledged.set(false); step.set(next) }
+    var focusNextHeading = false
+    def advance(next: Int): Unit = {
+      focusNextHeading = true
+      acknowledged.set(false)
+      step.set(next)
+    }
+    def stepHeading(text: String) = h5(
+      className := "mt-3",
+      tabIndex := -1,
+      onMountCallback { ctx =>
+        if (focusNextHeading) {
+          focusNextHeading = false
+          ctx.thisNode.ref.focus()
+        }
+      },
+      text
+    )
     def row(label: String, value: Signal[String]) = div(
       className := "d-flex flex-wrap justify-content-between gap-2 py-1",
       span(label),
@@ -2343,7 +2365,7 @@ object MainForm {
           div(
             className := "founding-step",
             dataAttr("step") := "rewards",
-            h5(className := "mt-3", "1. Founding rewards"),
+            stepHeading("1. Founding rewards"),
             rewardRows,
             div(
               className := "small",
@@ -2381,7 +2403,7 @@ object MainForm {
           div(
             className := "founding-step",
             dataAttr("step") := "understandings",
-            h5(className := "mt-3", "2. Choose Understandings"),
+            stepHeading("2. Choose Understandings"),
             rewardRows,
             choices,
             div(
@@ -2407,7 +2429,7 @@ object MainForm {
           div(
             className := "founding-step",
             dataAttr("step") := "confirmation",
-            h5(className := "mt-3", "3. Confirm daughter colony"),
+            stepHeading("3. Confirm daughter colony"),
             rewardRows,
             challengeChoice,
             div(
