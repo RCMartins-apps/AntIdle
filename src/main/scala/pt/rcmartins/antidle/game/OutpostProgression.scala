@@ -99,8 +99,10 @@ object OutpostProgression {
                 maxAnts = n.maxAnts + ExpansionHousing
               )
             )
-            .addMessage(
-              s"Dry Clearing Outpost expanded to level ${level(data.nestAttributes) + 1}: +25 colony capacity and 5 Seed Forager slots."
+            .addEvent(
+              EventLog.important(
+                s"Dry Clearing Outpost expanded to level ${level(data.nestAttributes) + 1}: +25 colony capacity and 5 Seed Forager slots."
+              )
             )
         )
       )
@@ -154,8 +156,10 @@ object OutpostProgression {
                 maxAnts = n.maxAnts + Housing
               )
             )
-            .addMessage(
-              "Dry Clearing Outpost established! Assign Seed Foragers in Tasks; they need water to gather protein-rich seeds."
+            .addEvent(
+              EventLog.important(
+                "Dry Clearing Outpost established! Assign Seed Foragers in Tasks; they need water to gather protein-rich seeds."
+              )
             )
         )
       )

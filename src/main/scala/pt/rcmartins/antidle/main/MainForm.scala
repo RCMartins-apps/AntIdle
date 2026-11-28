@@ -975,10 +975,10 @@ object MainForm {
   }
 
   private def messagesDiv: ReactiveHtmlElement[HTMLDivElement] = {
-    val highlights = messagesSignal.map(_.filter(m => EventLog.kind(m) != "routine")).distinct
-    val routine = messagesSignal.map(EventLog.routine).distinct
-    def row(text: String): ReactiveHtmlElement[HTMLDivElement] =
-      div(className := s"log-entry log-${EventLog.kind(text)}", text)
+    val highlights = eventsSignal.map(_.filter(_.category != EventLog.Category.Routine)).distinct
+    val routine = eventsSignal.map(EventLog.routine).distinct
+    def row(event: EventLog.Event): ReactiveHtmlElement[HTMLDivElement] =
+      div(className := s"log-entry log-${event.category.cssName}", event.text)
     div(
       className := "m-1 card game-panel event-log",
       width.px := MessagesWidth,
@@ -1019,7 +1019,7 @@ object MainForm {
             )
           )
         ),
-        child.maybe <-- messagesSignal
+        child.maybe <-- eventsSignal
           .map(_.isEmpty)
           .distinct
           .map(empty =>
