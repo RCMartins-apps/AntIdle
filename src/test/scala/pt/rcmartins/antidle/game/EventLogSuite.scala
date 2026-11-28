@@ -6,36 +6,43 @@ import pt.rcmartins.antidle.game.saves.AllDataForSave
 import zio.json._
 
 class EventLogSuite extends FunSuite {
-  test("routine floods do not erase significant events and retention stays bounded") {
+  test("routine floods preserve explicit loss and research events even after copy changes") {
     val start = AllData.initial
-      .copy(messages = Nil)
-      .addMessage("Discovery: Wild Aphids!")
-      .addMessage("An ant died of starvation.")
-    val flooded =
-      (1 to 100).foldLeft(start)((d, n) => d.addMessage(s"Nectar Meadow: collected $n sugar."))
-    assert(flooded.messages.contains("Discovery: Wild Aphids!"))
-    assert(flooded.messages.contains("An ant died of starvation."))
-    assertEquals(flooded.messages.count(EventLog.kind(_) == "routine"), 30)
-    val entries = EventLog.routine(flooded.messages)
+      .addEvent(EventLog.important("Brood Care unlocked."))
+      .addEvent(EventLog.loss("A worker failed to return."))
+    val flooded = (1 to 100).foldLeft(start) { (data, count) =>
+      data.addEvent(EventLog.returned(s"Hauled $count from Meadow.", "meadow", "sugar", "haul"))
+    }
+    assert(flooded.messages.contains("Brood Care unlocked."))
+    assert(flooded.messages.contains("A worker failed to return."))
+    val entries = EventLog.routine(flooded.events)
     assertEquals(entries.size, 1)
     assertEquals(entries.head.reports, 30)
-    assertEquals(entries.head.text, "Nectar Meadow: collected 100 sugar.")
+    assertEquals(entries.head.text, "Hauled 100 from Meadow.")
     val loaded =
       AllDataForSave.fromAllData(flooded).toJson.fromJson[AllDataForSave].toOption.get.toAllData
-    assertEquals(loaded.messages, flooded.messages)
+    assertEquals(loaded.events, flooded.events)
   }
 
-  test("collections group by source and resource without conflating Knowledge or losses") {
-    val messages = Seq(
-      "Meadow: collected 10 sugar.",
-      "Meadow: collected 2 protein.",
-      "Meadow: +10 knowledge.",
-      "Aging: 3 workers lost in the last minute."
+  test("routine reports group independently by source, resource, and activity") {
+    val events = Seq(
+      EventLog.returned("1", "meadow", "sugar", "haul"),
+      EventLog.returned("2", "meadow", "protein", "haul"),
+      EventLog.returned("3", "cache", "protein", "haul"),
+      EventLog.returned("4", "cache", "protein", "retrieval"),
+      EventLog.returned("5", "meadow", "sugar", "haul")
     )
-    assertEquals(EventLog.routine(messages).size, 3)
-    assertEquals(EventLog.kind(messages.last), "loss")
-    assertEquals(EventLog.kind("Research completed: Brood Care."), "important")
-    assertEquals(EventLog.kind("Legacy message"), "notice")
+    val groups = EventLog.routine(events)
+    assertEquals(groups.map(_.reports), Seq(2, 1, 1, 1))
+    assertEquals(groups.map(_.text), Seq("1", "2", "3", "4"))
+  }
+
+  test("a string-only legacy save retains text and inferred importance") {
+    val text = Seq("Meadow: collected 10 sugar.", "Aging: 3 workers lost.", "Legacy message")
+    val saved = AllDataForSave.fromAllData(AllData.initial).copy(messages = text, events = None)
+    val loaded = saved.toJson.fromJson[AllDataForSave].toOption.get.toAllData
+    assertEquals(loaded.messages, text)
+    assertEquals(loaded.events.map(_.category.cssName), Seq("routine", "loss", "notice"))
   }
 
 }

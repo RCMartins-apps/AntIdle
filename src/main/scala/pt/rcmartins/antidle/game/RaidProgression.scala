@@ -96,7 +96,9 @@ object RaidProgression {
           statistics =
             data.statistics.copy(raidDeaths = data.statistics.raidDeaths.addValue(losses))
         )
-        .addMessage(s"Raid casualties: $losses workers lost. Scouts suffered no combat losses.")
+        .addEvent(
+          EventLog.loss(s"Raid casualties: $losses workers lost. Scouts suffered no combat losses.")
+        )
       next -> party.ages.copy(workers =
         survivorAges(party.ages.workers, losses.toInt, outcome(data, party).randomSeed + 17L)
       )

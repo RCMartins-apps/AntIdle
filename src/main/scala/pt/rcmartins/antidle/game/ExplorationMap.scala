@@ -166,7 +166,7 @@ object ExplorationMap {
       val count = Math.min(availableSites(removed.ants).size, removed.exploration.revealedSites + 1)
       removed
         .copy(exploration = removed.exploration.copy(revealedSites = count))
-        .addMessage(s"Scouts revealed ${allSites(count - 1).name}.")
+        .addEvent(EventLog.important(s"Scouts revealed ${allSites(count - 1).name}."))
     } else {
       val reward = studyReward(removed.exploration, party.destination)
       val count = studies(removed.exploration, party.destination) + 1
@@ -176,15 +176,20 @@ object ExplorationMap {
           removed.exploration
             .copy(surveys = removed.exploration.surveys.updated(party.destination, count))
         )
-        .addMessage(
-          s"${site(party.destination).name}: +${UINumbersUtils.prettyNumberStr(reward)} knowledge."
+        .addEvent(
+          EventLog.returned(
+            s"${site(party.destination).name}: +${UINumbersUtils.prettyNumberStr(reward)} knowledge.",
+            party.destination,
+            "knowledge",
+            "search"
+          )
         )
       val announced = DiscoveryProgression.all
         .filter(discovery =>
           !discovery.found(removed.exploration) && discovery.found(studied.exploration)
         )
         .foldLeft(studied)((state, discovery) =>
-          state.addMessage(s"Discovery: ${discovery.title}!")
+          state.addEvent(EventLog.important(s"Discovery: ${discovery.title}!"))
         )
       val withFind =
         if (party.destination == "woodland-edge" && count == 1)
