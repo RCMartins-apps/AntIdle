@@ -75,7 +75,14 @@ object CarcassProgression {
             .using(_.addValue(1))
             .modify(_.exploration.proteinDiscovered)
             .setTo(true)
-            .addMessage(s"Carcass returned: +${UINumbersUtils.prettyNumberStr(collected)} protein.")
+            .addEvent(
+              EventLog.returned(
+                s"Carcass returned: +${UINumbersUtils.prettyNumberStr(collected)} protein.",
+                "carcass",
+                "protein",
+                "retrieval"
+              )
+            )
           PopulationAging.returnHome(returned, retrieval.ages)
       }
     )

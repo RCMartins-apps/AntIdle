@@ -138,11 +138,13 @@ object Prestige {
         basicResources = startingResources(lineage),
         statistics = StatisticsData.newColony(data.statistics),
         exploration = ExplorationData.initial,
-        messages = Seq(
-          if (DrySeasonChallenge.earnsReward(data))
-            "Dry Season completed! Future repletes hold more water."
-          else if (drySeason) "A daughter queen founds a colony in the Dry Season."
-          else "A daughter queen founds a new colony. Your lineage endures."
+        events = Seq(
+          EventLog.important(
+            if (DrySeasonChallenge.earnsReward(data))
+              "Dry Season completed! Future repletes hold more water."
+            else if (drySeason) "A daughter queen founds a colony in the Dry Season."
+            else "A daughter queen founds a new colony. Your lineage endures."
+          )
         )
       )
     }

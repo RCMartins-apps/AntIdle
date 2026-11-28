@@ -1,7 +1,7 @@
 package pt.rcmartins.antidle.model
 
 import com.raquo.airstream.state.Var
-import com.softwaremill.quicklens.ModifyPimp
+import pt.rcmartins.antidle.game.EventLog
 import pt.rcmartins.antidle.game.Utils._
 
 case class AllData(
@@ -14,7 +14,7 @@ case class AllData(
     upgrades: UpgradesData,
     exploration: ExplorationData,
     statistics: StatisticsData,
-    messages: Seq[String],
+    events: Seq[EventLog.Event],
 ) {
 
   def currentTick: Long = world.currentTick
@@ -88,13 +88,16 @@ case class AllData(
       upgradesData -> upgrades,
       explorationData -> exploration,
       statisticsData -> statistics,
-      messagesSeq -> messages,
+      eventsVar -> events,
     )
 
+  def messages: Seq[String] = events.map(_.text)
+
+  def addEvent(event: EventLog.Event): AllData =
+    copy(events = EventLog.append(events, event))
+
   def addMessage(message: String): AllData =
-    this
-      .modify(_.messages)
-      .using(oldMessages => pt.rcmartins.antidle.game.EventLog.append(oldMessages, message))
+    addEvent(EventLog.Event(message, EventLog.Category.Notice))
 
 }
 
@@ -112,7 +115,7 @@ object AllData {
       upgrades = UpgradesData.initial,
       exploration = ExplorationData.initial,
       statistics = StatisticsData.initial,
-      messages = Seq.empty,
+      events = Seq.empty,
     )
 
   def simple(
@@ -124,7 +127,7 @@ object AllData {
       upgrades: UpgradesData,
       exploration: ExplorationData,
       statistics: StatisticsData,
-      messages: Seq[String]
+      events: Seq[EventLog.Event]
   ): AllData =
     AllData(
       version = CurrentVersion,
@@ -136,7 +139,7 @@ object AllData {
       upgrades = upgrades,
       exploration = exploration,
       statistics = statistics,
-      messages = messages,
+      events = events,
     )
 
 }

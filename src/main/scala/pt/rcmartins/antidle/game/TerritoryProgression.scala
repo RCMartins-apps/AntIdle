@@ -172,8 +172,10 @@ object TerritoryProgression {
         )
       )
       if (site.held && count == 0L)
-        withdraw(ready).addMessage(
-          "Contested ground abandoned: no workers remain. The unfinished haul was left behind."
+        withdraw(ready).addEvent(
+          EventLog.loss(
+            "Contested ground abandoned: no workers remain. The unfinished haul was left behind."
+          )
         )
       else if (!site.held || count > 37L) withdraw(ready)
       else ready
@@ -242,8 +244,10 @@ object TerritoryProgression {
                                                    else "") +
         s"; ${UINumbersUtils.prettyNumberStr(delivered)} protein delivered."
     if (remaining <= 0L)
-      withdraw(paid).addMessage(report + " The ground was lost; unfinished haul abandoned.")
-    else DefaultWorkerAssignment.normalize(paid).addMessage(report)
+      withdraw(paid).addEvent(
+        EventLog.loss(report + " The ground was lost; unfinished haul abandoned.")
+      )
+    else DefaultWorkerAssignment.normalize(paid).addEvent(EventLog.loss(report))
   }
 
   def tick(data: AllData): AllData = {
