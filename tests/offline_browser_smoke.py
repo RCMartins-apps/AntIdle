@@ -5,6 +5,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -167,6 +168,11 @@ def check(context, width, server, root):
         page.wait_for_function('navigator.serviceWorker.controller !== null')
         running_build = page.locator('.game-build-footer .build-version').inner_text()
         assert running_build.startswith('Build ')
+        select_tab(page, 'Settings')
+        balance = page.locator('.settings-build .balance-version')
+        expect(balance).to_have_text(re.compile(r'^Balance [0-9a-f]{16}$'))
+        running_balance = balance.inner_text()
+
         # Disable HTTP cache: this must work through the service worker's release cache.
         cdp = context.new_cdp_session(page)
         cdp.send('Network.enable')
@@ -217,6 +223,10 @@ def check(context, width, server, root):
         expect(page.locator('#offline-status')).to_have_text('Available offline', timeout=30000)
         expect(page.locator('.game-build-footer .build-version')).to_have_text(running_build)
         assert page.evaluate("localStorage.getItem('save')") == saved_raw
+        select_tab(page, 'Settings')
+        expect(page.locator('.settings-build .balance-version')).to_have_text(running_balance)
+        select_tab(page, 'Nest')
+
         expect(small).to_have_css('background-color', 'rgb(13, 110, 253)')
         small.click()
         assert founding_workers(page) == 2
