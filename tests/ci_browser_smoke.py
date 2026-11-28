@@ -185,7 +185,7 @@ def check_game(page, width, url):
     expect(small).to_be_enabled()
     expect(page.get_by_role('button', name='Gather Sugar', exact=True)).to_have_count(0)
     page.get_by_label('Details for Raise Small Worker Egg', exact=True).click()
-    expect(page.locator('.action-details[open]')).to_contain_text('Shared laying queue')
+    expect(page.locator('.action-details[open]')).to_contain_text('Base care time')
     page.clock.run_for(400)
     expect(page.locator('.action-details[open]')).to_have_count(1)
     assert_fits(page, width)
