@@ -4,6 +4,7 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 import copy
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -250,6 +251,17 @@ def check_game(page, width, url):
     expect(page.get_by_role('button', name='Foraging Techniques 2', exact=True)).to_have_count(0)
     card = page.locator('.action-cell').filter(has=foraging)
     expect(card.locator('.upgrade-estimate')).to_have_count(0)
+    shortage = card.locator('.action-blocked-reason')
+    expect(shortage).to_have_text('Needs sugar')
+    expect(shortage).to_have_class(re.compile(r'visually-hidden'))
+    expect(foraging).to_have_accessible_description('Needs sugar')
+    cost = card.locator('.action-cost').filter(has=page.locator('.resource-icon-sugar'))
+    expect(cost.locator('.text-danger')).to_be_visible()
+    if width == 390:
+        artifacts = Path(os.environ.get('ANTIDLE_ARTIFACTS', '/tmp/antidle-resource-feedback'))
+        artifacts.mkdir(parents=True, exist_ok=True)
+        card.screenshot(path=str(artifacts / 'resource-shortage-390.png'))
+
     forecast = copy.deepcopy(research)
     forecast['ants'].update(workers=30 * UNIT, tasks=[[{'SugarCollector': {}}, 30 * UNIT]])
     forecast['basicResources']['sugar']['amount'] = 50 * UNIT
