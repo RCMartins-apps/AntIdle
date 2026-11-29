@@ -937,15 +937,18 @@ object MainForm {
             .combineWith(nestSignal, TickCalculator.constructionResourceRates)
             .map { case (resources, nest, rates) =>
               ConstructionWait
-                .ticks(nest.buildQueue.take(index + 1).map(_.actionCost), resources, rates)
+                .forecast(nest.buildQueue.take(index + 1).map(_.actionCost), resources, rates)
                 .lastOption
-                .getOrElse(0L)
+                .getOrElse(Right(0L))
             }
             .distinct
             .map {
-              case ticks if ticks < 0L => span(className := "text-danger", "Needs resources")
-              case 0L                  => span()
-              case ticks               => span(s"Resources in ~${prettyTimeFromTicks(ticks)}")
+              case Left(ConstructionWait.CapacityTooLow(resource)) =>
+                span(className := "text-danger", s"$resource capacity too low")
+              case Left(ConstructionWait.NeedsResources) =>
+                span(className := "text-danger", "Needs resources")
+              case Right(0L)    => span()
+              case Right(ticks) => span(s"Resources in ~${prettyTimeFromTicks(ticks)}")
             }
         ),
         actionCosts(Val(buildTask.actionCost), Val(Nil)),

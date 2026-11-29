@@ -278,7 +278,7 @@ def check(page, width, url):
             'RepleteStorage', 'RoyalNurseryPlanning', 'ConstructionPlanning',
         }:
             upgrade['unlocked'] = True
-    late['basicResources']['sugar']['amount'] = 0
+    late['basicResources']['sugar'].update(amount=0, maxAmount=4000 * UNIT)
     chamber_order(late, [
         'Expand Nest', "Queen's Chamber", 'Food Storage Chamber', 'Nursery Chamber',
         'Waste Chamber', 'Aphid Chamber', 'Replete Chamber', 'Royal Nursery',
@@ -297,6 +297,18 @@ def check(page, width, url):
     first = rows.nth(0)
     expect(first.locator('.build-estimate')).to_have_text('Needs resources')
     expect(rows.nth(1).locator('.build-estimate')).to_have_text('Needs resources')
+    capped = copy.deepcopy(queued)
+    capped['basicResources']['sugar']['maxAmount'] = 1000 * UNIT
+    if 'chamberCapacityBase' in capped:
+        capped['chamberCapacityBase']['sugar'] -= 3000 * UNIT
+    load_game(page, capped)
+    select_tab(page, 'Chambers')
+    expect(first.locator('.build-estimate')).to_have_text('Sugar capacity too low')
+    if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
+        first.screenshot(path=str(artifacts / 'build-capacity-390.png'))
+    assert_fits(page, width)
+    load_game(page, queued)
+    select_tab(page, 'Chambers')
     expect(first.get_by_role('button', name='Move Royal Nursery up')).to_be_disabled()
     raise_nest = rows.nth(1).get_by_role('button', name='Move Expand Nest up')
     raise_nest.focus()
