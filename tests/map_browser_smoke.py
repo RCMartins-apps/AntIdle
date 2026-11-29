@@ -225,7 +225,8 @@ def check_mission_roster(page, width, ring, artifacts):
     missions = roster.locator('.map-mission')
     expect(summary).to_have_text('Active missions 2 / 2')
     search = missions.filter(has_text='Searching Ring 1')
-    collection = missions.filter(has_text='Up to')
+    collection = missions.filter(has_text='Collecting Ring 1 · (0, -1)')
+    expect(roster).not_to_contain_text('Woodland Edge')
     expect(collection.locator('.resource-icon-protein')).to_be_visible()
     for tab in ('Discoveries', 'Territory', 'Explore'):
         select_tab(page, tab)

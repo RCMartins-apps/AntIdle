@@ -68,7 +68,12 @@ private[main] object ExploreView {
                       case "reveal" => "Exploring surroundings"
                       case "study" =>
                         s"Searching ${hexLabel(ExplorationMap.site(party.destination))}"
-                      case _ => route.name
+                      case _ =>
+                        val action = if (raid) "Raiding" else "Collecting"
+                        val site = ExplorationMap
+                          .siteForRoute(party.destination)
+                          .orElse(ExplorationMap.allSites.find(_.id == party.destination))
+                        site.fold(s"$action near the nest")(s => s"$action ${hexLabel(s)}")
                     }
                   ),
                   span(
