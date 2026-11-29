@@ -19,7 +19,7 @@ object UIUtils {
   val tooltipVisible: Var[Boolean] = Var(false)
 
   def setTooltipOpt(
-      elem: ReactiveHtmlElement[HTMLDivElement],
+      elem: ReactiveHtmlElement[HTMLElement],
       contentOpt: Option[ReactiveHtmlElement[HTMLDivElement]],
   ): EventListener[MouseEvent, MouseEvent] =
     onMouseEnter --> { _ =>

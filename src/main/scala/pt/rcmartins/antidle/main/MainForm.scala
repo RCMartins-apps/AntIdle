@@ -8,7 +8,7 @@ import org.scalajs.dom
 import org.scalajs.dom.{svg => _, _}
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.game.ActionBlockers.{Requirement => ActionRequirement}
-import pt.rcmartins.antidle.game.TickCalculator.prettyResourceEstDiv
+import pt.rcmartins.antidle.game.TickCalculator.prettyResourceRate
 import pt.rcmartins.antidle.game.UINumbersUtils._
 import pt.rcmartins.antidle.game.UIUtils._
 import pt.rcmartins.antidle.game.Utils._
@@ -1150,7 +1150,7 @@ object MainForm {
           netRateSignal = Some(TickCalculator.displayedSugarRate),
           resourceSignal = sugarSignal,
           resourceEstimationSignal = Val(
-            prettyResourceEstDiv(
+            prettyResourceRate(
               TickCalculator.sugarTickGain,
               sugarSignal,
               Some(TickCalculator.displayedSugarRate),
@@ -1165,7 +1165,7 @@ object MainForm {
           netRateSignal = Some(TickCalculator.tunnelingSpaceTickGain.sum),
           resourceSignal = tunnelingSpaceSignal,
           resourceEstimationSignal =
-            Val(prettyResourceEstDiv(TickCalculator.tunnelingSpaceTickGain, tunnelingSpaceSignal)),
+            Val(prettyResourceRate(TickCalculator.tunnelingSpaceTickGain, tunnelingSpaceSignal)),
           showSignal = unlocksSignal.map(_.resources.showTunnelingSpace),
         ),
         child.maybe <-- createResourceDiv(
@@ -1173,7 +1173,7 @@ object MainForm {
           netRateSignal = Some(TickCalculator.displayedProteinRate),
           resourceSignal = proteinSignal,
           resourceEstimationSignal = Val(
-            prettyResourceEstDiv(
+            prettyResourceRate(
               TickCalculator.proteinTickGain,
               proteinSignal,
               Some(TickCalculator.displayedProteinRate)
@@ -1187,7 +1187,7 @@ object MainForm {
           resourceSignal = waterSignal,
           resourceEstimationSignal = Val(
             div(
-              prettyResourceEstDiv(TickCalculator.waterTickGain, waterSignal),
+              prettyResourceRate(TickCalculator.waterTickGain, waterSignal),
               child.maybe <-- waterSignal.map(w =>
                 Option.when(w.amount > w.maxAmount)(
                   div(
@@ -1208,7 +1208,7 @@ object MainForm {
           netRateSignal = Some(TickCalculator.resinTickGain.sum),
           resourceSignal = resinSignal,
           resourceEstimationSignal =
-            Val(prettyResourceEstDiv(TickCalculator.resinTickGain, resinSignal)),
+            Val(prettyResourceRate(TickCalculator.resinTickGain, resinSignal)),
           showSignal = unlocksSignal.map(_.resources.showResin),
           tooltipOpt =
             Some(div("Collected from woodland resin sources to line protected brood chambers.")),
@@ -1219,7 +1219,6 @@ object MainForm {
           resourceEstimationSignal = Val(div()),
           showSignal = unlocksSignal.map(_.resources.showKnowledge),
         ),
-        nbsp,
         child.maybe <-- createResourceDiv(
           name = "Brood",
           resourceSignal = eggResourceSignal,
@@ -1372,7 +1371,7 @@ object MainForm {
   private def createResourceDiv(
       name: String,
       resourceSignal: Signal[BasicResource],
-      resourceEstimationSignal: Signal[ReactiveHtmlElement[HTMLDivElement]],
+      resourceEstimationSignal: Signal[ReactiveHtmlElement[HTMLElement]],
       showSignal: Signal[Boolean],
       tooltipOpt: Option[ReactiveHtmlElement[HTMLDivElement]] = None,
       netRateSignal: Option[Signal[Long]] = None,
@@ -1387,75 +1386,82 @@ object MainForm {
         span(name)
       )
 
-    showSignal.distinct.map {
-      case false =>
-        None
-      case true =>
-        Some(
+    def nameColumn: ReactiveHtmlElement[HTMLElement] = {
+      val timing = netRateSignal.map { rate =>
+        span(
+          className := "resource-timing",
+          title := "Estimated simulated time at the current net rate.",
+          child.maybe <-- resourceSignal.combineWith(rate).map { case (resource, net) =>
+            ResourceTiming.estimate(resource, net).map { estimate =>
+              span(
+                className := (if (estimate.toEmpty) "text-danger" else "text-body-secondary"),
+                estimate.text
+              )
+            }
+          },
+        )
+      }
+      tooltipOpt match {
+        case Some(content) =>
           div(
-            className := "row resource-row",
-            div(
-              className := "col-4 text-nowrap resource-name",
-              child <-- windowWidthVar.signal.map(_ <= 767).distinct.map { mobile =>
-                tooltipOpt.filter(_ => mobile) match {
-                  case Some(content) =>
-                    detailsTag(
-                      rememberDetails("resource." + resourceName),
-                      summaryTag(resourceName),
-                      content
-                    )
-                  case None => resourceName
-                }
-              },
-              netRateSignal.map { rate =>
-                div(
-                  className := "resource-timing",
-                  title := "Estimated simulated time at the current net rate.",
-                  child.maybe <-- resourceSignal.combineWith(rate).map { case (resource, net) =>
-                    ResourceTiming.estimate(resource, net).map { estimate =>
-                      span(
-                        className := (if (estimate.toEmpty) "text-danger"
-                                      else "text-body-secondary"),
-                        estimate.text
-                      )
-                    }
-                  },
+            className := "resource-name",
+            child <-- windowWidthVar.signal.map(_ <= 767).distinct.map {
+              case true =>
+                detailsTag(
+                  rememberDetails("resource." + name),
+                  summaryTag(resourceName),
+                  content
                 )
-              },
-            ).amendThis(elem => setTooltipOpt(elem, tooltipOpt)),
-            div(
-              className := "col-3 text-end text-nowrap resource-amount",
-              className <-- resourceSignal.map(resource =>
-                if (resource.atCapacity) "text-primary fw-bold" else ""
-              ),
-              child.text <-- amountSignal.map(
-                if (netRateSignal.isDefined || name == "Knowledge") resourceAmountStr
-                else prettyNumberStr
-              ),
-            ).amendThis(elem => setTooltipOpt(elem, tooltipOpt)),
-            div(
-              className := "col-2 text-start text-body-tertiary text-nowrap ps-0",
-              child <--
-                maxAmountSignal.map { maxValue =>
-                  if (maxValue == 0 || maxValue == Long.MaxValue)
-                    nbsp
-                  else
-                    span("/", prettyNumberSimple(maxValue))
-                },
-            ).amendThis(elem => setTooltipOpt(elem, tooltipOpt)),
-            div(
-              className := "col-3 text-end text-nowrap",
-              child <-- resourceEstimationSignal
+              case false => resourceName
+            },
+            timing,
+          ).amendThis(elem => setTooltipOpt(elem, tooltipOpt))
+        case None => span(className := "resource-name", resourceName, timing)
+      }
+    }
+
+    showSignal.distinct.map { visible =>
+      Option.when(visible) {
+        val columns = Seq(
+          nameColumn,
+          span(
+            className := "text-end text-nowrap resource-amount",
+            className <-- resourceSignal.map(resource =>
+              if (resource.atCapacity) "text-primary fw-bold" else ""
             ),
-            rateDetails.map(content =>
+            child.text <-- amountSignal.map(
+              if (netRateSignal.isDefined || name == "Knowledge") resourceAmountStr
+              else prettyNumberStr
+            ),
+          ).amendThis(elem => setTooltipOpt(elem, tooltipOpt)),
+          span(
+            className := "text-start text-body-tertiary text-nowrap resource-capacity",
+            child <--
+              maxAmountSignal.map { maxValue =>
+                if (maxValue == 0 || maxValue == Long.MaxValue)
+                  nbsp
+                else
+                  span("/", prettyNumberSimple(maxValue))
+              },
+          ).amendThis(elem => setTooltipOpt(elem, tooltipOpt)),
+          span(
+            className := "text-end text-nowrap resource-rate",
+            child <-- resourceEstimationSignal
+          ),
+        )
+        rateDetails match {
+          case Some(content) =>
+            div(
+              className := "resource-row",
               detailsTag(
                 className := "resource-rate-disclosure",
-                summaryTag(aria.label := s"$name rate details", "Rate details"),
+                summaryTag(className := "resource-columns", columns),
                 content,
-              )
-            ),
-          )
-        )
+              ),
+            )
+          case None => div(className := "resource-row resource-columns", columns)
+        }
+      }
     }
   }
 
