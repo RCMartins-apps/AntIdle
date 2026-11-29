@@ -19,7 +19,7 @@ object UpgradeTuning {
     implicit val encoder: JsonEncoder[CostIcon] = DeriveJsonEncoder.gen[CostIcon]
   }
 
-  private def costIcons: Map[String, CostIcon] = Map(
+  private[antidle] def costIcons: Map[String, CostIcon] = Map(
     "sugar" -> ResourceIcons.Sugar,
     "protein" -> ResourceIcons.Protein,
     "water" -> ResourceIcons.Water,

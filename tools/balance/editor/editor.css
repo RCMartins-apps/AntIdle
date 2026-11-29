@@ -188,13 +188,16 @@ main {
 .chamber-workspace { display: block; max-width: 52rem; margin-inline: auto; }
 .chamber-editor fieldset { min-width: 0; margin-block: 1rem; border: 1px solid var(--border); }
 .header-actions a { color: inherit; }
-#capacity > label {
+.chamber-bonus-list { display: grid; gap: .35rem; }
+.chamber-bonus-row, .chamber-bonus-picker {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(5rem, 32%);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: .5rem;
-  margin-block: .25rem;
 }
+.chamber-bonus-row > label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, 30%); align-items: center; gap: .5rem; }
+.chamber-bonus-row > button { min-width: 44px; min-height: 44px; }
+.chamber-bonus-picker { margin-block: .75rem; }
 .bonus-fields:has(select) { grid-template-columns: minmax(0, 1fr) 5rem auto; }
 
 .comparison { padding: 12px 15px; border-top: 1px solid var(--border); }

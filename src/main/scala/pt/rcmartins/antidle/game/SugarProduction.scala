@@ -6,11 +6,12 @@ private[game] object SugarProduction {
   final case class Contributions(
       foraging: Long,
       research: Long,
+      chambers: Long,
       inherited: Long,
       aphids: Long,
       milestones: Long
   ) {
-    def total: Long = foraging + research + inherited + aphids + milestones
+    def total: Long = foraging + research + chambers + inherited + aphids + milestones
   }
 
   def contributions(
@@ -22,13 +23,15 @@ private[game] object SugarProduction {
   ): Contributions = {
     val base = Foraging.mixedBasePerTick(ants, upgrades)
     val researched = Foraging.researchedProduction(base, upgrades)
-    val inherited = Prestige.sugar(researched, ants.lineage)
+    val afterChambers = ChamberBonuses.production(researched, nest, "sugarCollectors")
+    val inherited = Prestige.sugar(afterChambers, ants.lineage)
     val aphids = AphidHusbandry.productionPerTick(ants, nest, upgrades, availableProtein)
     val totalBeforeMilestones = inherited + aphids
     Contributions(
       base,
       researched - base,
-      inherited - researched,
+      afterChambers - researched,
+      inherited - afterChambers,
       aphids,
       ColonyMilestones.sugar(totalBeforeMilestones, stats) - totalBeforeMilestones
     )

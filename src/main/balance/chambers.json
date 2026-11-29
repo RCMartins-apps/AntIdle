@@ -37,6 +37,11 @@
         "count": 5
       },
       {
+        "type": "slotCapacity",
+        "slot": "brood",
+        "count": 2
+      },
+      {
         "type": "layingSpeedPercent",
         "percent": 25
       }
@@ -143,7 +148,10 @@
     "costs": {
       "sugar": { "base": 12000000, "perLevel": 3000000 },
       "tunnelingSpace": { "base": 7500000, "perLevel": 1500000 }
-    }
+    },
+    "bonuses": [
+      { "type": "storageCapacity", "resource": "refuse", "amount": 1500000 }
+    ]
   },
   "RoyalNursery": {
     "costs": {
@@ -162,6 +170,9 @@
       "resin": {
         "base": 800000
       }
-    }
+    },
+    "bonuses": [
+      { "type": "slotCapacity", "slot": "royalBrood", "count": 1 }
+    ]
   }
 }

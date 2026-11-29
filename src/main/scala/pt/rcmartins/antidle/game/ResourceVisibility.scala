@@ -42,7 +42,7 @@ object ResourceVisibility {
           DiscoveryProgression.ResinSeep.found(data.exploration) || data
             .upgrades(UpgradesData.UpgradeType.RoyalNurseryPlanning)
             .unlocked ||
-          data.nestAttributes.chambers.royalNurseryChamber.level > 0
+          data.nestAttributes.royalBroodSlots > 0
       )
       .modify(_.unlocks.resources.showEggs)
       .setTo(known.showEggs || data.ants.eggsAndLarvae.nonEmpty)

@@ -9,11 +9,14 @@ const resources = {
   sugar: 'Sugar', protein: 'Protein', water: 'Water', tunnelingSpace: 'Tunneling Space',
   knowledge: 'Knowledge', resin: 'Resin',
 };
-let catalog, unit, revision, selected, bonusFields;
+let catalog, unit, revision, selected, bonusFields, icons;
 
-function field(name, value, step, max, optional = false) {
+function field(name, value, step, max, optional = false, icon) {
   const label = document.createElement('label');
-  label.append(name);
+  const caption = document.createElement('span');
+  if (icon) caption.append(workshopResourceIcon(icon));
+  caption.append(name);
+  label.append(caption);
   const input = document.createElement('input');
   input.type = 'number';
   input.required = !optional;
@@ -25,20 +28,71 @@ function field(name, value, step, max, optional = false) {
   return label;
 }
 
+function sameBonus(bonus, field) {
+  return bonus.type === field.kind && (!field.targetKey || bonus[field.targetKey] === field.target);
+}
+
+function renderBonuses() {
+  const bonuses = catalog[selected].bonuses ?? [];
+  const heading = document.createElement('h2');
+  heading.textContent = 'Bonuses per level';
+  const list = document.createElement('div');
+  list.className = 'chamber-bonus-list';
+  for (const [index, bonus] of bonuses.entries()) {
+    const spec = bonusFields.find(candidate => sameBonus(bonus, candidate));
+    const row = document.createElement('div');
+    row.className = 'chamber-bonus-row';
+    const amount = field(spec.label, bonus[spec.valueKey] / spec.scale, 1 / spec.scale, spec.max / spec.scale, false, icons[spec.target]);
+    const input = amount.querySelector('input');
+    input.addEventListener('input', () => {
+      bonus[spec.valueKey] = Math.round(input.valueAsNumber * spec.scale);
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + spec.label);
+    remove.addEventListener('click', () => {
+      bonuses.splice(index, 1);
+      if (!bonuses.length) delete catalog[selected].bonuses;
+      renderBonuses().focus();
+    });
+    row.append(amount, remove);
+    list.append(row);
+  }
+  const picker = document.createElement('select');
+  picker.setAttribute('aria-label', 'Bonus type and target');
+  picker.add(new Option('Choose a bonus', ''));
+  for (const [index, spec] of bonusFields.entries()) {
+    if (!bonuses.some(bonus => sameBonus(bonus, spec))) picker.add(new Option(spec.label, index));
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = '+ Add bonus';
+  add.disabled = true;
+  picker.addEventListener('change', () => { add.disabled = !picker.value; });
+  add.addEventListener('click', () => {
+    const spec = bonusFields[Number(picker.value)];
+    if (!spec || !picker.value) return;
+    catalog[selected].bonuses ??= [];
+    catalog[selected].bonuses.push({
+      type: spec.kind,
+      ...(spec.targetKey ? {[spec.targetKey]: spec.target} : {}),
+      [spec.valueKey]: 0,
+    });
+    renderBonuses();
+    capacity.querySelector('.chamber-bonus-row:last-child input').focus();
+  });
+  const controls = document.createElement('div');
+  controls.className = 'chamber-bonus-picker';
+  controls.append(picker, add);
+  capacity.replaceChildren(heading, list, controls);
+  return picker;
+}
+
 function render() {
   selected = chamber.value;
-  const fields = bonusFields[selected] ?? [];
   const definition = catalog[selected];
-  capacity.replaceChildren();
-  if (fields.length) {
-    const heading = document.createElement('h2');
-    heading.textContent = 'Bonuses per level';
-    capacity.append(heading);
-    for (const {kind, targetKey, target, valueKey, label, scale, max} of fields) {
-      const bonus = definition.bonuses?.find(item => item.type === kind && (!targetKey || item[targetKey] === target));
-      capacity.append(field(label, (bonus?.[valueKey] ?? 0) / scale, 1 / scale, max / scale));
-    }
-  }
+  renderBonuses();
   prices.replaceChildren(...Object.entries(resources).map(([key, name]) => {
     const rule = definition.costs[key];
     const row = document.createElement('fieldset');
@@ -74,16 +128,7 @@ function storeCurrent() {
   }
   const definition = catalog[selected];
   definition.costs = rules;
-  const fields = bonusFields[selected];
-  if (fields) {
-    const inputs = capacity.querySelectorAll('input');
-    const bonuses = fields.flatMap(({kind, targetKey, target, valueKey, scale}, index) => {
-      const value = Math.round(inputs[index].valueAsNumber * scale);
-      return value ? [{type: kind, ...(targetKey ? {[targetKey]: target} : {}), [valueKey]: value}] : [];
-    });
-    if (bonuses.length) definition.bonuses = bonuses;
-    else delete definition.bonuses;
-  }
+
 }
 
 async function request(options) {
@@ -122,7 +167,7 @@ form.addEventListener('submit', async event => {
 });
 
 request().then(data => {
-  ({catalog, unit, revision, bonusFields} = data);
+  ({catalog, unit, revision, bonusFields, icons} = data);
   for (const id of Object.keys(catalog)) {
     const label = id.replace(/([a-z])([A-Z])/g, '$1 $2');
     chamber.add(new Option(label, id));
