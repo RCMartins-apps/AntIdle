@@ -304,6 +304,7 @@ def check(page, width, url):
     load_game(page, capped)
     select_tab(page, 'Chambers')
     expect(first.locator('.build-estimate')).to_have_text('Sugar capacity too low')
+    expect(first.locator('.build-estimate .resource-icon-sugar')).to_be_visible()
     if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
         first.screenshot(path=str(artifacts / 'build-capacity-390.png'))
     assert_fits(page, width)

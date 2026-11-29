@@ -944,7 +944,11 @@ object MainForm {
             .distinct
             .map {
               case Left(ConstructionWait.CapacityTooLow(resource)) =>
-                span(className := "text-danger", s"$resource capacity too low")
+                span(
+                  className := "text-danger",
+                  ResourceIcons.forLabel(resource).map(ResourceIcons.icon),
+                  s"$resource capacity too low"
+                )
               case Left(ConstructionWait.NeedsResources) =>
                 span(className := "text-danger", "Needs resources")
               case Right(0L)    => span()
