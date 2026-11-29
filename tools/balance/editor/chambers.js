@@ -5,15 +5,32 @@ const chamber = document.getElementById('chamber');
 const prices = document.getElementById('prices');
 const capacity = document.getElementById('capacity');
 const status = document.getElementById('status');
+const save = document.getElementById('save');
+const revert = document.getElementById('revert');
 const resources = {
   sugar: 'Sugar', protein: 'Protein', water: 'Water', tunnelingSpace: 'Tunneling Space',
   knowledge: 'Knowledge', resin: 'Resin',
 };
-let catalog, unit, revision, selected, bonusFields, icons;
+let catalog, saved, unit, revision, selected, bonusFields, icons;
+let dirty = false;
+let saving = false;
+
+function updateButtons() {
+  save.disabled = saving || !dirty;
+  revert.disabled = saving || !dirty;
+}
+
+function markDirty() {
+  dirty = true;
+  status.textContent = 'Unsaved chamber edits.';
+  status.classList.remove('error');
+  updateButtons();
+}
 
 function field(name, value, step, max, optional = false, icon) {
   const label = document.createElement('label');
   const caption = document.createElement('span');
+  caption.className = 'field-name';
   if (icon) caption.append(workshopResourceIcon(icon));
   caption.append(name);
   label.append(caption);
@@ -55,6 +72,7 @@ function renderBonuses() {
       bonuses.splice(index, 1);
       if (!bonuses.length) delete catalog[selected].bonuses;
       renderBonuses().focus();
+      markDirty();
     });
     row.append(amount, remove);
     list.append(row);
@@ -80,6 +98,7 @@ function renderBonuses() {
       [spec.valueKey]: 0,
     });
     renderBonuses();
+    markDirty();
     capacity.querySelector('.chamber-bonus-row:last-child input').focus();
   });
   const controls = document.createElement('div');
@@ -99,7 +118,11 @@ function render() {
     row.className = 'fields';
     row.dataset.resource = key;
     const title = document.createElement('legend');
-    title.textContent = name;
+    const caption = document.createElement('span');
+    caption.className = 'field-name';
+    if (icons[key]) caption.append(workshopResourceIcon(icons[key]));
+    caption.append(name);
+    title.append(caption);
     const step = 1 / unit;
     const max = Number.MAX_SAFE_INTEGER / unit;
     row.append(title,
@@ -128,7 +151,6 @@ function storeCurrent() {
   }
   const definition = catalog[selected];
   definition.costs = rules;
-
 }
 
 async function request(options) {
@@ -147,9 +169,25 @@ chamber.addEventListener('change', () => {
   render();
 });
 
+form.addEventListener('input', event => {
+  if (event.target.matches('input')) markDirty();
+});
+
+revert.addEventListener('click', () => {
+  catalog = structuredClone(saved);
+  render();
+  dirty = false;
+  updateButtons();
+  status.classList.remove('error');
+  status.textContent = 'Reverted chamber edits.';
+});
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (!dirty || saving) return;
   storeCurrent();
+  saving = true;
+  updateButtons();
   form.inert = true;
   try {
     const data = await request({
@@ -158,16 +196,22 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify({catalog, revision}),
     });
     revision = data.revision;
+    saved = structuredClone(catalog);
+    dirty = false;
     status.textContent = 'Saved chamber settings. Rebuild the game or simulator to use them.';
   } catch (error) {
     status.textContent = error.message;
+    status.classList.add('error');
   } finally {
     form.inert = false;
+    saving = false;
+    updateButtons();
   }
 });
 
 request().then(data => {
   ({catalog, unit, revision, bonusFields, icons} = data);
+  saved = structuredClone(catalog);
   for (const id of Object.keys(catalog)) {
     const label = id.replace(/([a-z])([A-Z])/g, '$1 $2');
     chamber.add(new Option(label, id));
