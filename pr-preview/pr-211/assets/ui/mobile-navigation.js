@@ -56,7 +56,7 @@
     }
     app.append(nav);
     app.addEventListener('keydown', event => {
-      if (media.matches && group === 'settings' && event.key === 'Escape') {
+      if (media.matches && group === 'settings' && event.key === 'Escape' && !event.target.closest?.('.modal')) {
         event.preventDefault();
         select(available(returnView) && groupFor(returnView) !== 'settings' ? returnView : 'nest');
         nav.querySelector(`[data-destination="${group}"]`)?.focus({preventScroll: true});
