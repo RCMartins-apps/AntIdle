@@ -193,8 +193,14 @@ main {
   padding: 15px;
 }
 .chamber-editor > label, .chamber-editor fieldset label { display: grid; gap: 4px; }
-.chamber-editor > p { color: var(--muted); font-size: .87rem; }
-#prices { display: grid; gap: 12px; }
+#prices { display: grid; gap: 8px; }
+.chamber-price-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  font-size: .875rem;
+}
+.chamber-price-fields input { padding-inline: 6px; }
 .chamber-editor fieldset {
   min-width: 0;
   margin: 0;

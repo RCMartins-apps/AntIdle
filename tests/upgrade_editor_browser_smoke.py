@@ -196,6 +196,17 @@ def main():
                         check(browser, server.origin, tuning, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
+                        page.locator('#chamber').select_option('Nest')
+                        space = page.get_by_role('group', name='Tunneling Space', exact=True)
+                        fields = space.locator('input')
+                        expect(fields).to_have_count(3)
+                        assert fields.evaluate_all('(inputs) => new Set(inputs.map(input => input.offsetTop)).size') == 1
+                        space.get_by_label('Base', exact=True).fill('21')
+                        page.get_by_role('button', name='Save changes').click()
+                        expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
+                        assert json.loads(chambers.read_text())['Nest']['costs']['tunnelingSpace'] == {
+                            'base': 210000, 'multiplier': 1.5, 'cap': {'base': 5000000, 'perLevel': 2500000}
+                        }
                         page.locator('#chamber').select_option('Nursery')
                         protein = page.get_by_role('group', name='Protein', exact=True)
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('3')

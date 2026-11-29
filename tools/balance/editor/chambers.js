@@ -27,7 +27,7 @@ function markDirty() {
   updateButtons();
 }
 
-function field(name, value, step, max, optional = false, icon) {
+function field(name, value, step, max, icon) {
   const label = document.createElement('label');
   const caption = document.createElement('span');
   caption.className = 'field-name';
@@ -36,7 +36,7 @@ function field(name, value, step, max, optional = false, icon) {
   label.append(caption);
   const input = document.createElement('input');
   input.type = 'number';
-  input.required = !optional;
+  input.required = true;
   input.min = name === 'Multiplier' ? '1' : '0';
   input.max = String(max);
   input.step = String(step);
@@ -59,7 +59,7 @@ function renderBonuses() {
     const spec = bonusFields.find(candidate => sameBonus(bonus, candidate));
     const row = document.createElement('div');
     row.className = 'chamber-bonus-row';
-    const amount = field(spec.label, bonus[spec.valueKey] / spec.scale, 1 / spec.scale, spec.max / spec.scale, false, icons[spec.target]);
+    const amount = field(spec.label, bonus[spec.valueKey] / spec.scale, 1 / spec.scale, spec.max / spec.scale, icons[spec.target]);
     const input = amount.querySelector('input');
     input.addEventListener('input', () => {
       bonus[spec.valueKey] = Math.round(input.valueAsNumber * spec.scale);
@@ -115,7 +115,7 @@ function render() {
   prices.replaceChildren(...Object.entries(resources).map(([key, name]) => {
     const rule = definition.costs[key];
     const row = document.createElement('fieldset');
-    row.className = 'fields';
+    row.className = 'chamber-price-fields';
     row.dataset.resource = key;
     const title = document.createElement('legend');
     const caption = document.createElement('span');
@@ -129,27 +129,26 @@ function render() {
       field('Base', (rule?.base ?? 0) / unit, step, max),
       field('Multiplier', rule?.multiplier ?? 1, 'any', 10),
       field('Per level', (rule?.perLevel ?? 0) / unit, step, max),
-      field('Cap base', rule?.cap ? rule.cap.base / unit : null, step, max, true),
-      field('Cap per level', (rule?.cap?.perLevel ?? 0) / unit, step, max),
     );
     return row;
   }));
 }
 
 function storeCurrent() {
+  const definition = catalog[selected];
   const rules = {};
   for (const row of prices.children) {
-    const [base, multiplier, perLevel, capBase, capPerLevel] = row.querySelectorAll('input');
+    const [base, multiplier, perLevel] = row.querySelectorAll('input');
     const fixed = input => Math.round(input.valueAsNumber * unit);
-    if (fixed(base) || fixed(perLevel)) {
+    const cap = definition.costs[row.dataset.resource]?.cap;
+    if (fixed(base) || fixed(perLevel) || cap) {
       const rule = {base: fixed(base)};
       if (multiplier.valueAsNumber !== 1) rule.multiplier = multiplier.valueAsNumber;
       if (fixed(perLevel)) rule.perLevel = fixed(perLevel);
-      if (capBase.value !== '') rule.cap = {base: fixed(capBase), perLevel: fixed(capPerLevel)};
+      if (cap) rule.cap = cap;
       rules[row.dataset.resource] = rule;
     }
   }
-  const definition = catalog[selected];
   definition.costs = rules;
 }
 
