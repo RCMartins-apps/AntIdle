@@ -3,7 +3,12 @@ package pt.rcmartins.antidle.balance
 import scala.scalajs.js
 import zio.json._
 import pt.rcmartins.antidle.game.Constants
-import pt.rcmartins.antidle.game.balance.{ChamberPricing, UpgradeBalance, UpgradeTuning}
+import pt.rcmartins.antidle.game.balance.{
+  BalanceIdentity,
+  ChamberPricing,
+  UpgradeBalance,
+  UpgradeTuning
+}
 import pt.rcmartins.antidle.game.saves.AllDataForSave
 import pt.rcmartins.antidle.model.AllData
 
@@ -99,7 +104,14 @@ object BalanceMain {
     )
     write(
       "report.json",
-      Report(1, AllData.CurrentVersion, Constants.TicksPerSecond, config, runs.toVector).toJson
+      Report(
+        1,
+        AllData.CurrentVersion,
+        Constants.TicksPerSecond,
+        config,
+        runs.toVector,
+        BalanceIdentity.current
+      ).toJson
     )
   }
 
