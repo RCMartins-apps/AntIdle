@@ -332,7 +332,7 @@ object MainForm {
           case true =>
             span(
               className := "catchup-controls",
-              span(className := "catchup-label", "Catch up"),
+              span(className := "catchup-label", "Saved time"),
               span(
                 className := "catchup-time",
                 child.text <-- currentTickSignal.combineWith(targetTickSignal).map {
@@ -344,9 +344,9 @@ object MainForm {
                 className("btn-success active") <-- Utils.useCatchupTicksVar,
                 className("btn-secondary") <-- Utils.useCatchupTicksVar.signal.map(!_),
                 `type` := "button",
-                aria.label := "Use stored catch-up time",
+                aria.label := "Use saved time",
                 aria.pressed <-- Utils.useCatchupTicksVar.signal.map(_.toString),
-                child.text <-- Utils.useCatchupTicksVar.signal.map(if (_) "On" else "Off"),
+                child.text <-- Utils.useCatchupTicksVar.signal.map(if (_) "Stop" else "Use"),
                 onClick --> { _ =>
                   Utils.useCatchupTicksVar.update(!_)
                 }

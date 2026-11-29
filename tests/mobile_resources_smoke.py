@@ -203,36 +203,57 @@ def check_catchup(page, width, url):
     load_game(page, game)
     expect(page.locator('.game-topbar')).to_have_count(0)
     expect(page.get_by_text('Ant Idle', exact=True)).to_have_count(0)
-    toggle = page.get_by_role('button', name='Use stored catch-up time', exact=True)
+    toggle = page.get_by_role('button', name='Use saved time', exact=True)
     expect(toggle).to_be_visible()
+    expect(toggle).to_have_text('Use')
+    expect(page.locator('.catchup-label')).to_have_text('Saved time')
     expect(toggle).to_have_attribute('aria-pressed', 'false')
+    def assert_compact_row():
+        controls = page.locator('.catchup-controls').bounding_box()
+        label = page.locator('.catchup-label').bounding_box()
+        balance = page.locator('.catchup-time').bounding_box()
+        button = toggle.bounding_box()
+        assert label['x'] + label['width'] <= balance['x']
+        assert balance['x'] + balance['width'] <= button['x']
+        assert abs(label['y'] + label['height'] / 2 - button['y'] - button['height'] / 2) <= 1
+        assert button['width'] >= 44
+        if width <= 767:
+            heading = page.locator('.resource-summary-heading').bounding_box()
+            title = page.locator('.resource-summary-heading > span').first.bounding_box()
+            assert title['x'] + title['width'] <= controls['x'], (title, controls)
+            assert controls['y'] + controls['height'] <= heading['y'] + heading['height'] + 2
+            assert button['height'] <= 34
+
     if width <= 767:
         page.get_by_role('button', name='Collapse resource details', exact=True).click()
         expect(page.locator('#resource-details')).not_to_be_visible()
-        heading = page.locator('.resource-summary-heading').bounding_box()
-        catchup = page.locator('.catchup-controls').bounding_box()
-        label = page.locator('.resource-summary-heading > span').first.bounding_box()
-        assert label['x'] + label['width'] <= catchup['x'], (label, catchup)
-        assert catchup['y'] + catchup['height'] <= heading['y'] + heading['height'] + 2
-        assert toggle.bounding_box()['height'] <= 34
+    assert_compact_row()
     before = save_game(page)['world']['currentTick']
     close = page.get_by_role('alert').locator('.btn-close')
     if close.is_visible():
         close.click()
     toggle.click()
     expect(toggle).to_have_attribute('aria-pressed', 'true')
+    expect(toggle).to_have_text('Stop')
     if width <= 767:
         expect(page.locator('#resource-details')).not_to_be_visible()
     page.clock.run_for(2000)
     after = save_game(page)
     assert after['world']['currentTick'] - before > 10, after['world']
     expect(page.locator('.catchup-time')).not_to_have_text('1h 0m')
+    assert_compact_row()
     close = page.get_by_role('alert').locator('.btn-close')
     if close.is_visible():
         close.click()
     toggle.click()
     expect(toggle).to_have_attribute('aria-pressed', 'false')
+    expect(toggle).to_have_text('Use')
     assert_fits(page, width)
+    if width == 320 and os.environ.get('ANTIDLE_ARTIFACTS'):
+        artifacts = Path(os.environ['ANTIDLE_ARTIFACTS'])
+        artifacts.mkdir(parents=True, exist_ok=True)
+        page.locator('.resources-column .game-panel > .card-header').screenshot(
+            path=str(artifacts / 'saved-time-320.png'))
     after['world'].update(targetTick=after['world']['currentTick'], lastUpdateTime=page.evaluate('Date.now()'))
     load_game(page, after)
     expect(page.locator('.catchup-controls')).to_have_count(0)
