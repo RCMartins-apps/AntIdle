@@ -2919,7 +2919,6 @@ object MainForm {
         _.map { descriptionDiv =>
           div(
             className := "text-start action-description",
-            maxWidth.px := 350,
             descriptionDiv,
           )
         }

@@ -58,6 +58,7 @@
         .antidle-app .action-details[open] > summary { background: var(--bs-primary-bg-subtle); }
         .antidle-app .action-details > summary:focus-visible { outline: 3px solid var(--bs-primary); outline-offset: 2px; }
         .antidle-app .action-details > summary svg { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+        .antidle-app .action-description:not(:has(> .egg-description)) { max-width: 350px; }
         .antidle-app .action-details > div { margin-top: .375rem; padding: .5rem !important; border: 1px solid var(--bs-border-color); border-radius: .375rem; font-size: .875rem; }
 
         /* Keep the desktop panels, but allow each one to fit narrower windows. */
