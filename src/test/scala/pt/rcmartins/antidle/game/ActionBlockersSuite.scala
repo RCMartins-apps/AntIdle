@@ -44,6 +44,51 @@ class ActionBlockersSuite extends FunSuite {
     assertEquals(reason(ActionCost(knowledge = u)), Some("Needs knowledge"))
   }
 
+  test("only a shown basic-resource shortfall duplicates the action blocker") {
+    val resources = initial.basicResources
+    val protein = ActionBlockers.Requirement("protein", 0L, u)
+    assert(
+      ActionBlockers.duplicatesResourceCost(
+        "Needs protein",
+        ActionCost(protein = u),
+        resources,
+        Nil
+      )
+    )
+    assert(
+      !ActionBlockers.duplicatesResourceCost(
+        "Needs protein",
+        ActionCost.empty,
+        resources,
+        List(protein)
+      )
+    )
+    assert(
+      ActionBlockers.duplicatesResourceCost(
+        "Needs protein",
+        ActionCost.empty,
+        resources,
+        List(protein.copy(isCost = true))
+      )
+    )
+    assert(
+      !ActionBlockers.duplicatesResourceCost(
+        "Needs protein",
+        ActionCost.empty,
+        resources,
+        List(protein.copy(available = u, isCost = true))
+      )
+    )
+    assert(
+      !ActionBlockers.duplicatesResourceCost(
+        "Protein capacity too low",
+        ActionCost(protein = u),
+        resources,
+        Nil
+      )
+    )
+  }
+
   test("retained water above a reduced capacity is still spendable") {
     val resources = initial.basicResources.copy(water =
       pt.rcmartins.antidle.model.BasicResources.BasicResource(200 * u, 100 * u)

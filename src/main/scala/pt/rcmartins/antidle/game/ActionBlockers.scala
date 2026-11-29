@@ -13,15 +13,40 @@ object ActionBlockers {
       isCost: Boolean = false
   )
 
-  def isBasicResourceShortage(reason: String): Boolean =
-    Set(
-      "Needs sugar",
-      "Needs protein",
-      "Needs water",
-      "Needs resin",
-      "Needs knowledge",
-      "Needs tunneling space"
-    ).contains(reason)
+  def resourceCosts(cost: ActionCost, resources: BasicResources): List[Requirement] =
+    List(
+      Requirement("sugar", resources.sugar.amount, cost.sugar, Some(resources.sugar.maxAmount)),
+      Requirement(
+        "protein",
+        resources.protein.amount,
+        cost.protein,
+        Some(resources.protein.maxAmount)
+      ),
+      Requirement("water", resources.water.amount, cost.water, Some(resources.water.maxAmount)),
+      Requirement("resin", resources.resin.amount, cost.resin, Some(resources.resin.maxAmount)),
+      Requirement(
+        "tunneling space",
+        resources.tunnelingSpace.amount,
+        cost.tunnelingSpace,
+        Some(resources.tunnelingSpace.maxAmount)
+      ),
+      Requirement("knowledge", resources.knowledge.amount, cost.knowledge),
+    ).filter(_.required > 0L)
+
+  def duplicatesResourceCost(
+      reason: String,
+      cost: ActionCost,
+      resources: BasicResources,
+      requirements: List[Requirement]
+  ): Boolean =
+    resourceCosts(cost, resources).exists(missing(_).contains(reason)) ||
+      requirements.exists(requirement =>
+        requirement.isCost && reason == s"Needs ${requirement.label}" &&
+          isBasicResource(requirement.label) && missing(requirement).contains(reason)
+      )
+
+  def isBasicResource(label: String): Boolean =
+    Set("sugar", "protein", "water", "resin", "knowledge", "tunneling space").contains(label)
 
   def missing(requirement: Requirement): Option[String] =
     Option.when(requirement.available < requirement.required) {
@@ -54,25 +79,8 @@ object ActionBlockers {
     if (enabled) None
     else
       specific.orElse(requirements.iterator.flatMap(missing).take(1).toList.headOption).orElse {
-        val costs = List(
-          Requirement("sugar", resources.sugar.amount, cost.sugar, Some(resources.sugar.maxAmount)),
-          Requirement(
-            "protein",
-            resources.protein.amount,
-            cost.protein,
-            Some(resources.protein.maxAmount)
-          ),
-          Requirement("water", resources.water.amount, cost.water, Some(resources.water.maxAmount)),
-          Requirement("resin", resources.resin.amount, cost.resin, Some(resources.resin.maxAmount)),
-          Requirement(
-            "tunneling space",
-            resources.tunnelingSpace.amount,
-            cost.tunnelingSpace,
-            Some(resources.tunnelingSpace.maxAmount)
-          ),
-          Requirement("knowledge", resources.knowledge.amount, cost.knowledge),
-          Requirement(ants.availableWorkersLabel, ants.availableWorkersCount, cost.idleWorkers),
-        )
+        val costs = resourceCosts(cost, resources) :+
+          Requirement(ants.availableWorkersLabel, ants.availableWorkersCount, cost.idleWorkers)
         costs
           .find(r => r.available < r.required && r.maximum.exists(_ < r.required))
           .map(r => s"${r.label.capitalize} capacity too low")
