@@ -121,7 +121,7 @@ def check_autosave(context, url):
     page.reload(wait_until="networkidle")
     page.clock.run_for(29800)
     assert page.evaluate("window.autosaveWrites") == []
-    page.get_by_role("button", name="Use stored catch-up time").click()
+    page.get_by_role("button", name="Use saved time").click()
     page.clock.run_for(200)
     flush_writes()
     assert page.evaluate("window.autosaveWrites") == [600]

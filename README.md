@@ -256,7 +256,7 @@ In new colonies, the first small founding adult activates aging immediately.
 Small workers live 30–40 simulated minutes; standard workers/scouts live
 45–60. Legacy standard-only colonies still activate aging with their first
 Nursery. Existing adults receive a full grace period when aging begins. All durations use simulated ticks: loading does not consume stored
-time or instantly age the colony. The existing catch-up multiplier advances
+time or instantly age the colony. Spending Saved time advances
 aging alongside other game systems when the player enables it.
 
 `PopulationAging` stores counts in ten-second expiration cohorts rather than
