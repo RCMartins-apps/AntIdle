@@ -131,11 +131,6 @@ private[main] object BroodView {
     val brood = AntBrood.Developing(0L, kind)
     div(
       className := "egg-description text-start",
-      actionFact(
-        "Queue",
-        if (kind == EmergencyRecovery.Kind) "Bypasses brood limit."
-        else "Shared laying queue; costs paid when laying starts."
-      ),
       div(
         className := "action-detail-row",
         b("Laying time: "),
@@ -149,13 +144,17 @@ private[main] object BroodView {
           }
           .distinct
       ),
-      actionFact(
-        "Development",
-        s"${prettyTimeFromTicks(brood.totalCare / u)} base; varies with care."
-      ),
-      actionFact(
-        "Larval care",
-        if (brood.small) "No resources." else "20 sugar · 2 protein per egg."
+      actionFact("Base care time", prettyTimeFromTicks(brood.totalCare / u)),
+      div(
+        className := "action-detail-row",
+        b("Larval care: "),
+        if (brood.small) span("No resources.")
+        else
+          span(
+            className := "d-inline-flex flex-wrap gap-2",
+            span(ResourceIcons.icon(ResourceIcons.Sugar), "20 sugar"),
+            span(ResourceIcons.icon(ResourceIcons.Protein), "2 protein per egg")
+          )
       ),
     )
   }
