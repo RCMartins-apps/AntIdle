@@ -14,7 +14,7 @@ jobs:
       contents: write
     concurrency:
       group: github-pages-publish
-      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout published files only
         timeout-minutes: 2

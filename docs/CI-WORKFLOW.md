@@ -107,8 +107,10 @@ PR validation and three for deployment, leaving room for cold setup.
 
 PR test workflows cancel superseded runs for the same PR. Production build jobs
 cancel older production builds. Publishing and preview cleanup share the
-`github-pages-publish` concurrency group with cancellation disabled, serializing
-writes to gh-pages. Publishers check revision freshness before writing.
+`github-pages-publish` concurrency group with `queue: max`. It serializes writes
+to gh-pages and allows up to 100 waiting jobs. This prevents a new preview,
+cleanup, or production publish from replacing an unrelated waiting job.
+Publishers check revision freshness before writing.
 Docs-only classification remains unchanged. Main is the only production deploy
 source; the former debug-prefix rule is removed. See [PR previews](#playable-pull-request-previews).
 

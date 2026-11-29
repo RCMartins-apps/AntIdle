@@ -207,7 +207,7 @@ jobs:
       pull-requests: read
     concurrency:
       group: github-pages-publish
-      cancel-in-progress: false
+      queue: max
     environment:
       name: pr-${{ github.event.number }}
       url: https://rcmartins-apps.github.io/AntIdle/pr-preview/pr-${{ github.event.number }}/
