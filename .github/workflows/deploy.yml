@@ -50,7 +50,7 @@ jobs:
       contents: write
     concurrency:
       group: github-pages-publish
-      cancel-in-progress: false
+      queue: max
     steps:
       - name: Check revision is current
         id: revision
