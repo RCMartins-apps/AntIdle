@@ -43,7 +43,15 @@ private[main] object WikiView {
               "The routine keeps your worker target while respecting the sugar reserve. Adults, developing workers, and manual worker orders count toward the target. Scout orders stay manual."
             ),
             p(
-              "Aging vacancies are refilled from the idle or default pool. If the colony runs out of workers, the queen can gather supplies to raise one emergency worker without an open brood place."
+              "Aging vacancies are refilled from the idle or default pool."
+            )
+          )
+        ),
+        child.maybe <-- ifUnlockedOpt(antsSignal.map(_.standardWorkersUnlocked).distinct)(
+          div(
+            h6("Emergency workers"),
+            p(
+              "If the colony runs out of workers, the queen can gather supplies to raise one emergency worker without an open brood place."
             )
           )
         )

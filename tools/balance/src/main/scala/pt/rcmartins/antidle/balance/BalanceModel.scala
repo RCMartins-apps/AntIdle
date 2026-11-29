@@ -89,7 +89,8 @@ case class Report(
     gameSaveVersion: Int,
     ticksPerSecond: Int,
     config: Config,
-    runs: Vector[Run]
+    runs: Vector[Run],
+    balanceId: String
 )
 
 object Report { implicit val encoder: JsonEncoder[Report] = DeriveJsonEncoder.gen[Report] }

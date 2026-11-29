@@ -90,7 +90,7 @@ class UpgradeVisibilitySuite extends FunSuite {
     val savedGame = ColonyMilestones.recordPeaks(
       initial.copy(
         upgrades = initial.upgrades.unlock(UnlockExplorerTask),
-        messages = Seq("Existing message")
+        events = Seq(EventLog.legacy("Existing message"))
       )
     )
     val saved = AllDataForSave.fromAllData(savedGame)

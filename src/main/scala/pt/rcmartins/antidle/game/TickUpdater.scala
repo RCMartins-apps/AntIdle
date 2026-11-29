@@ -136,8 +136,9 @@ object TickUpdater {
                         .modify(_.statistics.starvationDeaths)
                         .using(_.addValue(losses))
                       if (allData.ants.daughterQueens > survivors.daughterQueens)
-                        updated.addMessage("A daughter queen died of starvation.")
-                      else if (losses > 0L) updated.addMessage("An ant died of starvation.")
+                        updated.addEvent(EventLog.loss("A daughter queen died of starvation."))
+                      else if (losses > 0L)
+                        updated.addEvent(EventLog.loss("An ant died of starvation."))
                       else updated
                     } else
                       allData

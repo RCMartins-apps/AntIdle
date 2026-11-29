@@ -2,7 +2,7 @@ package pt.rcmartins.antidle.game
 
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
-import org.scalajs.dom.{HTMLDivElement, HTMLElement}
+import org.scalajs.dom.{HTMLDivElement, HTMLElement, HTMLSpanElement}
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.game.UIUtils.setTooltip
 import pt.rcmartins.antidle.game.UINumbersUtils.signedRateStr
@@ -258,13 +258,13 @@ object TickCalculator {
       ),
     )
 
-  def prettyResourceEstDiv(
+  def prettyResourceRate(
       bonusGroup: BonusOriginGroup,
       resource: Signal[BasicResource],
       displayedRate: Option[Signal[Long]] = None,
       showTooltip: Boolean = true,
-  ): ReactiveHtmlElement[HTMLDivElement] = {
-    div(
+  ): ReactiveHtmlElement[HTMLSpanElement] = {
+    span(
       child <--
         displayedRate.getOrElse(bonusGroup.sum).combineWith(resource).map {
           case (production, current) =>
