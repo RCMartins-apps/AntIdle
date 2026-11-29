@@ -26,6 +26,19 @@ class ConstructionWaitSuite extends FunSuite {
     )
   }
 
+  test("capacity warnings name the limiting resource after earlier queued spending") {
+    import ConstructionWait._
+    val stocked = resources.copy(sugar = BasicResource(150, 100))
+    assertEquals(
+      forecast(Seq(ActionCost(sugar = 140), ActionCost(sugar = 120)), stocked, ActionCost()),
+      Seq(Right(0L), Left(CapacityTooLow("Sugar")))
+    )
+    assertEquals(
+      forecast(Seq(ActionCost(sugar = 80)), resources, ActionCost()),
+      Seq(Left(NeedsResources))
+    )
+  }
+
   test("water and resin production contribute to the slowest resource") {
     assertEquals(
       ConstructionWait.ticks(
