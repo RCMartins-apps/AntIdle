@@ -33,6 +33,15 @@ object Modals {
     div(
       className := "modal fade",
       idAttr := Constants.ImportModalId,
+      aria.labelledBy := "import-modal-title",
+      onMountCallback { ctx =>
+        val modal = ctx.thisNode.ref
+        modal.addEventListener(
+          "shown.bs.modal",
+          (_: Event) =>
+            modal.querySelector("#colony-save-data").asInstanceOf[HTMLTextAreaElement].focus()
+        )
+      },
       tabIndex(-1),
       div(
         className("modal-dialog modal-lg"),
@@ -40,7 +49,7 @@ object Modals {
           className := "modal-content",
           div(
             className := "modal-header",
-            h5(className := "modal-title", "Import"),
+            h5(idAttr := "import-modal-title", className := "modal-title", "Import"),
             button(
               typ("button"),
               className("btn-close"),
@@ -78,8 +87,13 @@ object Modals {
                 )
               }
             ),
-            p("Or paste a colony save or simulator checkpoint."),
+            label(
+              forId := "colony-save-data",
+              className := "form-label",
+              "Paste save data"
+            ),
             textArea(
+              idAttr := "colony-save-data",
               className := "form-control",
               placeholder := "Save data",
               rows := 10,
@@ -142,10 +156,19 @@ object Modals {
   }
 
   def newGameModal(): ReactiveHtmlElement[HTMLDivElement] = {
-    val dataVar: Var[String] = Var("")
     div(
       className := "modal fade",
       idAttr := Constants.NewGameModalId,
+      aria.labelledBy := "reset-modal-title",
+      aria.describedBy := "reset-modal-warning",
+      onMountCallback { ctx =>
+        val modal = ctx.thisNode.ref
+        modal.addEventListener(
+          "shown.bs.modal",
+          (_: Event) =>
+            modal.querySelector("#cancel-hard-reset").asInstanceOf[HTMLButtonElement].focus()
+        )
+      },
       tabIndex(-1),
       div(
         className("modal-dialog modal-lg"),
@@ -153,21 +176,30 @@ object Modals {
           className := "modal-content",
           div(
             className := "modal-header",
-            h5(className := "modal-title", "Hard Reset"),
+            h5(idAttr := "reset-modal-title", className := "modal-title", "Hard Reset"),
             button(
               typ("button"),
               className("btn-close"),
+              aria.label := "Close hard reset",
               DataBSDismissAttr("modal"),
             ),
           ),
           div(
             className := "modal-body",
+            idAttr := "reset-modal-warning",
             p(b("Resets EVERYTHING and starts a new game.")),
             p(b("This is not a prestige reset!")),
             p("Are you sure you want to continue?"),
           ),
           div(
             className := "modal-footer",
+            button(
+              idAttr := "cancel-hard-reset",
+              typ := "button",
+              className := "btn btn-secondary",
+              DataBSDismissAttr("modal"),
+              "Cancel"
+            ),
             button(
               typ := "button",
               className := "btn btn-danger",
@@ -183,7 +215,6 @@ object Modals {
                       _ => SaveLoad.reloadDataFromLoadedSave(newAllData, Some("New Game Started!"))
                     )
                 }
-                dataVar.set("")
               },
               "Confirm",
             )

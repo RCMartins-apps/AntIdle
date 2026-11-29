@@ -104,7 +104,9 @@ object DiscoveryProgression {
         val updated =
           current.modify(_.exploration.surveys).using(_.updated(destination.id, progress))
         if (progress == discovery.trips)
-          updated.addMessage(s"Discovery: ${discovery.title}! ${discovery.description}")
+          updated.addEvent(
+            EventLog.important(s"Discovery: ${discovery.title}! ${discovery.description}")
+          )
         else updated
       }
     }

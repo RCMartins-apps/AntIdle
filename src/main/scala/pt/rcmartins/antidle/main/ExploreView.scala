@@ -915,6 +915,14 @@ private[main] object ExploreView {
             "exhausted" -> "Exhausted"
           ).map { case (icon, label) => span(MapIcons(icon), label) }
         ),
+        div(
+          className := "visually-hidden",
+          role := "status",
+          child.text <-- selected.signal.distinct.changes.map(id =>
+            if (id == "surroundings") "Surroundings selected"
+            else s"${hexLabel(ExplorationMap.site(id))} selected"
+          )
+        ),
         child <-- selected.signal.map(sitePanel),
       ),
       child.maybe <-- ifUnlockedOpt(explorationSignal.map(_.carcassDiscovered)) {

@@ -1,50 +1,87 @@
 package pt.rcmartins.antidle.game
 
-/** Compatible with existing string-based saves; retain significant events separately. */
+import zio.json._
+
+/** Categories and groups are assigned at the source. Text inference is for legacy saves. */
 object EventLog {
   case class Entry(text: String, reports: Int, kind: String)
-  def kind(text: String): String = {
+  sealed abstract class Category(val cssName: String)
+  object Category {
+    case object Loss extends Category("loss")
+    case object Important extends Category("important")
+    case object Routine extends Category("routine")
+    case object Notice extends Category("notice")
+    implicit val codec: JsonCodec[Category] = DeriveJsonCodec.gen[Category]
+  }
+
+  case class Group(source: String, resource: String, activity: String)
+  object Group {
+    implicit val codec: JsonCodec[Group] = DeriveJsonCodec.gen[Group]
+  }
+
+  case class Event(text: String, category: Category, group: Option[Group] = None)
+  object Event {
+    implicit val codec: JsonCodec[Event] = DeriveJsonCodec.gen[Event]
+  }
+
+  import Category._
+
+  def loss(text: String): Event = Event(text, Loss)
+  def important(text: String): Event = Event(text, Important)
+  def returned(text: String, source: String, resource: String, activity: String): Event =
+    Event(text, Routine, Some(Group(source, resource, activity)))
+
+  def legacy(text: String): Event = {
+    val category = legacyCategory(text)
+    if (category != Routine) Event(text, category)
+    else {
+      val source = text.takeWhile(_ != ':')
+      if (text.contains(": collected "))
+        returned(text, source, text.split(' ').lastOption.getOrElse("").stripSuffix("."), "haul")
+      else if (text.endsWith(" knowledge.")) returned(text, source, "knowledge", "search")
+      else returned(text, source, "protein", "carcass")
+    }
+  }
+
+  private def legacyCategory(text: String): Category = {
     val lower = text.toLowerCase
     if (
       lower.startsWith("aging:") || lower.contains("starvation") || lower.contains(
         "casualties"
       ) || lower.contains("combat losses") || lower.contains("abandoned")
-    ) "loss"
+    ) Loss
     else if (
       lower.startsWith("discovery:") || lower.startsWith("scouts revealed") || lower.startsWith(
         "research completed:"
       ) || lower.contains("queen has matured") || lower.contains("outpost established") || lower
         .contains("outpost expanded")
-    ) "important"
+    ) Important
     else if (
       lower.contains(": collected ") || lower
         .endsWith(" knowledge.") || lower.startsWith("carcass returned:")
-    ) "routine"
-    else "notice"
+    ) Routine
+    else Notice
   }
 
-  def append(messages: Seq[String], text: String): Seq[String] = {
+  def append(events: Seq[Event], event: Event): Seq[Event] = {
     var significant = 0
     var routine = 0
     var notices = 0
-    (text +: messages).filter { message =>
-      kind(message) match {
-        case "loss" | "important" => significant += 1; significant <= 20
-        case "routine"            => routine += 1; routine <= 30
-        case _                    => notices += 1; notices <= 10
+    (event +: events).filter { entry =>
+      entry.category match {
+        case Loss | Important => significant += 1; significant <= 20
+        case Routine          => routine += 1; routine <= 30
+        case Notice           => notices += 1; notices <= 10
       }
     }
   }
 
-  def routine(messages: Seq[String]): Seq[Entry] = {
-    val reports = messages.filter(kind(_) == "routine")
-    def key(text: String): String = text.takeWhile(_ != ':') + ":" +
-      (if (text.contains(": collected ")) text.split(' ').lastOption.getOrElse("")
-       else if (text.endsWith(" knowledge.")) "knowledge"
-       else "carcass")
-    reports.map(key).distinct.map { id =>
-      val group = reports.filter(key(_) == id)
-      Entry(group.head, group.size, "routine")
+  def routine(events: Seq[Event]): Seq[Entry] = {
+    val reports = events.filter(_.category == Routine)
+    val groups = reports.groupBy(event => event.group.toRight(event.text))
+    reports.map(event => event.group.toRight(event.text)).distinct.map { key =>
+      val group = groups(key)
+      Entry(group.head.text, group.size, Routine.cssName)
     }
   }
 

@@ -109,8 +109,8 @@ object Utils {
   val buildQueueSignal: Signal[List[BuildTask]] = nestSignal.map(_.buildQueue).distinct
   val maxBuildQueueSignal: Signal[Int] = nestSignal.map(_.maxBuildQueue).distinct
 
-  val messagesSeq: Var[Seq[String]] = Var(Seq.empty)
-  val messagesSignal: Signal[Seq[String]] = messagesSeq.signal.distinct
+  val eventsVar: Var[Seq[EventLog.Event]] = Var(Seq.empty)
+  val eventsSignal: Signal[Seq[EventLog.Event]] = eventsVar.signal.distinct
 
   val eggResourceSignal: Signal[BasicResource] =
     antsSignal.combineWith(nestSignal).map { case (ants, nest) =>
@@ -196,7 +196,7 @@ object Utils {
     ticksBus.events
       .sample(
         allDataSignals,
-        messagesSeq,
+        eventsVar,
         nextSaveTickSignal,
         useCatchupTicksVar,
       )
@@ -259,7 +259,7 @@ object Utils {
     actionUpdater.events
       .withCurrentValueOf(
         allDataSignals,
-        messagesSeq,
+        eventsVar,
       )
       .foreach {
         case (
