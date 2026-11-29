@@ -2706,8 +2706,7 @@ object MainForm {
       requirement: ActionRequirement,
       compact: Boolean = false
   ): ReactiveHtmlElement[HTMLSpanElement] = {
-    val resource = Set("sugar", "protein", "water", "resin", "knowledge", "tunneling space")
-      .contains(requirement.label)
+    val resource = ActionBlockers.isBasicResource(requirement.label)
     val available =
       if (resource) availableCostStr(requirement.available)
       else prettyNumberStr(requirement.available)
@@ -2752,32 +2751,19 @@ object MainForm {
       aria.label := "Action costs",
       children <-- costSignal.combineWith(resourcesSignal, antsSignal, requirementsSignal).map {
         case (cost, resources, ants, requirements) =>
-          def costLine(
-              required: Long,
-              available: Long,
-              label: String,
-              maximum: Option[Long] = None
-          ) =
-            Option.when(required > 0)(ActionRequirement(label, available, required, maximum))
-          val costs = List(
-            costLine(
-              cost.protein,
-              resources.protein.amount,
-              "protein",
-              Some(resources.protein.maxAmount)
-            ),
-            costLine(cost.water, resources.water.amount, "water", Some(resources.water.maxAmount)),
-            costLine(cost.resin, resources.resin.amount, "resin", Some(resources.resin.maxAmount)),
-            costLine(cost.sugar, resources.sugar.amount, "sugar", Some(resources.sugar.maxAmount)),
-            costLine(
-              cost.tunnelingSpace,
-              resources.tunnelingSpace.amount,
-              "tunneling space",
-              Some(resources.tunnelingSpace.maxAmount)
-            ),
-            costLine(cost.knowledge, resources.knowledge.amount, "knowledge"),
-            costLine(cost.idleWorkers, ants.availableWorkersCount, ants.availableWorkersLabel),
-          ).flatten ++ requirements.filter(_.isCost)
+          val resourcesByLabel =
+            ActionBlockers.resourceCosts(cost, resources).map(r => r.label -> r).toMap
+          val basicCosts =
+            List("protein", "water", "resin", "sugar", "tunneling space", "knowledge")
+              .flatMap(resourcesByLabel.get)
+          val workers = Option.when(cost.idleWorkers > 0L)(
+            ActionRequirement(
+              ants.availableWorkersLabel,
+              ants.availableWorkersCount,
+              cost.idleWorkers
+            )
+          )
+          val costs = basicCosts ++ workers ++ requirements.filter(_.isCost)
           if (costs.isEmpty) Seq(span(className := "text-body-secondary", "Free"))
           else
             costs.map(cost =>
@@ -2810,7 +2796,10 @@ object MainForm {
     val blocker = enabledSignal
       .combineWith(costSignal, resourcesSignal, antsSignal, requirementsSignal, blockedReasonSignal)
       .map { case (enabled, cost, resources, ants, requirements, specific) =>
-        ActionBlockers.reason(enabled, cost, resources, ants, requirements, specific)
+        ActionBlockers.reason(enabled, cost, resources, ants, requirements, specific).map {
+          reason =>
+            (reason, ActionBlockers.duplicatesResourceCost(reason, cost, resources, requirements))
+        }
       }
       .distinct
     div(
@@ -2854,14 +2843,14 @@ object MainForm {
       ),
       actionCosts(costSignal, requirementsSignal),
       child.maybe <-- blocker.map(
-        _.map(reason =>
+        _.map { case (reason, duplicate) =>
           div(
             idAttr := reasonId,
             className := "action-blocked-reason small text-danger text-center",
-            className("visually-hidden") := ActionBlockers.isBasicResourceShortage(reason),
+            className("visually-hidden") := duplicate,
             reason
           )
-        )
+        }
       ),
       Option.when(showDetails)(
         detailsTag(
