@@ -126,6 +126,19 @@ private[main] object BroodView {
       }
       .distinct
 
+  def adultUpkeep(small: Boolean): ReactiveHtmlElement[HTMLDivElement] = {
+    val perTick = if (small) smallAntsSugarUpkeepTick else antsSugarUpkeepTick
+    div(
+      className := "action-detail-row",
+      b("Adult upkeep: "),
+      span(
+        className := "d-inline-flex align-items-center",
+        ResourceIcons.icon(ResourceIcons.Sugar),
+        s"${resourceRateStr(perTick * TicksPerSecond)} sugar/s per ant"
+      )
+    )
+  }
+
   // Related actions share fields and order; values come from the gameplay model.
   private def eggDescription(kind: String): ReactiveHtmlElement[HTMLDivElement] = {
     val brood = AntBrood.Developing(0L, kind)
@@ -156,6 +169,7 @@ private[main] object BroodView {
             span(ResourceIcons.icon(ResourceIcons.Protein), "2 protein per egg")
           )
       ),
+      adultUpkeep(brood.small),
     )
   }
 

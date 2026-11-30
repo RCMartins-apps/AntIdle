@@ -2582,7 +2582,8 @@ object MainForm {
                   descriptionSignal = Val(
                     Some(
                       div(
-                        "Reserves one colony slot. Nurses use water throughout rearing; larvae also need sugar and protein. Progress is kept when care pauses."
+                        "Reserves one colony slot. Nurses use water throughout rearing; larvae also need sugar and protein. Progress is kept when care pauses.",
+                        BroodView.adultUpkeep(small = false)
                       )
                     )
                   ),
