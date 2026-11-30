@@ -200,6 +200,7 @@ def main():
                         space = page.get_by_role('group', name='Tunneling Space', exact=True)
                         fields = space.locator('input')
                         expect(fields).to_have_count(3)
+                        expect(space.get_by_label('Flat increase per level', exact=True)).to_have_value('0')
                         assert fields.evaluate_all('(inputs) => new Set(inputs.map(input => input.offsetTop)).size') == 1
                         space.get_by_label('Base', exact=True).fill('21')
                         page.get_by_role('button', name='Save changes').click()

@@ -128,7 +128,7 @@ function render() {
     row.append(title,
       field('Base', (rule?.base ?? 0) / unit, step, max),
       field('Multiplier', rule?.multiplier ?? 1, 'any', 10),
-      field('Per level', (rule?.perLevel ?? 0) / unit, step, max),
+      field('Flat increase per level', (rule?.perLevel ?? 0) / unit, step, max),
     );
     return row;
   }));
