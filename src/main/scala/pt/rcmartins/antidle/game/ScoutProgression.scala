@@ -25,7 +25,7 @@ object ScoutProgression {
     upkeepCount(
       ants,
       exploration
-    ) * antsSugarUpkeepTick + ants.smallWorkers / u * antsSugarUpkeepTick / 2L
+    ) * antsSugarUpkeepTick + ants.smallWorkers / u * smallAntsSugarUpkeepTick
 
   def canRaise(allData: AllData): Boolean =
     canRaise(allData.ants, allData.nestAttributes)
