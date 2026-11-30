@@ -47,6 +47,8 @@ object Constants {
   val (antsSugarUpkeepTick: Long, antsSugarUpkeepSecond: Long) =
     tickAndSeconds(perSecondValue = (0.2 * u).toLong)
 
+  val smallAntsSugarUpkeepTick: Long = antsSugarUpkeepTick / 2L
+
   val InitialColonyPlaces: Long = 10 * u
   val QueenChamberBonusMaxEggs: Long = 2 * u
 
