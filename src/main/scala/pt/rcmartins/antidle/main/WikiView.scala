@@ -52,7 +52,8 @@ private[main] object WikiView {
       .distinct
 
     val search = input(
-      typ := "search",
+      typ := "text",
+      role := "searchbox",
       idAttr := "wiki-search",
       className := "form-control form-control-sm",
       placeholder := "Search topics",
@@ -72,7 +73,7 @@ private[main] object WikiView {
             Option.when(hasQuery)(
               button(
                 typ := "button",
-                className := "btn btn-sm btn-outline-secondary",
+                className := "btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0",
                 "Clear",
                 onClick --> { _ =>
                   query.set("")
