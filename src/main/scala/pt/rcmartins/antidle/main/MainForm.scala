@@ -89,6 +89,8 @@ object MainForm {
 
   val currentGlobalAlert: Var[Option[String]] = Var(None)
 
+  private def showSettingsAlert(message: String): Unit = currentGlobalAlert.set(Some(message))
+
   private val tooltipX: Var[Int] = Var(0)
   private val tooltipY: Var[Int] = Var(0)
 
@@ -206,7 +208,7 @@ object MainForm {
               typ := "button",
               className := "btn btn-outline-primary",
               "Export this colony",
-              onClick --> (_ => exportColony())
+              onClick --> (_ => SettingsActions.exportColony(showSettingsAlert))
             ),
             button(
               typ := "button",
@@ -285,7 +287,7 @@ object MainForm {
       ),
       div(
         className := "game-build-footer small text-body-secondary text-center py-2",
-        buildVersion
+        SettingsView.buildVersion
       ),
       onMouseMove --> (ev => {
         Var.set(
@@ -563,7 +565,16 @@ object MainForm {
             className := "tab-pane",
             idAttr := "settingsContent",
             role := "tabpanel",
-            settingsDiv,
+            SettingsView.render(
+              manualSave = () => SettingsActions.manualSave(showSettingsAlert),
+              load = () => SettingsActions.load(),
+              exportColony = () => SettingsActions.exportColony(showSettingsAlert),
+              downloadBackup = () => SettingsActions.downloadColonyBackup(),
+              resetInterface = () => {
+                UiPreferences.reset()
+                showSettingsAlert("Interface preferences reset.")
+              }
+            ),
           ),
           div(
             className := "tab-pane",
@@ -629,243 +640,6 @@ object MainForm {
       )
     }
   )
-
-  private def statisticsDiv: ReactiveHtmlElement[HTMLElement] =
-    detailsTag(
-      className := "col-12 colony-statistics mb-3",
-      rememberDetails("statistics"),
-      summaryTag("Colony statistics"),
-      small("Collected resources exclude overflow discarded at full storage."),
-      children <-- statisticsData.signal.combineWith(unlocksSignal, explorationSignal).map {
-        case (stats, unlocks, exploration) =>
-          val rows = List(
-            Some("Sugar collected" -> prettyNumberStr(stats.sugarU.thisRun)),
-            Option.when(unlocks.resources.showTunnelingSpace)(
-              "Tunneling space dug" -> prettyNumberStr(stats.tunnelingSpaceU.thisRun)
-            ),
-            Option.when(exploration.proteinDiscovered)(
-              "Protein collected" -> prettyNumberStr(stats.proteinU.thisRun)
-            ),
-            Option.when(unlocks.resources.showWater)(
-              "Water collected" -> prettyNumberStr(stats.waterU.thisRun)
-            ),
-            Option.when(unlocks.resources.showResin)(
-              "Resin collected" -> prettyNumberStr(stats.resinU.thisRun)
-            ),
-            Option.when(unlocks.resources.showKnowledge)(
-              "Knowledge earned" -> prettyNumberStr(stats.knowledgeU.thisRun)
-            ),
-            Option.when(unlocks.tabs.exploreTabUnlocked)(
-              "Expeditions launched" -> stats.explorationsCount.thisRun.toString
-            ),
-            Option.when(unlocks.tabs.exploreTabUnlocked)(
-              "Expeditions completed" -> stats.explorationsCompleted.thisRun.toString
-            ),
-            Option.when(unlocks.tabs.exploreTabUnlocked)(
-              "Workers sent" -> prettyNumberStr(stats.explorationsWorkersSentU.thisRun)
-            ),
-            Option
-              .when(unlocks.resources.showEggs)("Eggs raised" -> stats.eggsCount.thisRun.toString),
-            Option.when(unlocks.resources.showSmallWorkers)(
-              "Small workers matured" -> stats.smallWorkersMatured.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showWorkers)(
-              "Workers matured" -> stats.workersMatured.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showScouts)(
-              "Scouts matured" -> stats.scoutsMatured.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showDaughterQueens)(
-              "Royal eggs raised" -> stats.royalEggsRaised.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showDaughterQueens)(
-              "Daughter queens matured" -> stats.daughterQueensMatured.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showRepletes)(
-              "Repletes promoted" -> stats.repletesPromoted.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showRepletes)(
-              "Repletes lost to aging" -> stats.repletesLostToAging.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showWorkers)(
-              "Peak workers" -> stats.maxAliveWorkers.thisRun.toString
-            ),
-            Option.when(exploration.proteinDiscovered)(
-              "Carcasses retrieved" -> stats.carcassesRetrieved.thisRun.toString
-            ),
-            Option.when(unlocks.resources.showWorkers)(
-              "Aging losses" -> (stats.workersLostToAging.thisRun.toLong + stats.scoutsLostToAging.thisRun + stats.repletesLostToAging.thisRun).toString
-            ),
-            Option.when(stats.territoryDeaths.total > 0)(
-              "Territory combat losses" -> stats.territoryDeaths.thisRun.toString
-            ),
-            Option.when(stats.territoryContests.total > 0)(
-              "Territory contests" -> stats.territoryContests.thisRun.toString
-            ),
-            Option
-              .when(stats.raidDeaths.total > 0)("Raid losses" -> stats.raidDeaths.thisRun.toString),
-            Option.when(unlocks.resources.showWorkers)(
-              "Starvation losses" -> stats.starvationDeaths.thisRun.toString
-            ),
-          ).flatten
-          rows.map { case (label, value) =>
-            div(
-              className := "statistic-row d-flex flex-wrap justify-content-between gap-3 py-1",
-              span(label),
-              b(value)
-            )
-          }
-      },
-    )
-
-  private def buildVersion: ReactiveHtmlElement[HTMLSpanElement] =
-    span(
-      className := "build-version",
-      "Build ",
-      if (BuildInfo.commit == "development") span("development")
-      else
-        a(
-          href := s"https://github.com/RCMartins-apps/AntIdle/commit/${BuildInfo.commit}",
-          target := "_blank",
-          rel := "noopener noreferrer",
-          className := "text-body-secondary",
-          title := (if (BuildInfo.modified) "Local build with uncommitted changes"
-                    else "Source commit for this game build"),
-          BuildInfo.label,
-        ),
-    )
-
-  private def exportColony(): Unit =
-    actionUpdater.writer.onNext {
-      _.tap { allData =>
-        val dataStr = SaveLoad.saveString(allData)
-        Option(dom.window.navigator.clipboard).foreach(
-          _.writeText(dataStr).toFuture.map(_ =>
-            currentGlobalAlert.set(Some("Exported to clipboard!"))
-          )(queue)
-        )
-      }
-    }
-
-  private def downloadColonyBackup(): Unit =
-    actionUpdater.writer.onNext {
-      _.tap { allData =>
-        val blob = new dom.Blob(js.Array(SaveLoad.saveString(allData)))
-        val url = dom.URL.createObjectURL(blob)
-        val link = dom.document.createElement("a").asInstanceOf[HTMLAnchorElement]
-        link.href = url
-        link.download = "antidle-colony.save.txt"
-        dom.document.body.appendChild(link)
-        link.click()
-        link.remove()
-        scala.scalajs.js.timers.setTimeout(1000)(dom.URL.revokeObjectURL(url))
-      }
-    }
-
-  private def settingsDiv: ReactiveHtmlElement[HTMLDivElement] = {
-    def settingsButton(
-        name: String,
-        onClickF: () => Unit,
-        buttonClass: String = "btn-primary",
-    ): ReactiveHtmlElement[HTMLDivElement] =
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        button(
-          className := "btn fs-4",
-          className := buttonClass,
-          `type` := "button",
-          name,
-          onClick --> { _ => onClickF() }
-        ),
-      )
-
-    div(
-      className := "row",
-      div(
-        className := "settings-build col-12 px-3 py-2 small text-body-secondary",
-        buildVersion,
-        div(
-          className := "balance-version",
-          s"Balance ${pt.rcmartins.antidle.game.balance.BalanceIdentity.current}"
-        )
-      ),
-      statisticsDiv,
-      settingsButton(
-        "Manual Save",
-        () =>
-          SaveLoad.withWriteLock {
-            actionUpdater.writer.onNext(
-              _.tap(
-                SaveLoad
-                  .saveToLocalStorage(_)
-                  .fold(SaveLoad.showError, _ => currentGlobalAlert.set(Some("Game Saved!")))
-              )
-            )
-          }
-      ),
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        div(
-          className := "d-flex justify-content-between align-items-center",
-          "Auto-Save:",
-          children <--
-            autoSaveMode.signal.map { selectedSaveMode =>
-              allSaveModes.map { saveMode =>
-                button(
-                  className := "btn fs-4",
-                  className := (if (saveMode == selectedSaveMode) "btn-primary active"
-                                else "btn-secondary"),
-                  `type` := "button",
-                  saveMode match {
-                    case 0           => "Off"
-                    case t if t < 60 => s"${t}s"
-                    case t           => s"${t / 60}m"
-                  },
-                  onClick --> { _ => autoSaveMode.set(saveMode) }
-                )
-              }
-            },
-        ),
-      ),
-      settingsButton(
-        "Load",
-        () =>
-          SaveLoad
-            .loadFromLocalStorage()
-            .fold(SaveLoad.showError, SaveLoad.restore(_, manual = true))
-      ),
-      settingsButton("Export", () => exportColony()),
-      settingsButton("Download backup", () => downloadColonyBackup()),
-      settingsButton(
-        "Reset interface preferences",
-        () => {
-          UiPreferences.reset()
-          currentGlobalAlert.set(Some("Interface preferences reset."))
-        },
-        buttonClass = "btn-outline-secondary"
-      ),
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        button(
-          className := "btn btn-primary fs-4",
-          typ := "button",
-          dataAttr("bs-toggle") := "modal",
-          dataAttr("bs-target") := s"#${Constants.ImportModalId}",
-          "Import",
-        ),
-      ),
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        button(
-          className := "btn btn-danger fs-4",
-          typ := "button",
-          dataAttr("bs-toggle") := "modal",
-          dataAttr("bs-target") := s"#${Constants.NewGameModalId}",
-          "Hard Reset",
-        ),
-      ),
-    )
-  }
 
   private def buildQueueDiv: ReactiveHtmlElement[HTMLDivElement] = {
     def buildTaskName(
