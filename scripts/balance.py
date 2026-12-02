@@ -28,7 +28,11 @@ def executable_command(executable, *arguments, platform=None, finder=shutil.whic
         processor = command_processor or os.environ.get('COMSPEC') or finder('cmd.exe')
         if not processor:
             raise FileNotFoundError('Could not find the Windows command processor (cmd.exe).')
-        return [processor, '/d', '/c', resolved, *arguments]
+        # cmd /s removes the outer quotes and keeps the quotes around the batch path.
+        # Pass a string so subprocess does not re-escape the cmd command as CRT arguments.
+        prefix = subprocess.list2cmdline([processor, '/d', '/v:off', '/s', '/c'])
+        command_text = ' '.join(f'"{part}"' for part in (resolved, *arguments))
+        return f'{prefix} "{command_text}"'
     return [resolved, *arguments]
 
 
