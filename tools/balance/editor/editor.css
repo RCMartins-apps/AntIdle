@@ -202,3 +202,6 @@ main {
 .comparison table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .comparison th, .comparison td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--border); }
 .comparison td { font-variant-numeric: tabular-nums; }
+
+.comparison-scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.comparison-scenario select { width: auto; max-width: 100%; }

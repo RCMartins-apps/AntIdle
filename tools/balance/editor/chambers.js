@@ -113,6 +113,7 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify({catalog, revision}),
     });
     revision = data.revision;
+    document.dispatchEvent(new Event('workshop-saved'));
     status.textContent = 'Saved chamber settings. Rebuild the game or simulator to use them.';
   } catch (error) {
     status.textContent = error.message;
@@ -129,10 +130,10 @@ request().then(data => {
   }
   render();
   form.hidden = false;
-  comparisonControls(() => {
-    if (!form.reportValidity()) return null;
+  comparisonControls(report => {
+    if (!(report ? form.reportValidity() : form.checkValidity())) return null;
     storeCurrent();
     return {route: '/api/chambers', catalog, revision};
-  });
+  }, data.scenarios);
   status.textContent = 'Prices are in game units. Base is the cost of the first level.';
 }).catch(error => { status.textContent = error.message; });
