@@ -94,10 +94,15 @@ object ChamberPricing {
   }
 
   private[balance] def load(json: String): Either[String, Map[String, Definition]] =
-    json.fromJson[Map[String, Definition]].flatMap { catalog =>
-      if (catalog.keySet != chambers) Left("Expected every known chamber ID")
+    checked(json).left.map(_.error)
+
+  def checked(json: String): Either[CatalogProblem, Map[String, Definition]] =
+    json.fromJson[Map[String, Definition]].left.map(CatalogProblem(_)).flatMap { catalog =>
+      if (catalog.keySet != chambers) Left(CatalogProblem("Expected every known chamber ID"))
       else {
-        val invalid = catalog.iterator
+        val invalid = catalog.toList
+          .sortBy(_._1)
+          .iterator
           .flatMap { case (chamber, definition) =>
             val bonuses = definition.bonuses
             val targets = bonuses.collect {
@@ -117,16 +122,30 @@ object ChamberPricing {
                 !supports("layingSpeedPercent", "") || percent < 0 || percent > 1000
               case _ => true
             }
-            if (invalidBonus) Some(s"Invalid capacity bonus for $chamber")
+            if (invalidBonus)
+              Iterator(
+                CatalogProblem(
+                  s"Invalid capacity bonus for $chamber",
+                  List(CatalogLocation(chamber, "bonuses"))
+                )
+              )
             else
-              definition.costs.iterator.collectFirst {
-                case (resource, price)
-                    if !resources(resource) ||
-                      !validAmount(price.base) || !validAmount(price.perLevel) ||
-                      !(price.multiplier >= 1.0 && price.multiplier <= 10.0) ||
-                      price.cap
-                        .exists(cap => !validAmount(cap.base) || !validAmount(cap.perLevel)) =>
-                  s"Invalid price for $chamber.$resource"
+              definition.costs.toList.sortBy(_._1).iterator.flatMap { case (resource, price) =>
+                val invalid = List(
+                  Option.when(!resources(resource))(""),
+                  Option.when(!validAmount(price.base))(".base"),
+                  Option.when(!validAmount(price.perLevel))(".perLevel"),
+                  Option
+                    .when(!(price.multiplier >= 1.0 && price.multiplier <= 10.0))(".multiplier"),
+                  Option.when(price.cap.exists(cap => !validAmount(cap.base)))(".cap.base"),
+                  Option.when(price.cap.exists(cap => !validAmount(cap.perLevel)))(".cap.perLevel"),
+                ).flatten
+                Option.when(invalid.nonEmpty)(
+                  CatalogProblem(
+                    s"Invalid price for $chamber.$resource",
+                    invalid.map(suffix => CatalogLocation(chamber, s"costs.$resource$suffix"))
+                  )
+                )
               }
           }
           .nextOption()

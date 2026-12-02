@@ -1,6 +1,6 @@
 'use strict';
 
-function comparisonControls(getDraft) {
+function comparisonControls(getDraft, showProblem) {
   const run = document.getElementById('compare');
   const cancel = document.getElementById('cancel-comparison');
   const result = document.getElementById('comparison-result');
@@ -60,11 +60,12 @@ function comparisonControls(getDraft) {
         body: JSON.stringify(draft),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (!response.ok) throw catalogError(data);
       if (!data.cancelled) show(data);
       status.textContent = data.cancelled ? 'Comparison cancelled.' : 'Balanced policy · seed 42 · up to 4 simulated hours';
     } catch (error) {
       status.textContent = error.message;
+      if (error.locations?.length) showProblem(error);
     } finally {
       run.disabled = false;
       cancel.hidden = true;

@@ -51,6 +51,12 @@ def check(browser, origin, tuning, output):
     expect(dependents.get_by_role('button', name='Expedition Supplies 1', exact=True)).to_be_visible()
     page.get_by_label('Add prerequisite upgrade').select_option('ExpeditionSupplies1')
     expect(page.get_by_role('status')).to_contain_text('Dependency cycle')
+    feedback = page.get_by_role('status')
+    expect(feedback.get_by_role('button', name='Local Exploration · Prerequisites')).to_be_visible()
+    feedback.get_by_role('button', name='Expedition Supplies 1 · Prerequisites').click()
+    expect(page.locator('#record-title')).to_have_text('Expedition Supplies 1')
+    expect(page.get_by_label('Add prerequisite upgrade')).to_be_focused()
+    feedback.get_by_role('button', name='Local Exploration · Prerequisites').click()
     expect(page.get_by_role('button', name='Save changes')).to_be_disabled()
     page.get_by_role('button', name='Restore defaults').click()
     expect(page.get_by_role('status')).to_have_text('No unsaved changes')
@@ -199,6 +205,25 @@ def main():
                         page.locator('#chamber').select_option('Nursery')
                         protein = page.get_by_role('group', name='Protein', exact=True)
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('3')
+                        multiplier = protein.get_by_label('Multiplier', exact=True)
+                        multiplier.fill('0.5')
+                        page.get_by_role('button', name='Compare draft').click()
+                        feedback = page.get_by_role('status')
+                        feedback.get_by_role('button', name='Nursery · Protein · Multiplier').click()
+                        expect(multiplier).to_be_focused()
+                        if output:
+                            feedback.screenshot(path=str(output / 'chamber-validation.png'))
+                        multiplier.fill('1')
+                        expect(feedback.get_by_role('button')).to_have_count(0)
+                        candidate = json.loads(chambers.read_text())
+                        candidate['Nursery']['costs']['protein']['multiplier'] = 0.5
+                        revision = page.request.get(server.origin + '/api/chambers').json()['revision']
+                        invalid = page.request.put(server.origin + '/api/chambers',
+                            headers={'Origin': server.origin}, data={'catalog': candidate, 'revision': revision})
+                        assert invalid.status == 422
+                        assert invalid.json()['locations'] == [
+                            {'record': 'Nursery', 'field': 'costs.protein.multiplier'}
+                        ]
                         protein.get_by_label('Base', exact=True).fill('4.5')
                         page.get_by_role('button', name='Save changes').click()
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')

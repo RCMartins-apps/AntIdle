@@ -202,3 +202,5 @@ main {
 .comparison table { width: 100%; border-collapse: collapse; font-size: .85rem; }
 .comparison th, .comparison td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--border); }
 .comparison td { font-variant-numeric: tabular-nums; }
+
+.validation-locations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

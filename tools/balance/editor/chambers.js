@@ -11,11 +11,12 @@ const resources = {
 };
 let catalog, unit, revision, selected, bonusFields;
 
-function field(name, value, step, max, optional = false) {
+function field(name, value, step, max, optional = false, path) {
   const label = document.createElement('label');
   label.append(name);
   const input = document.createElement('input');
   input.type = 'number';
+  if (path) input.dataset.validationField = path;
   input.required = !optional;
   input.min = name === 'Multiplier' ? '1' : '0';
   input.max = String(max);
@@ -49,11 +50,11 @@ function render() {
     const step = 1 / unit;
     const max = Number.MAX_SAFE_INTEGER / unit;
     row.append(title,
-      field('Base', (rule?.base ?? 0) / unit, step, max),
-      field('Multiplier', rule?.multiplier ?? 1, 'any', 10),
-      field('Per level', (rule?.perLevel ?? 0) / unit, step, max),
-      field('Cap base', rule?.cap ? rule.cap.base / unit : null, step, max, true),
-      field('Cap per level', (rule?.cap?.perLevel ?? 0) / unit, step, max),
+      field('Base', (rule?.base ?? 0) / unit, step, max, false, `costs.${key}.base`),
+      field('Multiplier', rule?.multiplier ?? 1, 'any', 10, false, `costs.${key}.multiplier`),
+      field('Per level', (rule?.perLevel ?? 0) / unit, step, max, false, `costs.${key}.perLevel`),
+      field('Cap base', rule?.cap ? rule.cap.base / unit : null, step, max, true, `costs.${key}.cap.base`),
+      field('Cap per level', (rule?.cap?.perLevel ?? 0) / unit, step, max, false, `costs.${key}.cap.perLevel`),
     );
     return row;
   }));
@@ -86,10 +87,49 @@ function storeCurrent() {
   }
 }
 
+function showChamberProblem(problem) {
+  status.classList.add('error');
+  showValidation(
+    status, problem.message, problem.locations ?? [],
+    ({record, field}) => {
+      if (!catalog[record]) return null;
+      const [, resource, priceField] = field.split('.', 3);
+      const section = resources[resource] ?? 'Bonuses';
+      const label = {base: 'Base', multiplier: 'Multiplier', perLevel: 'Flat increase per level', cap: 'Price cap'}[priceField];
+      return [chamber.querySelector('option[value="' + CSS.escape(record) + '"]').text, section, label].filter(Boolean).join(' · ');
+    },
+    ({record, field}) => {
+      if (record !== selected) {
+        if (!form.checkValidity()) return;
+        storeCurrent();
+        chamber.value = record;
+        render();
+      }
+      const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
+      (target ?? (field === 'bonuses' ? capacity.querySelector('input') : null) ?? chamber).focus();
+    },
+  );
+}
+
+form.addEventListener('invalid', event => {
+  const field = event.target.dataset.validationField;
+  if (field) showChamberProblem(catalogError({
+    error: event.target.validationMessage,
+    locations: [{record: selected, field}],
+  }));
+}, true);
+
+form.addEventListener('input', () => {
+  if (status.classList.contains('error') && !form.querySelector(':invalid')) {
+    status.classList.remove('error');
+    status.textContent = 'Chamber price fields are valid.';
+  }
+});
+
 async function request(options) {
   const response = await fetch('/api/chambers', options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  if (!response.ok) throw catalogError(data);
   return data;
 }
 
@@ -113,9 +153,10 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify({catalog, revision}),
     });
     revision = data.revision;
+    status.classList.remove('error');
     status.textContent = 'Saved chamber settings. Rebuild the game or simulator to use them.';
   } catch (error) {
-    status.textContent = error.message;
+    showChamberProblem(error);
   } finally {
     form.inert = false;
   }
@@ -133,6 +174,6 @@ request().then(data => {
     if (!form.reportValidity()) return null;
     storeCurrent();
     return {route: '/api/chambers', catalog, revision};
-  });
+  }, showChamberProblem);
   status.textContent = 'Prices are in game units. Base is the cost of the first level.';
 }).catch(error => { status.textContent = error.message; });

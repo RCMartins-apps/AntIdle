@@ -80,7 +80,7 @@ function updateButtons(message) {
   el('revert').disabled = saving || changed === 0;
   el('rearrange').disabled = Boolean(layout?.error);
   columns.disabled = Boolean(layout?.error);
-  if (layout?.error) status(layout.error, true);
+  if (layout?.error) showUpgradeProblem(layout.error);
   else status(message ?? (changed ? changed + (changed === 1 ? ' upgrade' : ' upgrades') + ' with unsaved changes' : 'No unsaved changes'));
 }
 
@@ -96,7 +96,13 @@ function makeLayout() {
   const parents = new Map(ids.map(id => [id, parentEdges(id)]));
   function visit(id) {
     if (depths.has(id)) return depths.get(id);
-    if (active.has(id)) throw new Error('Dependency cycle reaches ' + draft[id].title + '. Remove a prerequisite before saving.');
+    if (active.has(id)) {
+      const members = [...active].slice([...active].indexOf(id));
+      throw catalogError({
+        error: 'Dependency cycle. Remove a prerequisite before saving.',
+        locations: members.map(record => ({record, field: 'requirements.upgrades'})),
+      });
+    }
     active.add(id);
     const depth = Math.max(-1, ...parents.get(id).map(edge => visit(edge.parent))) + 1;
     active.delete(id);
@@ -107,7 +113,7 @@ function makeLayout() {
   try {
     ids.forEach(visit);
   } catch (problem) {
-    error = problem.message;
+    error = problem;
     ids.forEach(id => depths.set(id, 0));
   }
 
@@ -394,6 +400,7 @@ function renderForm() {
     touch();
     form.querySelector('select').focus();
   });
+  add.dataset.validationField = 'requirements.upgrades';
   requirements.append(field('Add prerequisite upgrade', add, true), tags);
 
   for (const [key, value] of Object.entries(row.requirements)) {
@@ -532,10 +539,27 @@ function loadCatalog(catalog) {
   renderForm();
 }
 
+function showUpgradeProblem(problem) {
+  const panel = el('status');
+  panel.classList.add('error');
+  showValidation(
+    panel, problem.message, problem.locations ?? [],
+    ({record}) => draft[record] && draft[record].title + ' · Prerequisites',
+    ({record, field}) => {
+      select(record, true);
+      const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
+      if (target) {
+        target.closest('details').open = true;
+        target.focus();
+      }
+    },
+  );
+}
+
 async function api(options) {
   const response = await fetch('/api/catalog', options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  if (!response.ok) throw catalogError(data);
   return data;
 }
 
@@ -555,12 +579,12 @@ el('save').addEventListener('click', async () => {
     });
     loadCatalog(catalog);
   } catch (error) {
-    failure = error.message;
+    failure = error;
   } finally {
     saving = false;
     form.inert = false;
     updateButtons(message);
-    if (failure) status(failure, true);
+    if (failure) showUpgradeProblem(failure);
   }
 });
 
@@ -596,7 +620,7 @@ window.addEventListener('beforeunload', event => {
 api().then(data => {
   loadCatalog(data);
   comparisonControls(() => form.reportValidity() && !layout.error
-    ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null);
+    ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null, showUpgradeProblem);
   scale = Math.max(.73, Math.min(1, viewport.clientWidth / layout.width));
   resizeBoard();
   centerNode(selected, false);

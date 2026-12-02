@@ -24,8 +24,15 @@ FILES = {
     '/editor.js': ('editor.js', 'text/javascript'),
     '/chambers': ('chambers.html', 'text/html'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
+    '/validation.js': ('validation.js', 'text/javascript'),
     '/comparison.js': ('comparison.js', 'text/javascript'),
 }
+
+
+class CatalogError(ValueError):
+    def __init__(self, response):
+        super().__init__(response['error'])
+        self.response = response
 
 
 def read_catalog(bundle, source, command='--upgrade-catalog'):
@@ -36,7 +43,7 @@ def read_catalog(bundle, source, command='--upgrade-catalog'):
     except ValueError as error:
         raise RuntimeError('Could not read upgrade definitions. Rebuild balance/fastOptJS.') from error
     if result.returncode:
-        raise ValueError(data['error'])
+        raise CatalogError(data)
     return data
 
 
@@ -109,7 +116,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.OK, self.server.catalog(
                     self.path, self.server.catalog_path(self.path).read_bytes()))
             except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
-                self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
+                self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})
         else:
             self.send_json(HTTPStatus.NOT_FOUND, {'error': 'Unknown route.'})
 
@@ -154,7 +161,7 @@ class EditorHandler(BaseHTTPRequestHandler):
             result = compare(self.server.bundle, saved, index, draft, cancelled)
             self.send_json(HTTPStatus.OK, result)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
-            self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
+            self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})
         finally:
             with self.server.comparison_lock:
                 self.server.comparison = None
@@ -183,7 +190,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                 atomic_write(path, encoded)
             self.send_json(HTTPStatus.OK, validated)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
-            self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
+            self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})
 
 
 def main():

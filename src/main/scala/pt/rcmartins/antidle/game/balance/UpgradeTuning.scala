@@ -118,9 +118,12 @@ object UpgradeTuning {
     implicit val encoder: JsonEncoder[Catalog] = DeriveJsonEncoder.gen[Catalog]
   }
 
-  def catalog(candidate: String): Either[String, Catalog] = {
+  def catalog(candidate: String): Either[String, Catalog] =
+    checkedCatalog(candidate).left.map(_.error)
+
+  def checkedCatalog(candidate: String): Either[CatalogProblem, Catalog] = {
     val defaults = UpgradeBalance.definitions
-    load(candidate).map(effective =>
+    checked(candidate).map(effective =>
       Catalog(
         Constants.u,
         DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
@@ -132,6 +135,16 @@ object UpgradeTuning {
   }
 
   def load(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
+    checked(candidate).left.map(_.error)
+
+  private def checked(
+      candidate: String
+  ): Either[CatalogProblem, Map[UpgradeType, UpgradeDefinition]] =
+    decode(candidate).left
+      .map(CatalogProblem(_))
+      .flatMap(definitions => checkCycles(definitions).map(_ => definitions))
+
+  private def decode(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
     candidate.fromJson[Json].flatMap {
       case Json.Obj(fields) =>
         val ids = UpgradeType.all.iterator.map(id => id.name -> id).toMap
@@ -153,7 +166,6 @@ object UpgradeTuning {
                     valid <- validate(decoded, name)
                   } yield entries.updated(ids(name), valid)
               }
-              .flatMap(definitions => checkCycles(definitions).map(_ => definitions))
         }
       case _ => Left("Expected a complete object keyed by upgrade ID")
     }
@@ -211,18 +223,35 @@ object UpgradeTuning {
 
   private def checkCycles(
       definitions: Map[UpgradeType, UpgradeDefinition]
-  ): Either[String, Unit] = {
+  ): Either[CatalogProblem, Unit] = {
     val dependencies = definitions.map { case (id, definition) =>
       id -> definition.requirements.upgrades.toSet
     }
 
-    @tailrec def dropReady(remaining: Set[UpgradeType]): Either[String, Unit] =
+    @tailrec def dropReady(remaining: Set[UpgradeType]): Either[CatalogProblem, Unit] =
       if (remaining.isEmpty) Right(())
       else {
         val blocked = remaining.filter(id => dependencies(id).exists(remaining.contains))
-        if (blocked == remaining)
-          Left(s"Dependency cycle blocks: ${blocked.toList.map(_.name).sorted.mkString(", ")}")
-        else dropReady(blocked)
+        if (blocked == remaining) {
+          def reaches(start: UpgradeType): Boolean = {
+            @tailrec def visit(pending: List[UpgradeType], seen: Set[UpgradeType]): Boolean =
+              pending match {
+                case Nil                    => false
+                case id :: _ if id == start => true
+                case id :: rest if seen(id) => visit(rest, seen)
+                case id :: rest =>
+                  visit(dependencies(id).filter(blocked).toList ::: rest, seen + id)
+              }
+            visit(dependencies(start).filter(blocked).toList, Set.empty)
+          }
+          val members = blocked.toList.filter(reaches).map(_.name).sorted
+          Left(
+            CatalogProblem(
+              s"Dependency cycle: ${members.mkString(", ")}",
+              members.map(CatalogLocation(_, "requirements.upgrades"))
+            )
+          )
+        } else dropReady(blocked)
       }
     dropReady(dependencies.keySet)
   }
