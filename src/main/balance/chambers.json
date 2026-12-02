@@ -33,11 +33,6 @@
     "bonuses": [
       {
         "type": "slotCapacity",
-        "slot": "population",
-        "count": 5
-      },
-      {
-        "type": "slotCapacity",
         "slot": "brood",
         "count": 2
       },
@@ -69,13 +64,13 @@
   },
   "Nursery": {
     "costs": {
-      "tunnelingSpace": {
-        "base": 1000000,
-        "multiplier": 1.5
-      },
       "protein": {
         "base": 30000,
         "perLevel": 30000
+      },
+      "tunnelingSpace": {
+        "base": 1000000,
+        "multiplier": 1.5
       }
     },
     "bonuses": [
@@ -93,23 +88,18 @@
         "type": "slotCapacity",
         "slot": "carcass",
         "count": 1
-      },
-      {
-        "type": "slotCapacity",
-        "slot": "population",
-        "count": 3
       }
     ]
   },
   "Aphid": {
     "costs": {
-      "tunnelingSpace": {
-        "base": 750000,
-        "multiplier": 1.14
-      },
       "protein": {
         "base": 20000,
         "perLevel": 20000
+      },
+      "tunnelingSpace": {
+        "base": 750000,
+        "multiplier": 1.14
       }
     },
     "bonuses": [
@@ -127,13 +117,13 @@
   },
   "Replete": {
     "costs": {
-      "tunnelingSpace": {
-        "base": 1000000,
-        "multiplier": 1.25
-      },
       "protein": {
         "base": 50000,
         "perLevel": 50000
+      },
+      "tunnelingSpace": {
+        "base": 1000000,
+        "multiplier": 1.25
       }
     },
     "bonuses": [
@@ -146,11 +136,21 @@
   },
   "Waste": {
     "costs": {
-      "sugar": { "base": 12000000, "perLevel": 3000000 },
-      "tunnelingSpace": { "base": 7500000, "perLevel": 1500000 }
+      "sugar": {
+        "base": 12000000,
+        "perLevel": 3000000
+      },
+      "tunnelingSpace": {
+        "base": 7500000,
+        "perLevel": 1500000
+      }
     },
     "bonuses": [
-      { "type": "storageCapacity", "resource": "refuse", "amount": 1500000 }
+      {
+        "type": "storageCapacity",
+        "resource": "refuse",
+        "amount": 1500000
+      }
     ]
   },
   "RoyalNursery": {
@@ -172,7 +172,11 @@
       }
     },
     "bonuses": [
-      { "type": "slotCapacity", "slot": "royalBrood", "count": 1 }
+      {
+        "type": "slotCapacity",
+        "slot": "royalBrood",
+        "count": 1
+      }
     ]
   }
 }
