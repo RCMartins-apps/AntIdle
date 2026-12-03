@@ -308,5 +308,13 @@ request().then(data => {
     storeCurrent();
     return {route: '/api/chambers', catalog, revision};
   }, data.scenarios, showChamberProblem);
+  chamberPricePreview(resources, icons, () => {
+    if (!form.checkValidity()) return null;
+    return {
+      chamber: selected,
+      revision,
+      catalog: {...catalog, [selected]: {...catalog[selected], costs: currentCosts()}},
+    };
+  });
   status.textContent = 'Prices are in game units. Base is the cost of the first level.';
 }).catch(error => { status.textContent = error.message; });

@@ -5,6 +5,7 @@ import zio.json._
 import pt.rcmartins.antidle.game.Constants
 import pt.rcmartins.antidle.game.balance.{
   BalanceIdentity,
+  CatalogProblem,
   ChamberPricing,
   UpgradeBalance,
   UpgradeTuning
@@ -22,10 +23,66 @@ object BalanceMain {
   implicit private val chamberEditorEncoder: JsonEncoder[ChamberEditorFields] =
     DeriveJsonEncoder.gen[ChamberEditorFields]
 
+  private case class PricePreview(
+      saved: String,
+      draft: String,
+      chamber: String,
+      resource: String,
+      first: Int,
+      last: Int
+  )
+
+  private case class PurchasePrice(level: Int, saved: String, draft: String)
+
+  implicit private val pricePreviewDecoder: JsonDecoder[PricePreview] =
+    DeriveJsonDecoder.gen[PricePreview]
+
+  implicit private val purchasePriceEncoder: JsonEncoder[PurchasePrice] =
+    DeriveJsonEncoder.gen[PurchasePrice]
+
+  private def previewPrices(input: String): Either[CatalogProblem, List[PurchasePrice]] =
+    for {
+      request <- input.fromJson[PricePreview].left.map(CatalogProblem(_))
+      _ <- Either.cond(
+        request.first >= 1 && request.last >= request.first &&
+          request.last.toLong - request.first < 20,
+        (),
+        CatalogProblem("Choose a range of up to 20 purchase levels, starting at level 1 or higher.")
+      )
+      _ <- Either.cond(
+        UpgradeTuning.costIcons.contains(request.resource),
+        (),
+        CatalogProblem("Choose a known resource.")
+      )
+      saved <- ChamberPricing.checked(request.saved)
+      draft <- ChamberPricing.checked(request.draft)
+      before <- saved.get(request.chamber).toRight(CatalogProblem("Choose a known chamber."))
+      after <- draft.get(request.chamber).toRight(CatalogProblem("Choose a known chamber."))
+    } yield {
+      def amount(definition: ChamberPricing.Definition, level: Int): String = {
+        val fixed = definition.costs.get(request.resource).fold(0L)(_.at(level - 1))
+        (BigDecimal(fixed) / BigDecimal(Constants.u)).bigDecimal.stripTrailingZeros.toPlainString
+      }
+      List.tabulate(request.last - request.first + 1) { index =>
+        val level = request.first + index
+        PurchasePrice(level, amount(before, level), amount(after, level))
+      }
+    }
+
   def main(ignored: Array[String]): Unit = {
     val argv = js.Dynamic.global.process.argv.asInstanceOf[js.Array[String]]
     val args = argv.slice(2, argv.length).toArray
     val fs = js.Dynamic.global.require("fs")
+    if (args.sameElements(Array("--preview-chamber-prices"))) {
+      val input = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      previewPrices(input) match {
+        case Right(rows) => println(rows.toJson)
+        case Left(error) =>
+          println(error.toJson)
+          js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
     if (args.sameElements(Array("--validate-chambers"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ChamberPricing.checked(candidate) match {

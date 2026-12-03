@@ -10,6 +10,7 @@
   <script src="/validation.js" defer></script>
   <script src="/comparison.js" defer></script>
   <script src="/resource-icons.js" defer></script>
+  <script src="/price-preview.js" defer></script>
   <script src="/chambers.js" defer></script>
 </head>
 <body>
@@ -28,6 +29,16 @@
       <div id="capacity"></div>
       <div id="prices"></div>
     </form>
+    <details class="price-preview" id="price-preview">
+      <summary>Prices by level</summary>
+      <div class="price-preview-controls">
+        <label>Resource <select id="preview-resource"></select></label>
+        <label>From level <input id="preview-first" type="number" value="1" min="1" step="1"></label>
+        <label>To level <input id="preview-last" type="number" value="5" min="1" step="1"></label>
+      </div>
+      <p id="price-preview-status" role="status" aria-live="polite"></p>
+      <div id="price-preview-result"></div>
+    </details>
     <section class="comparison" aria-label="Balance comparison">
       <button type="button" id="compare" disabled>Compare draft</button>
       <button type="button" id="cancel-comparison" hidden>Cancel comparison</button>
