@@ -8,55 +8,133 @@ import pt.rcmartins.antidle.game.Utils._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType
 
 private[main] object WikiView {
-  def render: ReactiveHtmlElement[HTMLDivElement] =
+  def render: ReactiveHtmlElement[HTMLDivElement] = {
+    val query = Var("")
+    val words = query.signal
+      .map(_.trim.toLowerCase(java.util.Locale.ROOT).split("\\s+").filter(_.nonEmpty))
+      .distinct
+
+    def matches(title: String, keywords: String, unlocked: Signal[Boolean]): Signal[Boolean] = {
+      val terms = title.toLowerCase(java.util.Locale.ROOT) + " " + keywords
+      unlocked
+        .combineWith(words)
+        .map { case (available, tokens) =>
+          available && tokens.forall(terms.contains(_))
+        }
+        .distinct
+    }
+
+    val orders = matches("Egg orders", "queue laying", Val(true))
+    val care = matches("Larval care", "food feeding brood larvae", Val(true))
+    val priority = matches(
+      "Brood priority",
+      "care allocation",
+      nestSignal.map(BroodProgression.priorityAvailable)
+    )
+    val routine = matches(
+      "Queen’s Routine",
+      "automation sugar reserve automatic brood",
+      upgradesSignal.map(_(UpgradeType.QueensRoutine).unlocked)
+    )
+    val emergency = matches(
+      "Emergency workers",
+      "recovery collapse starvation supplies",
+      antsSignal.map(_.standardWorkersUnlocked)
+    )
+    val aging =
+      matches("Aging", "age lifespan deaths expeditions saved time", antsSignal.map(_.ages.active))
+    val waste = matches("Waste", "refuse waste carriers feeding", nestSignal.map(Midden.visible))
+    val brood = orders
+      .combineWith(care, priority, routine, emergency)
+      .map { case (a, b, c, d, e) =>
+        a || b || c || d || e
+      }
+      .distinct
+
+    val search = input(
+      typ := "text",
+      role := "searchbox",
+      idAttr := "wiki-search",
+      className := "form-control form-control-sm",
+      placeholder := "Search topics",
+      aria.label := "Search Wiki topics",
+      controlled(value <-- query.signal, onInput.mapToValue --> query.writer)
+    )
+
     div(
       className := "settings-wiki",
-      sectionTag(
-        h5("Brood"),
-        h6("Egg orders"),
-        p(
-          "Egg orders share the queen’s laying queue. Supplies are paid when laying starts. All development stages occupy brood places."
-        ),
-        h6("Larval care"),
-        p(
-          className := "brood-feeding",
-          child.text <-- antsSignal.map { ants =>
-            if (ants.standardWorkersUnlocked)
-              "Workers and scouts need food during larval care. Food shortages pause care without losing progress."
-            else "Small workers develop without food during larval care."
-          }.distinct
-        ),
-        child.maybe <-- ifUnlockedOpt(nestSignal.map(BroodProgression.priorityAvailable).distinct)(
-          div(
-            h6("Brood priority"),
-            p(
-              "When care is limited, the chosen brood gets a larger share. Other brood still gets care. Egg orders keep their place."
+      div(
+        className := "d-flex gap-2 mb-2",
+        search,
+        child.maybe <-- query.signal
+          .map(_.nonEmpty)
+          .distinct
+          .map(hasQuery =>
+            Option.when(hasQuery)(
+              button(
+                typ := "button",
+                className := "btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0",
+                "Clear",
+                onClick --> { _ =>
+                  query.set("")
+                  search.ref.focus()
+                }
+              )
             )
           )
-        ),
-        child.maybe <-- ifUnlockedOpt(
-          upgradesSignal.map(_(UpgradeType.QueensRoutine).unlocked).distinct
-        )(
-          div(
-            h6("Queen’s Routine"),
-            p(
-              "The routine keeps your worker target while respecting the sugar reserve. Adults, developing workers, and manual worker orders count toward the target. Scout orders stay manual."
-            ),
-            p(
-              "Aging vacancies are refilled from the idle or default pool."
+      ),
+      child.maybe <-- ifUnlockedOpt(brood)(
+        sectionTag(
+          h5("Brood"),
+          child.maybe <-- ifUnlockedOpt(orders)(
+            div(
+              h6("Egg orders"),
+              p(
+                "Egg orders share the queen’s laying queue. Supplies are paid when laying starts. All development stages occupy brood places."
+              )
             )
-          )
-        ),
-        child.maybe <-- ifUnlockedOpt(antsSignal.map(_.standardWorkersUnlocked).distinct)(
-          div(
-            h6("Emergency workers"),
-            p(
-              "If the colony runs out of workers, the queen can gather supplies to raise one emergency worker without an open brood place."
+          ),
+          child.maybe <-- ifUnlockedOpt(care)(
+            div(
+              h6("Larval care"),
+              p(
+                className := "brood-feeding",
+                child.text <-- antsSignal.map { ants =>
+                  if (ants.standardWorkersUnlocked)
+                    "Workers and scouts need food during larval care. Food shortages pause care without losing progress."
+                  else "Small workers develop without food during larval care."
+                }.distinct
+              )
+            )
+          ),
+          child.maybe <-- ifUnlockedOpt(priority)(
+            div(
+              h6("Brood priority"),
+              p(
+                "When care is limited, the chosen brood gets a larger share. Other brood still gets care. Egg orders keep their place."
+              )
+            )
+          ),
+          child.maybe <-- ifUnlockedOpt(routine)(
+            div(
+              h6("Queen’s Routine"),
+              p(
+                "The routine keeps your worker target while respecting the sugar reserve. Adults, developing workers, and manual worker orders count toward the target. Scout orders stay manual."
+              ),
+              p("Aging vacancies are refilled from the idle or default pool.")
+            )
+          ),
+          child.maybe <-- ifUnlockedOpt(emergency)(
+            div(
+              h6("Emergency workers"),
+              p(
+                "If the colony runs out of workers, the queen can gather supplies to raise one emergency worker without an open brood place."
+              )
             )
           )
         )
       ),
-      child.maybe <-- ifUnlockedOpt(antsSignal.map(_.ages.active).distinct)(
+      child.maybe <-- ifUnlockedOpt(aging)(
         sectionTag(
           h5("Aging"),
           p(
@@ -69,14 +147,25 @@ private[main] object WikiView {
           )
         )
       ),
-      child.maybe <-- ifUnlockedOpt(nestSignal.map(Midden.visible).distinct)(
+      child.maybe <-- ifUnlockedOpt(waste)(
         sectionTag(
           h5("Waste"),
           p(
             "Larval feeding creates waste. High waste closes brood places to new eggs. Waste Carriers clear it."
           )
         )
+      ),
+      p(
+        role := "status",
+        className := "small text-body-secondary",
+        child.text <-- brood
+          .combineWith(aging, waste)
+          .map { case (showBrood, showAging, showWaste) =>
+            if (showBrood || showAging || showWaste) "" else "No matching Wiki topics."
+          }
+          .distinct
       )
     )
+  }
 
 }
