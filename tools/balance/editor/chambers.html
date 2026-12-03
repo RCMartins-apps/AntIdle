@@ -28,10 +28,6 @@
       <div id="capacity"></div>
       <div id="prices"></div>
     </form>
-    <details class="draft-review">
-      <summary>Review draft changes</summary>
-      <div class="draft-review-results"></div>
-    </details>
     <section class="comparison" aria-label="Balance comparison">
       <button type="button" id="compare" disabled>Compare draft</button>
       <button type="button" id="cancel-comparison" hidden>Cancel comparison</button>
@@ -39,5 +35,13 @@
       <div id="comparison-result"></div>
     </section>
   </main>
+  <dialog class="draft-review" aria-labelledby="draft-review-title">
+    <h2 id="draft-review-title">Review changes before saving</h2>
+    <div class="draft-review-results"></div>
+    <div class="draft-review-actions">
+      <button type="button" class="draft-review-cancel" autofocus>Cancel</button>
+      <button type="button" class="primary draft-review-confirm">Confirm save</button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -435,6 +435,7 @@ function renderForm() {
   const copy = element('div', undefined, 'fields');
   const name = input('text', row.title);
   name.required = true;
+  name.dataset.validationField = 'title';
   name.addEventListener('input', () => {
     name.setCustomValidity(name.value.trim() ? '' : 'Enter an upgrade title.');
     if (name.validity.valid) {
@@ -444,6 +445,7 @@ function renderForm() {
   });
   const description = element('textarea');
   description.value = row.description;
+  description.dataset.validationField = 'description';
   description.addEventListener('input', () => {
     row.description = description.value;
     touch();
@@ -455,6 +457,8 @@ function renderForm() {
   for (const [index, effect] of bonuses.entries()) {
     const kind = bonusKinds.find(kind => kind.id === effect.type);
     const controls = element('fieldset', undefined, 'fields bonus-fields');
+    controls.tabIndex = -1;
+    controls.dataset.validationField = 'bonuses.' + index;
     const fixedTarget = kind.fields.find(spec => spec.choices?.length === 1)?.choices[0];
     controls.append(element('legend', fixedTarget ? kind.label + ' · ' + fixedTarget.label : kind.label));
     for (const spec of kind.fields) {
@@ -503,6 +507,7 @@ function renderForm() {
     form.querySelector('.add-bonus').focus();
   });
   addBonus.setAttribute('aria-label', 'Add bonus');
+  addBonus.dataset.validationField = 'bonuses';
   bonus.append(addBonus);
 
   const neighbours = element('div', undefined, 'connections');
@@ -532,6 +537,16 @@ function loadCatalog(catalog) {
   renderForm();
 }
 
+function reviewUpgradeBonus(bonus) {
+  if (!bonus) return 'None';
+  const kind = bonusKinds.find(spec => spec.id === bonus.type);
+  return [kind.label, ...kind.fields.map(field => {
+    const value = bonus[field.key];
+    const choice = field.choices?.find(option => option.value === value);
+    return field.label + ' ' + (choice?.label ?? value);
+  })].join(' · ');
+}
+
 function upgradeReviewChanges() {
   const changes = [];
   for (const id of ids) {
@@ -540,6 +555,18 @@ function upgradeReviewChanges() {
     const add = (field, label, oldValue, newValue, icon) => {
       changes.push({id, record: after.title, field, label, before: oldValue, after: newValue, icon});
     };
+    if (before.title !== after.title) add('title', 'Title', before.title, after.title);
+    if (before.description !== after.description) add('description', 'Help text', before.description, after.description);
+    const oldBonuses = before.bonuses ?? [];
+    const newBonuses = after.bonuses ?? [];
+    for (let index = 0; index < Math.max(oldBonuses.length, newBonuses.length); index++) {
+      const oldBonus = oldBonuses[index];
+      const newBonus = newBonuses[index];
+      if (!equal(oldBonus, newBonus)) {
+        add(newBonus ? 'bonuses.' + index : 'bonuses', 'Bonus ' + (index + 1),
+          reviewUpgradeBonus(oldBonus), reviewUpgradeBonus(newBonus));
+      }
+    }
     for (const [key, amount] of Object.entries(after.cost)) {
       if (before.cost[key] !== amount) {
         add('cost.' + key, labelFor(key), reviewAmount(before.cost[key], unit), reviewAmount(amount, unit), icons[key]);
@@ -591,8 +618,8 @@ async function api(options) {
   return data;
 }
 
-el('save').addEventListener('click', async () => {
-  if (!form.reportValidity() || layout.error || saving) return;
+async function saveUpgrades() {
+  if (saving) return;
   saving = true;
   form.inert = true;
   updateButtons('Saving…');
@@ -615,7 +642,7 @@ el('save').addEventListener('click', async () => {
     updateButtons(message);
     if (failure) showUpgradeProblem(failure);
   }
-});
+}
 
 el('revert').addEventListener('click', () => {
   draft = structuredClone(saved);
@@ -648,7 +675,10 @@ window.addEventListener('beforeunload', event => {
 
 api().then(data => {
   loadCatalog(data);
-  workshopDraftReview(upgradeReviewChanges, ({id, field}) => openUpgradeField(id, field));
+  const review = workshopDraftReview(upgradeReviewChanges, ({id, field}) => openUpgradeField(id, field), saveUpgrades);
+  el('save').addEventListener('click', () => {
+    if (form.reportValidity() && !layout.error && !saving) review();
+  });
   comparisonControls(report => (report ? form.reportValidity() : form.checkValidity()) && !layout.error
     ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null, data.scenarios, showUpgradeProblem);
   scale = Math.max(.73, Math.min(1, viewport.clientWidth / layout.width));

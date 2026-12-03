@@ -12,6 +12,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from upgrade_editor import EditorServer, balance_bundle  # noqa: E402
 
 
+def review_save(page):
+    page.get_by_role('button', name='Save changes', exact=True).click()
+    dialog = page.get_by_role('dialog', name='Review changes before saving')
+    expect(dialog).to_be_visible()
+    return dialog
+
+
+def save_changes(page):
+    review_save(page).get_by_role('button', name='Confirm save', exact=True).click()
+
+
 def check(browser, origin, tuning, output):
     context = browser.new_context(viewport={'width': 1440, 'height': 940})
     page = context.new_page()
@@ -47,14 +58,13 @@ def check(browser, origin, tuning, output):
     page.get_by_label('Find an upgrade').fill('Local Exploration')
     page.get_by_label('Find an upgrade').press('Enter')
     expect(dependents.get_by_role('button', name='Expedition Supplies 1', exact=True)).to_have_count(0)
-    review = page.locator('.draft-review')
-    review.locator('summary').click()
+    review = review_save(page)
     expect(review).to_contain_text('Required → Removed')
     review.get_by_role('button', name='Open Expedition Supplies 1 · Prerequisite · Local Exploration').click()
     expect(page.get_by_label('Add prerequisite upgrade')).to_be_focused()
     page.get_by_label('Add prerequisite upgrade').select_option(label='Local Exploration')
-    expect(review).to_contain_text('No draft changes.')
-    review.locator('summary').click()
+    expect(review).not_to_be_visible()
+    expect(page.get_by_role('button', name='Save changes', exact=True)).to_be_disabled()
     page.get_by_label('Find an upgrade').fill('Local Exploration')
     page.get_by_label('Find an upgrade').press('Enter')
     expect(dependents.get_by_role('button', name='Expedition Supplies 1', exact=True)).to_be_visible()
@@ -78,16 +88,21 @@ def check(browser, origin, tuning, output):
     page.get_by_label('Small workers', exact=True).fill('6')
     page.get_by_label('Early research access').check()
     expect(page.locator('.node[aria-pressed=true] .price')).to_contain_text('82.25 Sugar')
-    review.locator('summary').click()
+    original = tuning.read_bytes()
+    review = review_save(page)
     cost_change = review.locator('li').filter(has_text='75 → 82.25')
     expect(cost_change.locator('.resource-sugar')).to_be_visible()
-    review.locator('summary').click()
+    expect(review.get_by_role('button', name='Cancel', exact=True)).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(review).not_to_be_visible()
+    assert tuning.read_bytes() == original
+    expect(page.get_by_label('Sugar', exact=True)).to_have_value('82.25')
 
     stale = context.new_page()
     stale.goto(origin)
     expect(stale.get_by_label('Sugar', exact=True)).to_have_value('75')
 
-    page.get_by_role('button', name='Save changes').click()
+    save_changes(page)
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     catalog = json.loads(tuning.read_text())
     assert len(catalog) == first_count
@@ -95,7 +110,7 @@ def check(browser, origin, tuning, output):
     assert catalog['StandardWorkers']['requirements']['minimumSmallWorkers'] == 6
     assert catalog['StandardWorkers']['requirements']['earlyResearch'] is True
     stale.get_by_label('Sugar', exact=True).fill('84')
-    stale.get_by_role('button', name='Save changes').click()
+    save_changes(stale)
     expect(stale.get_by_role('status')).to_contain_text('changed on disk')
     assert json.loads(tuning.read_text())['StandardWorkers']['cost']['sugar'] == 822500
 
@@ -110,7 +125,7 @@ def check(browser, origin, tuning, output):
     page.get_by_role('button', name='Rearrange tree').click()
     assert standard.evaluate('(node) => node.offsetTop') > original_top
     expect(page.get_by_role('button', name="Remove prerequisite Unlock Queen's Chamber")).to_be_visible()
-    page.get_by_role('button', name='Save changes').click()
+    save_changes(page)
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert json.loads(tuning.read_text())['StandardWorkers']['requirements']['discovery'] == 'resin-seep'
     assert json.loads(tuning.read_text())['StandardWorkers']['requirements']['upgrades'] == ['UnlockQueensChamber']
@@ -118,7 +133,7 @@ def check(browser, origin, tuning, output):
     page.get_by_role('button', name='Revert edits').click()
     expect(page.get_by_label('Discovery', exact=True)).to_have_value('resin-seep')
     page.get_by_role('button', name='Restore defaults').click()
-    page.get_by_role('button', name='Save changes').click()
+    save_changes(page)
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert json.loads(tuning.read_text())['StandardWorkers']['cost']['sugar'] == 750000
 
@@ -127,7 +142,10 @@ def check(browser, origin, tuning, output):
     expect(page.get_by_label('Bonus (%)')).to_have_value('15')
     page.get_by_label('Production source').select_option('scrapsGatherers')
     page.get_by_label('Bonus (%)').fill('5')
-    page.get_by_role('button', name='Save changes').click()
+    review = review_save(page)
+    expect(review).to_contain_text('Sugar Collectors')
+    expect(review).to_contain_text('Scraps Gatherers')
+    review.get_by_role('button', name='Confirm save', exact=True).click()
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert json.loads(tuning.read_text())['ImproveSugarCollectorTask1']['bonuses'] == [
         {'type': 'productionPercent', 'source': 'scrapsGatherers', 'percent': 5}
@@ -135,7 +153,7 @@ def check(browser, origin, tuning, output):
     page.get_by_label('Add bonus', exact=True).select_option('productionPercent')
     expect(page.get_by_label('Production source')).to_have_count(2)
     page.get_by_label('Bonus (%)').nth(1).fill('10')
-    page.get_by_role('button', name='Save changes').click()
+    save_changes(page)
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert len(json.loads(tuning.read_text())['ImproveSugarCollectorTask1']['bonuses']) == 2
     if output:
@@ -143,12 +161,12 @@ def check(browser, origin, tuning, output):
     page.get_by_role('button', name='Remove bonus 2').click()
     expect(page.get_by_label('Production source')).to_have_count(1)
     page.get_by_role('button', name='Remove bonus 1').click()
-    page.get_by_role('button', name='Save changes').click()
+    save_changes(page)
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert 'bonuses' not in json.loads(tuning.read_text())['ImproveSugarCollectorTask1']
     page.get_by_label('Add bonus', exact=True).select_option('slotCapacity')
     page.get_by_label('Slots added').fill('3')
-    page.get_by_role('button', name='Save changes').click()
+    save_changes(page)
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert json.loads(tuning.read_text())['ImproveSugarCollectorTask1']['bonuses'] == [
         {'type': 'slotCapacity', 'slot': 'expedition', 'count': 3}
@@ -222,7 +240,7 @@ def main():
                         expect(space.get_by_label('Flat increase per level', exact=True)).to_have_value('0')
                         assert fields.evaluate_all('(inputs) => new Set(inputs.map(input => input.offsetTop)).size') == 1
                         space.get_by_label('Base', exact=True).fill('21')
-                        page.get_by_role('button', name='Save changes').click()
+                        save_changes(page)
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
                         assert json.loads(chambers.read_text())['Nest']['costs']['tunnelingSpace'] == {
                             'base': 210000, 'multiplier': 1.5, 'cap': {'base': 5000000, 'perLevel': 2500000}
@@ -261,7 +279,7 @@ def main():
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('3')
                         expect(save).to_be_disabled()
                         protein.get_by_label('Base', exact=True).fill('4.5')
-                        save.click()
+                        save_changes(page)
                         expect(revert).to_be_disabled()
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
                         rule = json.loads(chambers.read_text())['Nursery']['costs']['protein']
@@ -291,18 +309,17 @@ def main():
                         expect(capacity).to_have_value('1000')
                         capacity.fill('750')
                         page.locator('#chamber').select_option('Nursery')
-                        review = page.locator('.draft-review')
-                        review.locator('summary').click()
+                        review = review_save(page)
                         change = review.locator('li').filter(has_text='Sugar storage')
                         expect(change.locator('.resource-sugar')).to_be_visible()
+                        if output:
+                            review.screenshot(path=str(output / 'chamber-draft-review.png'))
                         change.get_by_role('button').click()
+                        expect(review).not_to_be_visible()
                         expect(capacity).to_be_focused()
                         expect(capacity).to_have_value('750')
                         assert json.loads(chambers.read_text())['FoodStorage']['bonuses'][0]['amount'] == 10000000
-                        if output:
-                            review.screenshot(path=str(output / 'chamber-draft-review.png'))
-                        review.locator('summary').click()
-                        page.get_by_role('button', name='Save changes').click()
+                        save_changes(page)
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
                         assert json.loads(chambers.read_text())['FoodStorage']['bonuses'] == [
                             {'type': 'storageCapacity', 'resource': 'sugar', 'amount': 7500000},
@@ -321,7 +338,7 @@ def main():
                         water.fill('250')
                         expect(water.locator('..').locator('svg')).to_be_visible()
                         expect(picker.get_by_role('option', name='Water storage')).to_have_count(0)
-                        page.get_by_role('button', name='Save changes').click()
+                        save_changes(page)
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
                         page.reload()
                         page.locator('#chamber').select_option('Waste')
@@ -331,7 +348,7 @@ def main():
                             page.screenshot(path=str(output / 'chambers-mobile.png'))
                         bonuses.get_by_role('button', name='Remove Water storage').click()
                         bonuses.get_by_role('button', name='Remove Waste capacity (with waste unlocked)').click()
-                        page.get_by_role('button', name='Save changes').click()
+                        save_changes(page)
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
                         assert 'bonuses' not in json.loads(chambers.read_text())['Waste']
                         page.reload()

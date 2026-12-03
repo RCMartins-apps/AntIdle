@@ -180,7 +180,8 @@ function chamberReviewChanges() {
         if (oldValue !== newValue) {
           const scale = name === 'multiplier' ? 1 : unit;
           add(`costs.${key}.${name}`, resource + ' · ' + label,
-            reviewAmount(oldValue, scale), reviewAmount(newValue, scale), icons[key]);
+            name === 'multiplier' ? String(oldValue) : reviewAmount(oldValue, scale),
+            name === 'multiplier' ? String(newValue) : reviewAmount(newValue, scale), icons[key]);
         }
       }
     }
@@ -260,10 +261,8 @@ revert.addEventListener('click', () => {
   status.textContent = 'Reverted chamber edits.';
 });
 
-form.addEventListener('submit', async event => {
-  event.preventDefault();
+async function saveChambers() {
   if (!dirty || saving) return;
-  storeCurrent();
   saving = true;
   updateButtons();
   form.inert = true;
@@ -286,7 +285,7 @@ form.addEventListener('submit', async event => {
     saving = false;
     updateButtons();
   }
-});
+}
 
 request().then(data => {
   ({catalog, unit, revision, bonusFields, icons} = data);
@@ -297,7 +296,13 @@ request().then(data => {
   }
   render();
   form.hidden = false;
-  workshopDraftReview(chamberReviewChanges, ({id, field}) => openChamberField(id, field));
+  const review = workshopDraftReview(chamberReviewChanges, ({id, field}) => openChamberField(id, field), saveChambers);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!dirty || saving) return;
+    storeCurrent();
+    review();
+  });
   comparisonControls(report => {
     if (!(report ? form.reportValidity() : !form.querySelector('input:invalid'))) return null;
     storeCurrent();

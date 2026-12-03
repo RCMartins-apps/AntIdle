@@ -235,8 +235,20 @@ main {
 .comparison-scenario select { width: auto; max-width: 100%; }
 .validation-locations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
-.draft-review { padding: 10px 15px; border-top: 1px solid var(--border); }
-.draft-review-results { margin-top: 8px; overflow-wrap: anywhere; }
+.draft-review {
+  width: min(36rem, calc(100% - 24px));
+  max-height: 85dvh;
+  padding: 16px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.draft-review[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; }
+.draft-review::backdrop { background: rgb(0 0 0 / 65%); }
+.draft-review-results { overflow: auto; overflow-wrap: anywhere; }
 .draft-review-results ul { list-style: none; padding: 0; margin: 0; }
 .draft-review-results li { display: grid; gap: 5px; padding-block: 8px; border-bottom: 1px solid var(--border); }
+.draft-review-values { white-space: pre-wrap; }
 .draft-review-results button { justify-self: start; }
+.draft-review-actions { display: flex; justify-content: flex-end; gap: 8px; }

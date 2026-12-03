@@ -1,48 +1,44 @@
-'use strict';
+"use strict";
 
-function workshopDraftReview(changes, openField) {
+function workshopDraftReview(changes, openField, save) {
   const panel = document.querySelector('.draft-review');
   const results = panel.querySelector('.draft-review-results');
-  let rendered;
+  const confirm = panel.querySelector('.draft-review-confirm');
 
-  function render() {
-    if (!panel.open) return;
+  panel.querySelector('.draft-review-cancel').addEventListener('click', () => panel.close());
+  confirm.addEventListener('click', () => {
+    panel.close();
+    save();
+  });
+
+  return () => {
     const entries = changes();
-    const signature = JSON.stringify(entries);
-    if (signature === rendered) return;
-    rendered = signature;
-    const rows = entries.map(entry => {
-      const row = document.createElement('li');
+    const list = document.createElement('ul');
+    for (const entry of entries) {
+      const row = list.appendChild(document.createElement('li'));
       const heading = document.createElement('div');
       heading.className = 'field-name';
       heading.append(entry.record + ' · ');
       if (entry.icon) heading.append(workshopResourceIcon(entry.icon));
       heading.append(entry.label);
       const values = document.createElement('div');
+      values.className = 'draft-review-values';
       values.textContent = entry.before + ' → ' + entry.after;
       const link = document.createElement('button');
       link.type = 'button';
       link.textContent = 'Open field';
       link.setAttribute('aria-label', 'Open ' + entry.record + ' · ' + entry.label);
-      link.addEventListener('click', () => openField(entry));
+      link.addEventListener('click', () => {
+        panel.close();
+        openField(entry);
+      });
       row.append(heading, values, link);
-      return row;
-    });
-    if (rows.length) {
-      const list = document.createElement('ul');
-      list.append(...rows);
-      results.replaceChildren(list);
-    } else {
-      results.textContent = 'No draft changes.';
     }
-  }
-
-  panel.addEventListener('toggle', render);
-  for (const event of ['input', 'change', 'click', 'workshop-saved']) {
-    document.addEventListener(event, e => {
-      if (panel.open && !panel.contains(e.target)) queueMicrotask(render);
-    });
-  }
+    confirm.disabled = entries.length === 0;
+    results.replaceChildren(entries.length ? list : 'No draft changes.');
+    results.scrollTop = 0;
+    panel.showModal();
+  };
 }
 
 function reviewAmount(value, scale) {
