@@ -29,6 +29,12 @@ const columns = el('tree-columns');
 let unit, discoveries, icons, bonusKinds, savedRevision, ids, defaults, saved, draft, selected;
 let scale = 1;
 let layout, saving = false;
+const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
+  draft = snapshot;
+  selected = record ?? selected;
+  renderForm();
+  refreshDraft();
+});
 
 function element(tag, value, className) {
   const item = document.createElement(tag);
@@ -64,6 +70,7 @@ function parseUnits(text) {
 }
 
 function updateButtons(message) {
+  draftHistory.update(saving);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
   el('save').disabled = saving || changed === 0 || Boolean(layout?.error);
   el('revert').disabled = saving || changed === 0;
@@ -280,7 +287,12 @@ function section(title, content, isOpen = true) {
   return details;
 }
 
-function touch() {
+function touch(event) {
+  draftHistory.record(draft, selected, event);
+  refreshDraft();
+}
+
+function refreshDraft() {
   el('record-title').textContent = draft[selected].title;
   el('restore-defaults').disabled = equal(draft[selected], defaults[selected]);
   renderGraph();
@@ -348,11 +360,11 @@ function renderForm() {
     const control = input('text', formatUnits(amount));
     control.inputMode = 'decimal';
     control.dataset.validationField = 'cost.' + name;
-    control.addEventListener('input', () => {
+    control.addEventListener('input', event => {
       try {
         row.cost[name] = parseUnits(control.value);
         control.setCustomValidity('');
-        touch();
+        touch(event);
       } catch (error) {
         control.setCustomValidity(error.message);
         status(error.message, true);
@@ -424,10 +436,10 @@ function renderForm() {
       control.max = '2147483647';
       control.step = '1';
       control.required = true;
-      control.addEventListener('input', () => {
+      control.addEventListener('input', event => {
         if (!control.validity.valid) return;
         row.requirements[key] = Number(control.value);
-        touch();
+        touch(event);
       });
       requirements.append(field(labelFor(key), control));
     }
@@ -436,19 +448,19 @@ function renderForm() {
   const name = input('text', row.title);
   name.required = true;
   name.dataset.validationField = 'title';
-  name.addEventListener('input', () => {
+  name.addEventListener('input', event => {
     name.setCustomValidity(name.value.trim() ? '' : 'Enter an upgrade title.');
     if (name.validity.valid) {
       row.title = name.value;
-      touch();
+      touch(event);
     }
   });
   const description = element('textarea');
   description.value = row.description;
   description.dataset.validationField = 'description';
-  description.addEventListener('input', () => {
+  description.addEventListener('input', event => {
     row.description = description.value;
-    touch();
+    touch(event);
   });
   copy.append(field('Title', name, true), field('Help text', description, true));
 
@@ -474,10 +486,10 @@ function renderForm() {
         control.step = '1';
         control.required = true;
       }
-      control.addEventListener(choices.length ? 'change' : 'input', () => {
+      control.addEventListener(choices.length ? 'change' : 'input', event => {
         if (!control.validity.valid) return;
         effect[spec.key] = choices.length ? control.value : control.valueAsNumber;
-        touch();
+        touch(event);
       });
       controls.append(field(spec.label, control));
     }
@@ -530,6 +542,7 @@ function loadCatalog(catalog) {
   defaults = Object.fromEntries(catalog.upgrades.map(entry => [entry.id, entry.base]));
   saved = Object.fromEntries(catalog.upgrades.map(entry => [entry.id, entry.current]));
   draft = structuredClone(saved);
+  draftHistory.reset(draft);
   selected = ids.includes(selected) ? selected : ids[0];
   renderGraph(true);
   columns.disabled = false;
@@ -646,6 +659,7 @@ async function saveUpgrades() {
 
 el('revert').addEventListener('click', () => {
   draft = structuredClone(saved);
+  draftHistory.record(draft);
   renderGraph(true);
   renderForm();
   updateButtons();
