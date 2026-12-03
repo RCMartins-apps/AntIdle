@@ -44,10 +44,13 @@ in the current editor build.
 
 ### Compare a draft
 
-Use **Compare draft** on either editor page before saving. The Workshop runs
-the saved catalog pair and the current page's draft with the same balanced
-policy, seed 42, and a four-hour simulated limit or first founding. Results
-show milestone times, time without sugar, and starvation deaths side by side.
+Choose **Balanced colony**, **Growth first**, or **Exploration first** and
+select **Compare draft** before saving. The Workshop uses the selected policy,
+seed 42, and a four-hour simulated limit or first founding for both runs.
+Results show the saved and draft balance IDs, milestone times, time without
+sugar, and starvation deaths side by side. If the scenario or draft changes,
+the previous result is marked out of date.
+
 Each run uses an isolated simulator process and temporary inputs and checkpoints.
 **Cancel comparison** stops the run. To compare the other catalog, open its editor.
 

@@ -543,6 +543,7 @@ el('save').addEventListener('click', async () => {
         key === 'bonuses' && value.length === 0 ? undefined : value),
     });
     loadCatalog(catalog);
+    document.dispatchEvent(new Event('workshop-saved'));
   } catch (error) {
     failure = error.message;
   } finally {
@@ -584,8 +585,8 @@ window.addEventListener('beforeunload', event => {
 
 api().then(data => {
   loadCatalog(data);
-  comparisonControls(() => form.reportValidity() && !layout.error
-    ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null);
+  comparisonControls(report => (report ? form.reportValidity() : form.checkValidity()) && !layout.error
+    ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null, data.scenarios);
   scale = Math.max(.73, Math.min(1, viewport.clientWidth / layout.width));
   resizeBoard();
   centerNode(selected, false);
