@@ -1,5 +1,6 @@
 """Brood counters, statuses and queue changes do not move the egg action buttons."""
 import copy
+import json
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -230,17 +231,26 @@ def check(page, width, url):
     crowded=copy.deepcopy(game)
     crowded['basicResources']['sugar'].update(amount=1500*UNIT,maxAmount=2000*UNIT)
     crowded['basicResources']['tunnelingSpace'].update(amount=1000*UNIT,maxAmount=1500*UNIT)
+    nursery_level = 2
+    nursery = json.loads((ROOT / 'src/main/balance/chambers.json').read_text(encoding='utf-8'))['Nursery']
+    brood_per_level = sum(
+        bonus['count'] for bonus in nursery['bonuses']
+        if bonus['type'] == 'slotCapacity' and bonus['slot'] == 'brood'
+    )
+    clean_places = crowded['nestAttributes']['maxEggs'] // UNIT + nursery_level * brood_per_level
+    blocked_places = 2
+    crowded_places = clean_places - blocked_places
     crowded['nestAttributes'].update(nurseryRefuse=100*UNIT)
-    crowded['nestAttributes']['chambers']['nurseryChamber']['level']=2
+    crowded['nestAttributes']['chambers']['nurseryChamber']['level'] = nursery_level
     crowded['ants'].update(eggOrders=1,eggsAndLarvae=[
-        {'Developing': {'initialTick': tick, 'kind': 'worker'}} for _ in range(6)
+        {'Developing': {'initialTick': tick, 'kind': 'worker'}} for _ in range(crowded_places)
     ])
     load_game(page,crowded)
     select_tab(page,'Nest')
     meter=panel.locator('.refuse-meter')
     expect(meter).to_contain_text('Waste 100/100')
-    expect(meter).to_contain_text('2 places blocked')
-    expect(panel.locator('.brood-place-count b')).to_have_text('6/6')
+    expect(meter).to_contain_text(f'{blocked_places} places blocked')
+    expect(panel.locator('.brood-place-count b')).to_have_text(f'{crowded_places}/{crowded_places}')
     expect(panel.locator('.brood-pipeline')).to_contain_text('Needs clean brood places')
     expect(meter).to_have_class('refuse-meter small mb-2 text-danger')
     assert_fits(page,width)
@@ -259,7 +269,7 @@ def check(page, width, url):
     select_tab(page,'Nest')
     expect(meter).to_contain_text('Waste 100/250')
     expect(meter).not_to_contain_text('blocked')
-    expect(panel.locator('.brood-place-count b')).to_have_text('7/8')
+    expect(panel.locator('.brood-place-count b')).to_have_text(f'{crowded_places + 1}/{clean_places}')
     expect(panel.locator('.brood-worker-orders b')).to_have_text('0')
     if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
         select_tab(page, 'Chambers')
