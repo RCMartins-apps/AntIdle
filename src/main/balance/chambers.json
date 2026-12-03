@@ -33,6 +33,11 @@
     "bonuses": [
       {
         "type": "slotCapacity",
+        "slot": "population",
+        "count": 5
+      },
+      {
+        "type": "slotCapacity",
         "slot": "brood",
         "count": 2
       },
@@ -74,6 +79,11 @@
       }
     },
     "bonuses": [
+      {
+        "type": "slotCapacity",
+        "slot": "population",
+        "count": 3
+      },
       {
         "type": "slotCapacity",
         "slot": "brood",
