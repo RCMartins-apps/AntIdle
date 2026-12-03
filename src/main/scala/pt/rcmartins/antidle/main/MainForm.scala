@@ -941,6 +941,7 @@ object MainForm {
           ),
           showSignal = Val(true),
           rateDetails = Some(TickCalculator.sugarRateDetails),
+          capacityDetails = Some(ResourceCapacityView.render("sugar")),
         ),
         child.maybe <-- createResourceDiv(
           name = "Tunneling Space",
@@ -962,6 +963,7 @@ object MainForm {
             )
           ),
           showSignal = proteinVisibleSignal,
+          capacityDetails = Some(ResourceCapacityView.render("protein")),
         ),
         child.maybe <-- createResourceDiv(
           name = "Water",
@@ -982,8 +984,7 @@ object MainForm {
             )
           ),
           showSignal = unlocksSignal.map(_.resources.showWater),
-          tooltipOpt =
-            Some(div("Water supplies gathered from discovered sources in the dry area.")),
+          capacityDetails = Some(ResourceCapacityView.render("water")),
         ),
         child.maybe <-- createResourceDiv(
           name = "Resin",
@@ -1158,6 +1159,7 @@ object MainForm {
       tooltipOpt: Option[ReactiveHtmlElement[HTMLDivElement]] = None,
       netRateSignal: Option[Signal[Long]] = None,
       rateDetails: Option[ReactiveHtmlElement[HTMLDivElement]] = None,
+      capacityDetails: Option[ReactiveHtmlElement[HTMLDivElement]] = None,
   ): Signal[Option[ReactiveHtmlElement[HTMLDivElement]]] = {
     val amountSignal: Signal[Long] = resourceSignal.map(_.amount).distinct
     val maxAmountSignal: Signal[Long] = resourceSignal.map(_.maxAmount).distinct
@@ -1231,17 +1233,18 @@ object MainForm {
             child <-- resourceEstimationSignal
           ),
         )
-        rateDetails match {
-          case Some(content) =>
+        val details = rateDetails.toList ++ capacityDetails
+        details match {
+          case _ :: _ =>
             div(
               className := "resource-row",
               detailsTag(
                 className := "resource-rate-disclosure",
                 summaryTag(className := "resource-columns", columns),
-                content,
+                details,
               ),
             )
-          case None => div(className := "resource-row resource-columns", columns)
+          case Nil => div(className := "resource-row resource-columns", columns)
         }
       }
     }
