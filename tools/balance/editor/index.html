@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Colony Workshop · Ant Idle</title>
   <link rel="stylesheet" href="/editor.css">
+  <script src="/draft-review.js" defer></script>
   <script src="/validation.js" defer></script>
   <script src="/comparison.js" defer></script>
   <script src="/resource-icons.js" defer></script>
@@ -57,7 +58,11 @@
     </section>
     <aside class="inspector" aria-label="Upgrade settings">
       <form id="upgrade" hidden></form>
-      <section class="comparison" aria-label="Balance comparison">
+      <details class="draft-review">
+      <summary>Review draft changes</summary>
+      <div class="draft-review-results"></div>
+    </details>
+    <section class="comparison" aria-label="Balance comparison">
       <button type="button" id="compare" disabled>Compare draft</button>
       <button type="button" id="cancel-comparison" hidden>Cancel comparison</button>
       <p id="comparison-status" aria-live="polite"></p>

@@ -24,6 +24,7 @@ FILES = {
     '/editor.js': ('editor.js', 'text/javascript'),
     '/chambers': ('chambers.html', 'text/html'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
+    '/draft-review.js': ('draft-review.js', 'text/javascript'),
     '/validation.js': ('validation.js', 'text/javascript'),
     '/comparison.js': ('comparison.js', 'text/javascript'),
     '/resource-icons.js': ('resource-icons.js', 'text/javascript'),

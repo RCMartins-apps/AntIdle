@@ -234,3 +234,9 @@ main {
 .comparison-scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .comparison-scenario select { width: auto; max-width: 100%; }
 .validation-locations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+.draft-review { padding: 10px 15px; border-top: 1px solid var(--border); }
+.draft-review-results { margin-top: 8px; overflow-wrap: anywhere; }
+.draft-review-results ul { list-style: none; padding: 0; margin: 0; }
+.draft-review-results li { display: grid; gap: 5px; padding-block: 8px; border-bottom: 1px solid var(--border); }
+.draft-review-results button { justify-self: start; }

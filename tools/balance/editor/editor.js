@@ -347,6 +347,7 @@ function renderForm() {
   for (const [name, amount] of Object.entries(row.cost)) {
     const control = input('text', formatUnits(amount));
     control.inputMode = 'decimal';
+    control.dataset.validationField = 'cost.' + name;
     control.addEventListener('input', () => {
       try {
         row.cost[name] = parseUnits(control.value);
@@ -396,6 +397,7 @@ function renderForm() {
     if (key === 'upgrades') continue;
     if (key === 'discovery') {
       const menu = element('select');
+      menu.dataset.validationField = 'requirements.' + key;
       menu.append(option('', 'None', value === null),
         ...Object.entries(discoveries).sort((a, b) => a[1].localeCompare(b[1]))
           .map(([id, name]) => option(id, name, value === id)));
@@ -407,6 +409,7 @@ function renderForm() {
     } else if (typeof value === 'boolean') {
       const control = input('checkbox', '');
       control.checked = value;
+      control.dataset.validationField = 'requirements.' + key;
       control.addEventListener('change', () => {
         row.requirements[key] = control.checked;
         touch();
@@ -416,6 +419,7 @@ function renderForm() {
       requirements.append(toggle);
     } else if (typeof value === 'number') {
       const control = input('number', value);
+      control.dataset.validationField = 'requirements.' + key;
       control.min = '0';
       control.max = '2147483647';
       control.step = '1';
@@ -528,20 +532,55 @@ function loadCatalog(catalog) {
   renderForm();
 }
 
+function upgradeReviewChanges() {
+  const changes = [];
+  for (const id of ids) {
+    const before = saved[id];
+    const after = draft[id];
+    const add = (field, label, oldValue, newValue, icon) => {
+      changes.push({id, record: after.title, field, label, before: oldValue, after: newValue, icon});
+    };
+    for (const [key, amount] of Object.entries(after.cost)) {
+      if (before.cost[key] !== amount) {
+        add('cost.' + key, labelFor(key), reviewAmount(before.cost[key], unit), reviewAmount(amount, unit), icons[key]);
+      }
+    }
+    const previous = before.requirements.upgrades;
+    const current = after.requirements.upgrades;
+    for (const parent of new Set([...previous, ...current])) {
+      const had = previous.includes(parent);
+      const has = current.includes(parent);
+      if (had !== has) {
+        add('requirements.upgrades', 'Prerequisite · ' + draft[parent].title, had ? 'Required' : 'None', has ? 'Required' : 'Removed');
+      }
+    }
+    for (const [key, value] of Object.entries(after.requirements)) {
+      if (key === 'upgrades' || before.requirements[key] === value) continue;
+      const display = v => key === 'discovery' ? (discoveries[v] ?? 'None')
+        : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
+      add('requirements.' + key, labelFor(key), display(before.requirements[key]), display(value));
+    }
+  }
+  return changes;
+}
+
+function openUpgradeField(id, field) {
+  if (saving || !form.reportValidity()) return;
+  select(id, true);
+  const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
+  if (target) {
+    target.closest('details').open = true;
+    target.focus();
+  }
+}
+
 function showUpgradeProblem(problem) {
   const panel = el('status');
   panel.classList.add('error');
   showValidation(
     panel, problem.message, problem.locations ?? [],
     ({record}) => draft[record] && draft[record].title + ' · Prerequisites',
-    ({record, field}) => {
-      select(record, true);
-      const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
-      if (target) {
-        target.closest('details').open = true;
-        target.focus();
-      }
-    },
+    ({record, field}) => openUpgradeField(record, field),
   );
 }
 
@@ -609,6 +648,7 @@ window.addEventListener('beforeunload', event => {
 
 api().then(data => {
   loadCatalog(data);
+  workshopDraftReview(upgradeReviewChanges, ({id, field}) => openUpgradeField(id, field));
   comparisonControls(report => (report ? form.reportValidity() : form.checkValidity()) && !layout.error
     ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null, data.scenarios, showUpgradeProblem);
   scale = Math.max(.73, Math.min(1, viewport.clientWidth / layout.width));

@@ -60,7 +60,7 @@ function renderBonuses() {
     const spec = bonusFields.find(candidate => sameBonus(bonus, candidate));
     const row = document.createElement('div');
     row.className = 'chamber-bonus-row';
-    const amount = field(spec.label, bonus[spec.valueKey] / spec.scale, 1 / spec.scale, spec.max / spec.scale, icons[spec.target]);
+    const amount = field(spec.label, bonus[spec.valueKey] / spec.scale, 1 / spec.scale, spec.max / spec.scale, icons[spec.target], bonusPath(spec));
     const input = amount.querySelector('input');
     input.addEventListener('input', () => {
       bonus[spec.valueKey] = Math.round(input.valueAsNumber * spec.scale);
@@ -135,7 +135,7 @@ function render() {
   }));
 }
 
-function storeCurrent() {
+function currentCosts() {
   const definition = catalog[selected];
   const rules = {};
   for (const row of prices.children) {
@@ -150,7 +150,62 @@ function storeCurrent() {
       rules[row.dataset.resource] = rule;
     }
   }
-  definition.costs = rules;
+  return rules;
+}
+
+function storeCurrent() {
+  catalog[selected].costs = currentCosts();
+}
+
+function bonusPath(spec) {
+  return ['bonuses', spec.kind, spec.target].join('.');
+}
+
+function chamberReviewChanges() {
+  const changes = [];
+  const visibleCosts = form.querySelector('input:invalid') ? null : currentCosts();
+  for (const [id, after] of Object.entries(catalog)) {
+    const before = saved[id];
+    const record = chamber.querySelector('option[value="' + CSS.escape(id) + '"]').text;
+    const add = (field, label, oldValue, newValue, icon) => {
+      changes.push({id, record, field, label, before: oldValue, after: newValue, icon});
+    };
+    const draftCosts = id === selected && visibleCosts ? visibleCosts : after.costs;
+    for (const [key, resource] of Object.entries(resources)) {
+      for (const [name, label, fallback] of [
+        ['base', 'Base', 0], ['multiplier', 'Multiplier', 1], ['perLevel', 'Flat increase per level', 0],
+      ]) {
+        const oldValue = before.costs[key]?.[name] ?? fallback;
+        const newValue = draftCosts[key]?.[name] ?? fallback;
+        if (oldValue !== newValue) {
+          const scale = name === 'multiplier' ? 1 : unit;
+          add(`costs.${key}.${name}`, resource + ' · ' + label,
+            reviewAmount(oldValue, scale), reviewAmount(newValue, scale), icons[key]);
+        }
+      }
+    }
+    for (const spec of bonusFields) {
+      const value = definition => definition.bonuses?.find(bonus => sameBonus(bonus, spec))?.[spec.valueKey];
+      const oldValue = value(before);
+      const newValue = value(after);
+      const display = amount => amount === undefined ? 'None' : reviewAmount(amount, spec.scale);
+      if (oldValue !== newValue) {
+        add(bonusPath(spec), spec.label, display(oldValue), display(newValue), icons[spec.target]);
+      }
+    }
+  }
+  return changes;
+}
+
+function openChamberField(record, field) {
+  if (saving || (record !== selected && !form.reportValidity())) return;
+  if (record !== selected) {
+    storeCurrent();
+    chamber.value = record;
+    render();
+  }
+  const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
+  (target ?? (field.startsWith('bonuses') ? capacity.querySelector('select') : null) ?? chamber).focus();
 }
 
 function showChamberProblem(problem) {
@@ -164,16 +219,7 @@ function showChamberProblem(problem) {
       const label = {base: 'Base', multiplier: 'Multiplier', perLevel: 'Flat increase per level', cap: 'Price cap'}[priceField];
       return [chamber.querySelector('option[value="' + CSS.escape(record) + '"]').text, section, label].filter(Boolean).join(' · ');
     },
-    ({record, field}) => {
-      if (record !== selected) {
-        if (!form.checkValidity()) return;
-        storeCurrent();
-        chamber.value = record;
-        render();
-      }
-      const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
-      (target ?? (field === 'bonuses' ? capacity.querySelector('input') : null) ?? chamber).focus();
-    },
+    ({record, field}) => openChamberField(record, field),
   );
 }
 
@@ -251,6 +297,7 @@ request().then(data => {
   }
   render();
   form.hidden = false;
+  workshopDraftReview(chamberReviewChanges, ({id, field}) => openChamberField(id, field));
   comparisonControls(report => {
     if (!(report ? form.reportValidity() : !form.querySelector('input:invalid'))) return null;
     storeCurrent();
