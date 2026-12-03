@@ -75,3 +75,4 @@ the game's direction and [Ideas](IDEAS.md) for proposals.
 - **D74 · Colony Workshop.** The editor, game, and simulator share canonical catalogs. Model editable bonuses with typed effects and derive them from stable upgrade IDs or chamber levels. Upgrade prerequisites are ordinary research links. Validate edits before saving. See [Workshop](BALANCING.md#colony-workshop).
 
 - **Parallel PR handoffs.** Keep task status, checks, and open questions in the PR description or linked issue. Update `docs/HANDOFF.md` in a dedicated PR when shared project context changes.
+- **Batch manual review.** Aim for at least four independent PRs in flight when enough ready tickets can proceed together. Group verified changes for owner testing. See [Ready issues and blockers](../AGENTS.md#ready-issues-and-blockers).
