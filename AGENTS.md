@@ -247,6 +247,16 @@ Report an immediate merge only once GitHub confirms it.
   what is needed to resume and start the highest-priority ready task that can
   proceed independently. Branch it from current main. Return to blocked work
   when it can advance and bring overlapping branches up to date before merge.
+- Aim to have at least four independent PRs in flight when enough ready work
+  is available, so the owner can test several changes together. Before starting
+  a ticket, compare its dependencies and expected edit areas with open PRs and
+  other work in progress. Prefer separate branches from current main with
+  changes that can be tested and merged in any order. If fewer tickets can
+  proceed independently, work on those and sequence the overlapping tickets.
+- As PRs become ready for manual testing, group them in one review update with
+  each PR link, playable preview status, and a short description of what to test.
+  Include local test instructions for Workshop changes. Continue to honor the
+  CI follow-up and approval rules above.
 - The owner authorizes a PR with checked auto-merge for each finished task.
   Use a separate PR per task, link its issue with `Closes #N` where applicable,
   and follow the validation, preview and follow-up rules above. Respect explicit
