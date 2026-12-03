@@ -239,6 +239,13 @@ def check_game(page, width, url):
     unfunded['basicResources']['sugar']['amount'] = 0
     unfunded['basicResources']['protein']['amount'] = 0
     unfunded['nestAttributes']['maxAnts'] = 2 * UNIT
+    # This synthetic colony has two base slots. The legacy save path would infer
+    # its base from the old per-chamber bonuses.
+    unfunded['chamberCapacityBase'] = {
+        'sugar': unfunded['basicResources']['sugar']['maxAmount'],
+        'tunnelingSpace': unfunded['basicResources']['tunnelingSpace']['maxAmount'],
+        'population': 2 * UNIT,
+    }
     unfunded['nestAttributes']['chambers']['nurseryChamber']['level'] = 1
     load_game(page, unfunded)
     worker = page.get_by_role('button', name='Raise Worker Egg', exact=True)
