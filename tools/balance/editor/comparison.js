@@ -1,11 +1,41 @@
 'use strict';
 
-function comparisonControls(getDraft, showProblem) {
+function comparisonControls(getDraft, scenarios, showProblem) {
   const run = document.getElementById('compare');
   const cancel = document.getElementById('cancel-comparison');
   const result = document.getElementById('comparison-result');
   const status = document.getElementById('comparison-status');
   if (!run) return;
+
+  const scenario = document.createElement('select');
+  scenario.id = 'comparison-scenario';
+  for (const [id, settings] of Object.entries(scenarios)) {
+    scenario.add(new Option(settings.label, id));
+  }
+  const label = document.createElement('label');
+  label.htmlFor = scenario.id;
+  label.textContent = 'Scenario';
+  const picker = document.createElement('div');
+  picker.className = 'comparison-scenario';
+  picker.append(label, scenario);
+  run.before(picker);
+
+  let displayed;
+  function snapshot(reportValidity) {
+    const draft = getDraft(reportValidity);
+    return draft && JSON.stringify({...draft, scenario: scenario.value});
+  }
+  function updateStaleness() {
+    if (!displayed) return;
+    const stale = snapshot(false) !== displayed.request;
+    const message = stale ? displayed.status + ' · Out of date. Run the comparison again.' : displayed.status;
+    if (status.textContent !== message) status.textContent = message;
+  }
+  for (const event of ['input', 'change', 'click', 'workshop-saved']) {
+    document.addEventListener(event, () => {
+      if (displayed) queueMicrotask(updateStaleness);
+    });
+  }
 
   function duration(seconds) {
     if (seconds === undefined) return 'Unreached';
@@ -41,13 +71,17 @@ function comparisonControls(getDraft, showProblem) {
       row.insertCell().textContent = saved;
       row.insertCell().textContent = draft;
     }
-    result.replaceChildren(table);
+    const identifiers = document.createElement('p');
+    identifiers.className = 'balance-version';
+    identifiers.textContent = `Balance IDs · Saved ${data.saved.balanceId} · Draft ${data.draft.balanceId}`;
+    result.replaceChildren(table, identifiers);
   }
 
   run.disabled = false;
   run.addEventListener('click', async () => {
-    const draft = getDraft();
-    if (!draft) return;
+    const request = snapshot(true);
+    if (!request) return;
+    displayed = undefined;
     run.disabled = true;
     cancel.hidden = false;
     cancel.disabled = false;
@@ -57,12 +91,19 @@ function comparisonControls(getDraft, showProblem) {
       const response = await fetch('/api/compare', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(draft),
+        body: request,
       });
       const data = await response.json();
       if (!response.ok) throw catalogError(data);
-      if (!data.cancelled) show(data);
-      status.textContent = data.cancelled ? 'Comparison cancelled.' : 'Balanced policy · seed 42 · up to 4 simulated hours';
+      if (data.cancelled) status.textContent = 'Comparison cancelled.';
+      else {
+        show(data);
+        displayed = {
+          request,
+          status: `${data.scenario.label} · seed ${data.scenario.seed} · up to ${data.scenario.hours} simulated hours`,
+        };
+        updateStaleness();
+      }
     } catch (error) {
       status.textContent = error.message;
       if (error.locations?.length) showProblem(error);

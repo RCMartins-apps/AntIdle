@@ -99,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [colony-ui, progression, offline]
+        suite: [colony-ui, map, prestige, offline]
 
     steps:
       - name: Checkout code
@@ -161,7 +161,7 @@ jobs:
         run: python3 tests/blocked_actions_smoke.py
 
       - name: Check exploration and trails on phone and desktop
-        if: matrix.suite == 'progression'
+        if: matrix.suite == 'map'
         timeout-minutes: 5
         env:
           ANTIDLE_ARTIFACTS: test-results
@@ -169,7 +169,7 @@ jobs:
         run: python3 tests/map_browser_smoke.py
 
       - name: Check prestige and outer-map progression
-        if: matrix.suite == 'progression'
+        if: matrix.suite == 'prestige'
         timeout-minutes: 5
         env:
           ANTIDLE_ARTIFACTS: test-results
@@ -287,7 +287,7 @@ jobs:
           if [ "$RUN_GAME" = true ]; then
             test "$VALIDATION" = success
             if [ "$BROWSER" != success ]; then
-              echo "::error::Browser validation ended with $BROWSER. Check the Browser · colony-ui, progression, and offline jobs for suite results."
+              echo "::error::Browser validation ended with $BROWSER. Check the Browser · colony-ui, map, prestige, and offline jobs for suite results."
               exit 1
             fi
             if [ "$EXPECT_PREVIEW" = true ]; then

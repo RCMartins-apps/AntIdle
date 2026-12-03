@@ -6,7 +6,7 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType
 
 object BroodProgression {
   def capacity(nest: NestAttributes): Int =
-    nest.maxEggsCount + ChamberBonuses.nurseryBroodPlaces(nest)
+    (nest.maxEggsCount.toLong + ChamberBonuses.nurseryBroodPlaces(nest)).min(Int.MaxValue).toInt
 
   def occupiedPlaces(ants: AntsData): Int =
     ants.eggsAndLarvae.size - EmergencyRecovery.broodCount(ants)
@@ -47,11 +47,10 @@ object BroodProgression {
       upgrades: UpgradesData = UpgradesData.initial
   ): Long = {
     val base = (if (ants.standardWorkersUnlocked) 20L else 5L) * TicksPerSecond
-    val improvements = Math.max(0, nest.chambers.queenChamber.level - 1)
     val percent =
       if (upgrades(UpgradeType.QueensRhythm).unlocked) MilestoneResearch.LayingIntervalPercent
       else 100L
-    val denominator = 100L + improvements.toLong * balance.ChamberPricing.layingSpeedPerLevel
+    val denominator = 100L + ChamberBonuses.layingSpeed(nest)
     (base * percent + denominator - 1L) / denominator
   }
 
@@ -119,12 +118,21 @@ object BroodProgression {
     }
   }
 
-  def scavenged(ants: AntsData, room: Long, upgrades: UpgradesData = UpgradesData.initial): Long = {
+  def scavenged(
+      ants: AntsData,
+      room: Long,
+      upgrades: UpgradesData = UpgradesData.initial,
+      nest: NestAttributes = NestAttributes.initial
+  ): Long = {
     val normal = Math.min(2L, Math.max(0L, ants.taskWorkers(AntTask.Scavenger) / u))
     val small = Math.min(2L - normal, Math.max(0L, ants.smallScavengers / u))
     Math.min(
       Math.max(0L, room),
-      balance.UpgradeBalance.production((normal * 2L + small) * 50L, "scrapsGatherers", upgrades)
+      ChamberBonuses.production(
+        balance.UpgradeBalance.production((normal * 2L + small) * 50L, "scrapsGatherers", upgrades),
+        nest,
+        "scrapsGatherers"
+      )
     )
   }
 

@@ -3,8 +3,6 @@ package pt.rcmartins.antidle.game
 import com.softwaremill.quicklens.ModifyPimp
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
-import pt.rcmartins.antidle.game.balance.ChamberPricing
-import pt.rcmartins.antidle.model.Chamber.ChamberType
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.RepleteStorage
 
 object RepleteProgression {
@@ -15,14 +13,15 @@ object RepleteProgression {
     WaterPerReplete + (if (lineage.drySeasonCompleted) DrySeasonChallenge.WaterBonus else 0L)
 
   def capacity(data: AllData): Long =
-    BasicResources.initial.water.maxAmount + data.ants.repletes / u * waterPerReplete(
-      data.ants.lineage
+    ChamberBonuses.total(
+      BasicResources.initial.water.maxAmount + data.ants.repletes / u * waterPerReplete(
+        data.ants.lineage
+      ),
+      ChamberBonuses.storageCapacity(data.nestAttributes, "water"),
+      1
     )
 
-  def placesPerLevel: Int = ChamberPricing.slotsPerLevel(ChamberType.Replete, "replete")
-
-  def housing(nest: NestAttributes): Long =
-    Math.max(0L, nest.chambers.repleteChamber.level.toLong) * placesPerLevel
+  def housing(nest: NestAttributes): Long = ChamberBonuses.slots(nest, "replete").toLong
 
   def slots(data: AllData): Long =
     Math.max(0L, housing(data.nestAttributes) - data.ants.repletes / u)

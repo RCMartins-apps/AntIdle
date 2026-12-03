@@ -11,7 +11,7 @@ from tempfile import NamedTemporaryFile
 from threading import Event, Lock
 
 from balance import ROOT, balance_bundle, executable_command
-from workshop_comparison import compare
+from workshop_comparison import SCENARIOS, compare
 
 ASSETS = ROOT / 'tools/balance/editor'
 TUNING = ROOT / 'src/main/balance/upgrades.json'
@@ -26,6 +26,7 @@ FILES = {
     '/chambers.js': ('chambers.js', 'text/javascript'),
     '/validation.js': ('validation.js', 'text/javascript'),
     '/comparison.js': ('comparison.js', 'text/javascript'),
+    '/resource-icons.js': ('resource-icons.js', 'text/javascript'),
 }
 
 
@@ -87,7 +88,7 @@ class EditorServer(ThreadingHTTPServer):
 
     @staticmethod
     def response(data, source):
-        return {**data, 'revision': revision(source)}
+        return {**data, 'revision': revision(source), 'scenarios': SCENARIOS}
 
 
 class EditorHandler(BaseHTTPRequestHandler):
@@ -158,7 +159,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.CONFLICT, {'error': 'The balance file changed on disk. Reload to compare.'})
                 return
             self.server.catalog(route, draft)
-            result = compare(self.server.bundle, saved, index, draft, cancelled)
+            result = compare(self.server.bundle, saved, index, draft, cancelled, request.get('scenario', 'balanced'))
             self.send_json(HTTPStatus.OK, result)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})

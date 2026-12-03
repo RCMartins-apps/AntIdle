@@ -202,9 +202,26 @@ def main():
                         check(browser, server.origin, tuning, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
+                        page.locator('#chamber').select_option('Nest')
+                        space = page.get_by_role('group', name='Tunneling Space', exact=True)
+                        fields = space.locator('input')
+                        expect(fields).to_have_count(3)
+                        expect(space.get_by_label('Flat increase per level', exact=True)).to_have_value('0')
+                        assert fields.evaluate_all('(inputs) => new Set(inputs.map(input => input.offsetTop)).size') == 1
+                        space.get_by_label('Base', exact=True).fill('21')
+                        page.get_by_role('button', name='Save changes').click()
+                        expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
+                        assert json.loads(chambers.read_text())['Nest']['costs']['tunnelingSpace'] == {
+                            'base': 210000, 'multiplier': 1.5, 'cap': {'base': 5000000, 'perLevel': 2500000}
+                        }
                         page.locator('#chamber').select_option('Nursery')
                         protein = page.get_by_role('group', name='Protein', exact=True)
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('3')
+                        save = page.locator('header').get_by_role('button', name='Save changes')
+                        revert = page.locator('header').get_by_role('button', name='Revert edits')
+                        expect(save).to_be_disabled()
+                        expect(revert).to_be_disabled()
+                        expect(protein.locator('legend .resource-protein')).to_be_visible()
                         multiplier = protein.get_by_label('Multiplier', exact=True)
                         multiplier.fill('0.5')
                         page.get_by_role('button', name='Compare draft').click()
@@ -225,16 +242,39 @@ def main():
                             {'record': 'Nursery', 'field': 'costs.protein.multiplier'}
                         ]
                         protein.get_by_label('Base', exact=True).fill('4.5')
-                        page.get_by_role('button', name='Save changes').click()
+                        page.locator('#chamber').select_option('Waste')
+                        revert.click()
+                        page.locator('#chamber').select_option('Nursery')
+                        expect(protein.get_by_label('Base', exact=True)).to_have_value('3')
+                        expect(save).to_be_disabled()
+                        protein.get_by_label('Base', exact=True).fill('4.5')
+                        save.click()
+                        expect(revert).to_be_disabled()
                         expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
                         rule = json.loads(chambers.read_text())['Nursery']['costs']['protein']
                         assert rule == {'base': 45000, 'perLevel': 30000}
                         page.reload()
                         page.locator('#chamber').select_option('Nursery')
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('4.5')
+                        scenario = page.get_by_label('Scenario', exact=True)
+                        scenario.select_option('growth-first')
+                        with page.expect_response('**/api/compare', timeout=120000) as comparison:
+                            page.get_by_role('button', name='Compare draft').click()
+                        result = comparison.value.json()
+                        assert result['scenario']['policy'] == 'growth-first'
+                        assert result['saved']['balanceId'] == result['draft']['balanceId']
+                        expect(page.locator('#comparison-status')).to_contain_text('Growth first')
+                        expect(page.locator('#comparison-result')).to_contain_text('Balance IDs')
+                        protein.get_by_label('Base', exact=True).fill('5')
+                        expect(page.locator('#comparison-status')).to_contain_text('Out of date')
+                        protein.get_by_label('Base', exact=True).fill('4.5')
+                        expect(page.locator('#comparison-status')).not_to_contain_text('Out of date')
+                        if output:
+                            page.locator('.comparison').screenshot(path=str(output / 'comparison-scenario.png'))
+
                         assert page.evaluate('document.documentElement.scrollWidth') == 390
                         page.locator('#chamber').select_option('FoodStorage')
-                        capacity = page.locator('#capacity').get_by_label('Sugar', exact=True)
+                        capacity = page.locator('#capacity').get_by_label('Sugar storage', exact=True)
                         expect(capacity).to_have_value('1000')
                         capacity.fill('750')
                         page.get_by_role('button', name='Save changes').click()
@@ -246,8 +286,33 @@ def main():
                         page.reload()
                         page.locator('#chamber').select_option('FoodStorage')
                         expect(capacity).to_have_value('750')
+                        page.locator('#chamber').select_option('Waste')
+                        bonuses = page.locator('#capacity')
+                        picker = bonuses.get_by_role('combobox', name='Bonus type and target')
+                        picker.select_option(label='Water storage')
+                        bonuses.get_by_role('button', name='Add bonus').click()
+                        water = bonuses.get_by_label('Water storage', exact=True)
+                        expect(water).to_be_focused()
+                        water.fill('250')
+                        expect(water.locator('..').locator('svg')).to_be_visible()
+                        expect(picker.get_by_role('option', name='Water storage')).to_have_count(0)
+                        page.get_by_role('button', name='Save changes').click()
+                        expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
+                        page.reload()
+                        page.locator('#chamber').select_option('Waste')
+                        expect(water).to_have_value('250')
                         if output:
-                            page.locator('#capacity').screenshot(path=str(output / 'chamber-capacity.png'))
+                            bonuses.screenshot(path=str(output / 'chamber-bonuses.png'))
+                            page.screenshot(path=str(output / 'chambers-mobile.png'))
+                        bonuses.get_by_role('button', name='Remove Water storage').click()
+                        bonuses.get_by_role('button', name='Remove Waste capacity (with waste unlocked)').click()
+                        page.get_by_role('button', name='Save changes').click()
+                        expect(page.get_by_role('status')).to_contain_text('Saved chamber settings')
+                        assert 'bonuses' not in json.loads(chambers.read_text())['Waste']
+                        page.reload()
+                        page.locator('#chamber').select_option('Waste')
+                        expect(water).to_have_count(0)
+                        assert page.evaluate('document.documentElement.scrollWidth') == 390
                         page.close()
                     finally:
                         browser.close()

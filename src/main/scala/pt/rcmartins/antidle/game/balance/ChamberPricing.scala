@@ -63,28 +63,67 @@ object ChamberPricing {
   private def slots(slot: String, label: String): BonusField =
     BonusField("slotCapacity", "slot", slot, "count", label, 1L, MaxSlots.toLong)
 
-  val bonusFields: Map[String, List[BonusField]] = Map(
-    "Nest" -> List(
-      storage("tunnelingSpace", "Tunneling Space"),
-      slots("population", "Colony places")
+  val bonusFields: List[BonusField] = List(
+    storage("sugar", "Sugar storage"),
+    storage("protein", "Protein storage (with research)"),
+    storage("water", "Water storage"),
+    storage("resin", "Resin storage"),
+    storage("tunnelingSpace", "Tunneling Space storage"),
+    storage("refuse", "Waste capacity (with waste unlocked)"),
+    slots("population", "Colony places"),
+    slots("brood", "Brood places"),
+    slots("broodNurse", "Brood Nurse jobs"),
+    slots("carcass", "Carcass slots"),
+    slots("aphid", "Aphid places"),
+    slots("aphidShelters", "Extra places with Aphid Shelters"),
+    slots("replete", "Replete places"),
+    slots("royalBrood", "Royal brood slots"),
+    BonusField("layingSpeedPercent", "", "", "percent", "Laying speed (%)", 1L, 1000L),
+    BonusField(
+      "productionPercent",
+      "source",
+      "sugarCollectors",
+      "percent",
+      "Sugar Collector output (%)",
+      1L,
+      1000L
     ),
-    "FoodStorage" -> List(storage("sugar", "Sugar"), storage("protein", "Protein (with research)")),
-    "Queen" -> List(
-      slots("population", "Colony places"),
-      BonusField("layingSpeedPercent", "", "", "percent", "Laying speed (%)", 1L, 1000L)
+    BonusField(
+      "productionPercent",
+      "source",
+      "scrapsGatherers",
+      "percent",
+      "Scraps Gatherer output (%)",
+      1L,
+      1000L
     ),
-    "Aphid" -> List(
-      slots("aphid", "Aphid places"),
-      slots("aphidShelters", "Extra places with Aphid Shelters")
+    BonusField(
+      "productionPercent",
+      "source",
+      "aphidTenders",
+      "percent",
+      "Aphid Tender output (%)",
+      1L,
+      1000L
     ),
-    "Replete" -> List(slots("replete", "Replete places")),
-    "Nursery" -> List(
-      slots("brood", "Brood places"),
-      slots("broodNurse", "Brood Nurse jobs"),
-      slots("carcass", "Carcass slots"),
-      slots("population", "Colony places")
+    BonusField(
+      "productionPercent",
+      "source",
+      "dewGatherers",
+      "percent",
+      "Dew Gatherer output (%)",
+      1L,
+      1000L
     )
   )
+
+  private def bonusValue(bonus: UpgradeBonus): (String, String, Long) = bonus match {
+    case UpgradeBonus.StorageCapacity(resource, amount) => ("storageCapacity", resource, amount)
+    case UpgradeBonus.SlotCapacity(slot, count)         => ("slotCapacity", slot, count.toLong)
+    case UpgradeBonus.LayingSpeedPercent(percent) => ("layingSpeedPercent", "", percent.toLong)
+    case UpgradeBonus.ProductionPercent(source, percent) =>
+      ("productionPercent", source, percent.toLong)
+  }
 
   @jsonNoExtraFields
   case class Definition(costs: Map[String, Price], bonuses: List[UpgradeBonus] = Nil)
@@ -104,28 +143,18 @@ object ChamberPricing {
           .sortBy(_._1)
           .iterator
           .flatMap { case (chamber, definition) =>
-            val bonuses = definition.bonuses
-            val targets = bonuses.collect {
-              case UpgradeBonus.StorageCapacity(resource, _) => resource
-              case UpgradeBonus.SlotCapacity(slot, _)        => slot
-              case _: UpgradeBonus.LayingSpeedPercent        => "layingSpeedPercent"
-            }
-            def supports(kind: String, target: String): Boolean =
-              bonusFields.getOrElse(chamber, Nil).exists(f => f.kind == kind && f.target == target)
-
-            val invalidBonus = targets.distinct.size != bonuses.size || bonuses.exists {
-              case UpgradeBonus.StorageCapacity(resource, amount) =>
-                !supports("storageCapacity", resource) || !validAmount(amount)
-              case UpgradeBonus.SlotCapacity(slot, count) =>
-                !supports("slotCapacity", slot) || count < 0 || count > MaxSlots
-              case UpgradeBonus.LayingSpeedPercent(percent) =>
-                !supports("layingSpeedPercent", "") || percent < 0 || percent > 1000
-              case _ => true
-            }
+            val bonuses = definition.bonuses.map(bonusValue)
+            val targets = bonuses.map { case (kind, target, _) => (kind, target) }
+            val invalidBonus = targets.distinct.size != bonuses.size ||
+              bonuses.exists { case (kind, target, value) =>
+                !bonusFields.exists(field =>
+                  field.kind == kind && field.target == target && value >= 0L && value <= field.max
+                )
+              }
             if (invalidBonus)
               Iterator(
                 CatalogProblem(
-                  s"Invalid capacity bonus for $chamber",
+                  s"Invalid or repeated bonus for $chamber",
                   List(CatalogLocation(chamber, "bonuses"))
                 )
               )
@@ -187,27 +216,16 @@ object ChamberPricing {
     )
   }
 
+  def bonuses(kind: ChamberType): List[UpgradeBonus] = prices(kind.toString).bonuses
+
   def capacityBonus(kind: ChamberType, resource: String): Long =
-    prices(kind.toString).bonuses
-      .collectFirst { case UpgradeBonus.StorageCapacity(`resource`, amount) =>
-        amount
-      }
+    bonuses(kind)
+      .collectFirst { case UpgradeBonus.StorageCapacity(`resource`, amount) => amount }
       .getOrElse(0L)
 
-  def nurserySlotsPerLevel(slot: String): Int = slotsPerLevel(ChamberType.Nursery, slot)
-
   def slotsPerLevel(kind: ChamberType, slot: String): Int =
-    prices(kind.toString).bonuses
-      .collectFirst { case UpgradeBonus.SlotCapacity(`slot`, count) =>
-        count
-      }
-      .getOrElse(0)
-
-  def layingSpeedPerLevel: Int =
-    prices("Queen").bonuses
-      .collectFirst { case UpgradeBonus.LayingSpeedPercent(percent) =>
-        percent
-      }
+    bonuses(kind)
+      .collectFirst { case UpgradeBonus.SlotCapacity(`slot`, count) => count }
       .getOrElse(0)
 
 }
