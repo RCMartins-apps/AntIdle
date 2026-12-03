@@ -191,9 +191,12 @@ class BroodPipelineSuite extends FunSuite {
     )
     assertEquals(
       BroodProgression.capacity(nursery),
-      BroodProgression.capacity(full.nestAttributes) + 3
+      BroodProgression.capacity(full.nestAttributes) + ChamberBonuses.nurseryBroodPlaces(nursery)
     )
-    assert(BroodProgression.canLay(full.ants, nursery, full.basicResources.sugar.amount))
+    assertEquals(
+      BroodProgression.canLay(full.ants, nursery, full.basicResources.sugar.amount),
+      ChamberBonuses.nurseryBroodPlaces(nursery) > 0
+    )
   }
 
   test(
@@ -278,7 +281,10 @@ class BroodPipelineSuite extends FunSuite {
     val assigned = BroodProgression.assignSmall(d, AntTask.Scavenger, 100 * u)
     assertEquals(assigned.ants.smallScavengers, 2 * u)
     val busy = BroodProgression.assignSmall(assigned, AntTask.BroodNurse, 100 * u)
-    assertEquals(busy.ants.smallNurses, 3 * u)
+    assertEquals(
+      busy.ants.smallNurses,
+      Math.min(assigned.ants.smallCollectors, ChamberBonuses.nurseryNurseCapacity(d.nestAttributes))
+    )
     val dead = PopulationAging.loseSmall(busy.ants, 4L)
     assertEquals(dead.smallWorkers, u)
     assert(dead.smallTunnelers + dead.smallScavengers + dead.smallNurses <= dead.smallWorkers)

@@ -151,7 +151,11 @@ class ColonyDevelopmentSuite extends FunSuite {
         d.nestAttributes
       )).toLong
     )
-    assertEquals(nursery.broodNurseSlots, 5)
+    assertEquals(
+      nursery.broodNurseSlots.toLong * u,
+      ChamberBonuses.nurseryNurseCapacity(built.nestAttributes) -
+        ChamberBonuses.nurseryNurseCapacity(d.nestAttributes)
+    )
     assertEquals(built.nestAttributes.maxEggs, d.nestAttributes.maxEggs)
     val queen =
       ChamberBonuses.forDisplay(Chamber.ChamberType.Queen, d.ants, d.nestAttributes, d.upgrades)

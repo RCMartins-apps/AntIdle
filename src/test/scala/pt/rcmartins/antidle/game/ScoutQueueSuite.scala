@@ -90,9 +90,13 @@ class ScoutQueueSuite extends FunSuite {
   }
 
   test("full brood beds accept scout orders while both castes reserve future colony housing") {
-    val full = colony.copy(
-      ants = colony.ants.copy(eggsAndLarvae = Seq.fill(13)(AntBrood.Developing(0L))),
-      nestAttributes = colony.nestAttributes.copy(maxAnts = 20L * u)
+    val base = colony
+    val beds = BroodProgression.capacity(base.nestAttributes)
+    val ants = base.ants.copy(eggsAndLarvae = Seq.fill(beds)(AntBrood.Developing(0L)))
+    val housing = ants.populationCount + 2
+    val full = base.copy(
+      ants = ants,
+      nestAttributes = base.nestAttributes.copy(maxAnts = housing.toLong * u)
     )
     assert(ScoutProgression.canRaise(full))
     val scout = ScoutProgression.raise(full)
@@ -100,7 +104,7 @@ class ScoutQueueSuite extends FunSuite {
     assertEquals(scout.ants.eggsAndLarvae, full.ants.eggsAndLarvae)
     val both = BroodProgression.order(scout, 10)
     assertEquals(both.ants.eggOrders, 1)
-    assertEquals(both.ants.populationCount + both.ants.queuedEggs, 20)
+    assertEquals(both.ants.populationCount + both.ants.queuedEggs, housing)
     assertEquals(ScoutProgression.raise(both), both)
     assertEquals(BroodProgression.order(both, 1), both)
     val space = both.copy(ants = both.ants.copy(eggsAndLarvae = both.ants.eggsAndLarvae.tail))
