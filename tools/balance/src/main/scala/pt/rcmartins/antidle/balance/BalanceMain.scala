@@ -15,7 +15,8 @@ import pt.rcmartins.antidle.model.AllData
 object BalanceMain {
   private case class ChamberEditorFields(
       unit: Long,
-      bonusFields: Map[String, List[ChamberPricing.BonusField]]
+      bonusFields: List[ChamberPricing.BonusField],
+      icons: Map[String, UpgradeTuning.CostIcon]
   )
 
   implicit private val chamberEditorEncoder: JsonEncoder[ChamberEditorFields] =
@@ -29,7 +30,13 @@ object BalanceMain {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ChamberPricing.validate(candidate) match {
         case Right(_) =>
-          println(ChamberEditorFields(Constants.u, ChamberPricing.bonusFields).toJson)
+          println(
+            ChamberEditorFields(
+              Constants.u,
+              ChamberPricing.bonusFields,
+              UpgradeTuning.costIcons
+            ).toJson
+          )
         case Left(error) =>
           println(zio.json.ast.Json.Obj("error" -> zio.json.ast.Json.Str(error)).toJson)
           js.Dynamic.global.process.exitCode = 1

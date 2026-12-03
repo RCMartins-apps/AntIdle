@@ -158,6 +158,8 @@ def assert_hex_selection(page):
 
 def progressed_game(initial):
     game = copy.deepcopy(initial)
+    # This fixture replaces capacities, so discard any bases from its source save.
+    game.pop("chamberCapacityBase", None)
     for group in ("actions", "tabs", "resources"):
         for key in game["unlocks"][group]:
             game["unlocks"][group][key] = True

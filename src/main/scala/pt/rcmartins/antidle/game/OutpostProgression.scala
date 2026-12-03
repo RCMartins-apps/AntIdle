@@ -7,15 +7,28 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.{CoveredTrails, SeedP
 
 object OutpostProgression {
   val DewPerWorkerSecond: Long = 1500L
-  def dewPerWorkerSecond(lineage: Lineage, upgrades: UpgradesData): Long = {
+  def dewPerWorkerSecond(
+      lineage: Lineage,
+      upgrades: UpgradesData,
+      nest: NestAttributes = NestAttributes.initial
+  ): Long = {
     val base = if (lineage.drySeasonActive) DewPerWorkerSecond / 2L else DewPerWorkerSecond
-    balance.UpgradeBalance.production(base, "dewGatherers", upgrades)
+    ChamberBonuses.production(
+      balance.UpgradeBalance.production(base, "dewGatherers", upgrades),
+      nest,
+      "dewGatherers"
+    )
   }
 
-  def dewPerTick(ants: AntsData, upgrades: UpgradesData = UpgradesData.initial): Long =
+  def dewPerTick(
+      ants: AntsData,
+      upgrades: UpgradesData = UpgradesData.initial,
+      nest: NestAttributes = NestAttributes.initial
+  ): Long =
     ants.taskWorkers(AntTask.WaterCollector) / u * dewPerWorkerSecond(
       ants.lineage,
-      upgrades
+      upgrades,
+      nest
     ) / TicksPerSecond
 
   val Housing: Long = 50L * u

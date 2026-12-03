@@ -1,7 +1,7 @@
 package pt.rcmartins.antidle.model
 
 import pt.rcmartins.antidle.game.Constants._
-import pt.rcmartins.antidle.game.balance.ChamberPricing
+import pt.rcmartins.antidle.game.ChamberBonuses
 import zio.json._
 
 case class NestAttributes(
@@ -20,18 +20,17 @@ case class NestAttributes(
     dryClearingSpecialization: String = "",
     aphidPlacesPerLevel: Int = 10, // Derived from current-colony research on reconciliation.
     aphids: Long = 0L, // Whole animals, not fixed-point worker units.
+    aphidSheltersActive: Boolean = false,
     aphidsInitialized: Boolean = false, // Missing in legacy saves; populate existing chambers once.
 ) {
 
   def maxCarcasses: Int =
-    InitialCarcassSlots + chambers.nurseryChamber.level * ChamberPricing.nurserySlotsPerLevel(
-      "carcass"
-    )
+    (InitialCarcassSlots.toLong + ChamberBonuses.slots(this, "carcass")).min(Int.MaxValue).toInt
 
-  def maxEggsCount: Int = (maxEggs / u).toInt
-  def maxAntsCount: Int = (maxAnts / u).toInt
+  def maxEggsCount: Int = (maxEggs / u).min(Int.MaxValue).toInt
+  def maxAntsCount: Int = (maxAnts / u).min(Int.MaxValue).toInt
 
-  def royalBroodSlots: Int = Math.min(1, Math.max(0, chambers.royalNurseryChamber.level))
+  def royalBroodSlots: Int = ChamberBonuses.slots(this, "royalBrood")
 
 }
 
