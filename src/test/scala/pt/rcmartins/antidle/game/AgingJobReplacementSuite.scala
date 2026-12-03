@@ -148,7 +148,10 @@ class AgingJobReplacementSuite extends FunSuite {
       colony.ants.copy(agingJobVacancies = Seq(BroodNurse -> (2L * u), Scavenger -> u))
     )
     val edited = DefaultWorkerAssignment.assign(d, BroodNurse, u)
-    assertEquals(edited.ants.taskWorkers(BroodNurse), 3L * u)
+    assertEquals(
+      edited.ants.taskWorkers(BroodNurse),
+      Math.min(3L * u, ChamberBonuses.nurseryNurseCapacity(d.nestAttributes))
+    )
     assert(!edited.ants.agingJobVacancies.exists(_._1 == BroodNurse))
     assert(AgingJobReplacement.cancelAll(d).ants.agingJobVacancies.isEmpty)
     val small = BroodProgression.assignSmall(d, BroodNurse, -u)

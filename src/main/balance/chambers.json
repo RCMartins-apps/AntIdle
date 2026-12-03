@@ -77,12 +77,12 @@
       {
         "type": "slotCapacity",
         "slot": "brood",
-        "count": 3
+        "count": 2
       },
       {
         "type": "slotCapacity",
         "slot": "broodNurse",
-        "count": 5
+        "count": 2
       },
       {
         "type": "slotCapacity",

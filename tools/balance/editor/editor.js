@@ -347,6 +347,7 @@ function renderForm() {
   for (const [name, amount] of Object.entries(row.cost)) {
     const control = input('text', formatUnits(amount));
     control.inputMode = 'decimal';
+    control.dataset.validationField = 'cost.' + name;
     control.addEventListener('input', () => {
       try {
         row.cost[name] = parseUnits(control.value);
@@ -396,6 +397,7 @@ function renderForm() {
     if (key === 'upgrades') continue;
     if (key === 'discovery') {
       const menu = element('select');
+      menu.dataset.validationField = 'requirements.' + key;
       menu.append(option('', 'None', value === null),
         ...Object.entries(discoveries).sort((a, b) => a[1].localeCompare(b[1]))
           .map(([id, name]) => option(id, name, value === id)));
@@ -407,6 +409,7 @@ function renderForm() {
     } else if (typeof value === 'boolean') {
       const control = input('checkbox', '');
       control.checked = value;
+      control.dataset.validationField = 'requirements.' + key;
       control.addEventListener('change', () => {
         row.requirements[key] = control.checked;
         touch();
@@ -416,6 +419,7 @@ function renderForm() {
       requirements.append(toggle);
     } else if (typeof value === 'number') {
       const control = input('number', value);
+      control.dataset.validationField = 'requirements.' + key;
       control.min = '0';
       control.max = '2147483647';
       control.step = '1';
@@ -431,6 +435,7 @@ function renderForm() {
   const copy = element('div', undefined, 'fields');
   const name = input('text', row.title);
   name.required = true;
+  name.dataset.validationField = 'title';
   name.addEventListener('input', () => {
     name.setCustomValidity(name.value.trim() ? '' : 'Enter an upgrade title.');
     if (name.validity.valid) {
@@ -440,6 +445,7 @@ function renderForm() {
   });
   const description = element('textarea');
   description.value = row.description;
+  description.dataset.validationField = 'description';
   description.addEventListener('input', () => {
     row.description = description.value;
     touch();
@@ -451,6 +457,8 @@ function renderForm() {
   for (const [index, effect] of bonuses.entries()) {
     const kind = bonusKinds.find(kind => kind.id === effect.type);
     const controls = element('fieldset', undefined, 'fields bonus-fields');
+    controls.tabIndex = -1;
+    controls.dataset.validationField = 'bonuses.' + index;
     const fixedTarget = kind.fields.find(spec => spec.choices?.length === 1)?.choices[0];
     controls.append(element('legend', fixedTarget ? kind.label + ' · ' + fixedTarget.label : kind.label));
     for (const spec of kind.fields) {
@@ -499,6 +507,7 @@ function renderForm() {
     form.querySelector('.add-bonus').focus();
   });
   addBonus.setAttribute('aria-label', 'Add bonus');
+  addBonus.dataset.validationField = 'bonuses';
   bonus.append(addBonus);
 
   const neighbours = element('div', undefined, 'connections');
@@ -528,20 +537,77 @@ function loadCatalog(catalog) {
   renderForm();
 }
 
+function reviewUpgradeBonus(bonus) {
+  if (!bonus) return 'None';
+  const kind = bonusKinds.find(spec => spec.id === bonus.type);
+  return [kind.label, ...kind.fields.map(field => {
+    const value = bonus[field.key];
+    const choice = field.choices?.find(option => option.value === value);
+    return field.label + ' ' + (choice?.label ?? value);
+  })].join(' · ');
+}
+
+function upgradeReviewChanges() {
+  const changes = [];
+  for (const id of ids) {
+    const before = saved[id];
+    const after = draft[id];
+    const add = (field, label, oldValue, newValue, icon) => {
+      changes.push({id, record: after.title, field, label, before: oldValue, after: newValue, icon});
+    };
+    if (before.title !== after.title) add('title', 'Title', before.title, after.title);
+    if (before.description !== after.description) add('description', 'Help text', before.description, after.description);
+    const oldBonuses = before.bonuses ?? [];
+    const newBonuses = after.bonuses ?? [];
+    for (let index = 0; index < Math.max(oldBonuses.length, newBonuses.length); index++) {
+      const oldBonus = oldBonuses[index];
+      const newBonus = newBonuses[index];
+      if (!equal(oldBonus, newBonus)) {
+        add(newBonus ? 'bonuses.' + index : 'bonuses', 'Bonus ' + (index + 1),
+          reviewUpgradeBonus(oldBonus), reviewUpgradeBonus(newBonus));
+      }
+    }
+    for (const [key, amount] of Object.entries(after.cost)) {
+      if (before.cost[key] !== amount) {
+        add('cost.' + key, labelFor(key), reviewAmount(before.cost[key], unit), reviewAmount(amount, unit), icons[key]);
+      }
+    }
+    const previous = before.requirements.upgrades;
+    const current = after.requirements.upgrades;
+    for (const parent of new Set([...previous, ...current])) {
+      const had = previous.includes(parent);
+      const has = current.includes(parent);
+      if (had !== has) {
+        add('requirements.upgrades', 'Prerequisite · ' + draft[parent].title, had ? 'Required' : 'None', has ? 'Required' : 'Removed');
+      }
+    }
+    for (const [key, value] of Object.entries(after.requirements)) {
+      if (key === 'upgrades' || before.requirements[key] === value) continue;
+      const display = v => key === 'discovery' ? (discoveries[v] ?? 'None')
+        : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
+      add('requirements.' + key, labelFor(key), display(before.requirements[key]), display(value));
+    }
+  }
+  return changes;
+}
+
+function openUpgradeField(id, field) {
+  if (saving || !form.reportValidity()) return;
+  select(id, true);
+  const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
+  if (target) {
+    target.closest('details').open = true;
+    target.focus();
+  }
+}
+
 function showUpgradeProblem(problem) {
   const panel = el('status');
   panel.classList.add('error');
   showValidation(
     panel, problem.message, problem.locations ?? [],
     ({record}) => draft[record] && draft[record].title + ' · Prerequisites',
-    ({record, field}) => {
-      select(record, true);
-      const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
-      if (target) {
-        target.closest('details').open = true;
-        target.focus();
-      }
-    },
+    ({record, field}) => openUpgradeField(record, field),
   );
 }
 
@@ -552,8 +618,8 @@ async function api(options) {
   return data;
 }
 
-el('save').addEventListener('click', async () => {
-  if (!form.reportValidity() || layout.error || saving) return;
+async function saveUpgrades() {
+  if (saving) return;
   saving = true;
   form.inert = true;
   updateButtons('Saving…');
@@ -576,7 +642,7 @@ el('save').addEventListener('click', async () => {
     updateButtons(message);
     if (failure) showUpgradeProblem(failure);
   }
-});
+}
 
 el('revert').addEventListener('click', () => {
   draft = structuredClone(saved);
@@ -609,6 +675,10 @@ window.addEventListener('beforeunload', event => {
 
 api().then(data => {
   loadCatalog(data);
+  const review = workshopDraftReview(upgradeReviewChanges, ({id, field}) => openUpgradeField(id, field), saveUpgrades);
+  el('save').addEventListener('click', () => {
+    if (form.reportValidity() && !layout.error && !saving) review();
+  });
   comparisonControls(report => (report ? form.reportValidity() : form.checkValidity()) && !layout.error
     ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null, data.scenarios, showUpgradeProblem);
   scale = Math.max(.73, Math.min(1, viewport.clientWidth / layout.width));

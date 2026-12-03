@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Chambers · Colony Workshop</title>
   <link rel="stylesheet" href="/editor.css">
+  <script src="/draft-review.js" defer></script>
   <script src="/validation.js" defer></script>
   <script src="/comparison.js" defer></script>
   <script src="/resource-icons.js" defer></script>
@@ -34,5 +35,13 @@
       <div id="comparison-result"></div>
     </section>
   </main>
+  <dialog class="draft-review" aria-labelledby="draft-review-title">
+    <h2 id="draft-review-title">Review changes before saving</h2>
+    <div class="draft-review-results"></div>
+    <div class="draft-review-actions">
+      <button type="button" class="draft-review-cancel" autofocus>Cancel</button>
+      <button type="button" class="primary draft-review-confirm">Confirm save</button>
+    </div>
+  </dialog>
 </body>
 </html>
