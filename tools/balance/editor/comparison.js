@@ -1,6 +1,6 @@
 'use strict';
 
-function comparisonControls(getDraft, scenarios) {
+function comparisonControls(getDraft, scenarios, showProblem) {
   const run = document.getElementById('compare');
   const cancel = document.getElementById('cancel-comparison');
   const result = document.getElementById('comparison-result');
@@ -94,7 +94,7 @@ function comparisonControls(getDraft, scenarios) {
         body: request,
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
+      if (!response.ok) throw catalogError(data);
       if (data.cancelled) status.textContent = 'Comparison cancelled.';
       else {
         show(data);
@@ -106,6 +106,7 @@ function comparisonControls(getDraft, scenarios) {
       }
     } catch (error) {
       status.textContent = error.message;
+      if (error.locations?.length) showProblem(error);
     } finally {
       run.disabled = false;
       cancel.hidden = true;

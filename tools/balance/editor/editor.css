@@ -233,3 +233,4 @@ main {
 
 .comparison-scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .comparison-scenario select { width: auto; max-width: 100%; }
+.validation-locations { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

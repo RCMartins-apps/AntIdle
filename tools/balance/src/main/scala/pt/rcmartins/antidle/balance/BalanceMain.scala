@@ -28,7 +28,7 @@ object BalanceMain {
     val fs = js.Dynamic.global.require("fs")
     if (args.sameElements(Array("--validate-chambers"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
-      ChamberPricing.validate(candidate) match {
+      ChamberPricing.checked(candidate) match {
         case Right(_) =>
           println(
             ChamberEditorFields(
@@ -38,17 +38,17 @@ object BalanceMain {
             ).toJson
           )
         case Left(error) =>
-          println(zio.json.ast.Json.Obj("error" -> zio.json.ast.Json.Str(error)).toJson)
+          println(error.toJson)
           js.Dynamic.global.process.exitCode = 1
       }
       return
     }
     if (args.sameElements(Array("--upgrade-catalog"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
-      UpgradeTuning.catalog(candidate) match {
+      UpgradeTuning.checkedCatalog(candidate) match {
         case Right(catalog) => println(catalog.toJson)
         case Left(error) =>
-          println(zio.json.ast.Json.Obj("error" -> zio.json.ast.Json.Str(error)).toJson)
+          println(error.toJson)
           js.Dynamic.global.process.exitCode = 1
       }
       return

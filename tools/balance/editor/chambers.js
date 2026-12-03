@@ -27,7 +27,7 @@ function markDirty() {
   updateButtons();
 }
 
-function field(name, value, step, max, icon) {
+function field(name, value, step, max, icon, path) {
   const label = document.createElement('label');
   const caption = document.createElement('span');
   caption.className = 'field-name';
@@ -36,6 +36,7 @@ function field(name, value, step, max, icon) {
   label.append(caption);
   const input = document.createElement('input');
   input.type = 'number';
+  if (path) input.dataset.validationField = path;
   input.required = true;
   input.min = name === 'Multiplier' ? '1' : '0';
   input.max = String(max);
@@ -126,9 +127,9 @@ function render() {
     const step = 1 / unit;
     const max = Number.MAX_SAFE_INTEGER / unit;
     row.append(title,
-      field('Base', (rule?.base ?? 0) / unit, step, max),
-      field('Multiplier', rule?.multiplier ?? 1, 'any', 10),
-      field('Flat increase per level', (rule?.perLevel ?? 0) / unit, step, max),
+      field('Base', (rule?.base ?? 0) / unit, step, max, undefined, `costs.${key}.base`),
+      field('Multiplier', rule?.multiplier ?? 1, 'any', 10, undefined, `costs.${key}.multiplier`),
+      field('Flat increase per level', (rule?.perLevel ?? 0) / unit, step, max, undefined, `costs.${key}.perLevel`),
     );
     return row;
   }));
@@ -152,10 +153,42 @@ function storeCurrent() {
   definition.costs = rules;
 }
 
+function showChamberProblem(problem) {
+  status.classList.add('error');
+  showValidation(
+    status, problem.message, problem.locations ?? [],
+    ({record, field}) => {
+      if (!catalog[record]) return null;
+      const [, resource, priceField] = field.split('.', 3);
+      const section = resources[resource] ?? 'Bonuses';
+      const label = {base: 'Base', multiplier: 'Multiplier', perLevel: 'Flat increase per level', cap: 'Price cap'}[priceField];
+      return [chamber.querySelector('option[value="' + CSS.escape(record) + '"]').text, section, label].filter(Boolean).join(' · ');
+    },
+    ({record, field}) => {
+      if (record !== selected) {
+        if (!form.checkValidity()) return;
+        storeCurrent();
+        chamber.value = record;
+        render();
+      }
+      const target = form.querySelector('[data-validation-field="' + CSS.escape(field) + '"]');
+      (target ?? (field === 'bonuses' ? capacity.querySelector('input') : null) ?? chamber).focus();
+    },
+  );
+}
+
+form.addEventListener('invalid', event => {
+  const field = event.target.dataset.validationField;
+  if (field) showChamberProblem(catalogError({
+    error: event.target.validationMessage,
+    locations: [{record: selected, field}],
+  }));
+}, true);
+
 async function request(options) {
   const response = await fetch('/api/chambers', options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error);
+  if (!response.ok) throw catalogError(data);
   return data;
 }
 
@@ -198,10 +231,10 @@ form.addEventListener('submit', async event => {
     saved = structuredClone(catalog);
     dirty = false;
     document.dispatchEvent(new Event('workshop-saved'));
+    status.classList.remove('error');
     status.textContent = 'Saved chamber settings. Rebuild the game or simulator to use them.';
   } catch (error) {
-    status.textContent = error.message;
-    status.classList.add('error');
+    showChamberProblem(error);
   } finally {
     form.inert = false;
     saving = false;
@@ -219,9 +252,9 @@ request().then(data => {
   render();
   form.hidden = false;
   comparisonControls(report => {
-    if (!(report ? form.reportValidity() : form.checkValidity())) return null;
+    if (!(report ? form.reportValidity() : !form.querySelector('input:invalid'))) return null;
     storeCurrent();
     return {route: '/api/chambers', catalog, revision};
-  }, data.scenarios);
+  }, data.scenarios, showChamberProblem);
   status.textContent = 'Prices are in game units. Base is the cost of the first level.';
 }).catch(error => { status.textContent = error.message; });
