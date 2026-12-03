@@ -20,13 +20,13 @@ class ChamberPricingSuite extends FunSuite {
       Right(())
     )
     assert(ChamberPricing.validate(withBonuses("FoodStorage", List(sugar, sugar))).isLeft)
-    assert(ChamberPricing.validate(withBonuses("Nest", List(protein))).isLeft)
+    assertEquals(ChamberPricing.validate(withBonuses("Nest", List(protein))), Right(()))
   }
 
-  test("slot bonuses use bounded whole counts on the supported chamber") {
+  test("slot bonuses use bounded whole counts on any chamber") {
     val nurses = UpgradeBonus.SlotCapacity("broodNurse", 8)
     assertEquals(ChamberPricing.validate(withBonuses("Nursery", List(nurses))), Right(()))
-    assert(ChamberPricing.validate(withBonuses("Queen", List(nurses))).isLeft)
+    assertEquals(ChamberPricing.validate(withBonuses("Queen", List(nurses))), Right(()))
     assert(ChamberPricing.validate(withBonuses("Nursery", List(nurses.copy(count = -1)))).isLeft)
     assert(ChamberPricing.validate(withBonuses("Nursery", List(nurses.copy(count = 1001)))).isLeft)
   }

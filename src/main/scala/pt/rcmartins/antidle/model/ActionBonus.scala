@@ -17,6 +17,8 @@ case class ActionBonus(
     royalBroodSlots: Int = 0,
     broodNurseSlots: Int = 0,
     layingIntervalReduction: Long = 0L,
+    maxResin: Long = 0L,
+    productionBonuses: List[pt.rcmartins.antidle.game.balance.UpgradeBonus.ProductionPercent] = Nil,
 )
 
 object ActionBonus {

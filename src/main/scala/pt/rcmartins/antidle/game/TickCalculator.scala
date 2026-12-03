@@ -54,6 +54,7 @@ object TickCalculator {
           List(
             ResourceOrigin(AntTask.SugarCollector.name, production.foraging),
             ResourceOrigin("Research", production.research),
+            ResourceOrigin("Chambers", production.chambers),
             ResourceOrigin("Inherited production", production.inherited),
             ResourceOrigin("Collection trails", afterTrails.sugar.amount - resources.sugar.amount),
             ResourceOrigin("Aphid Tenders", production.aphids),
@@ -106,7 +107,8 @@ object TickCalculator {
                 .harvestPerTick(ants, nest, upgrades, afterTrails)
                 .protein + AphidHusbandry
                 .proteinPerTick(ants, nest, upgrades, afterTrails.protein.amount),
-              upgrades
+              upgrades,
+              nest
             )
           ),
           ResourceOrigin("Larval feeding", -larvalCost.protein),
@@ -135,7 +137,7 @@ object TickCalculator {
           PheromoneTrails.forecastResources(ants, exploration, upgrades, resources, stats)
         List(
           ResourceOrigin("Collection trails", afterTrails.water.amount - resources.water.amount),
-          ResourceOrigin("Dew Gatherers", OutpostProgression.dewPerTick(ants, upgrades)),
+          ResourceOrigin("Dew Gatherers", OutpostProgression.dewPerTick(ants, upgrades, nest)),
           ResourceOrigin(
             "Seed Foragers",
             -OutpostProgression.harvestPerTick(ants, nest, upgrades, afterTrails).water

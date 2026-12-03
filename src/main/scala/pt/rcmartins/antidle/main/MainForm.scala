@@ -1303,7 +1303,14 @@ object MainForm {
     div(
       className := "row",
       BroodView.render,
-      child.maybe <-- ifUnlockedOpt(nestSignal.map(_.royalBroodSlots > 0).distinct) {
+      child.maybe <-- ifUnlockedOpt(
+        nestSignal
+          .combineWith(antsSignal)
+          .map { case (nest, ants) =>
+            nest.royalBroodSlots > 0 || ants.royalBrood.nonEmpty
+          }
+          .distinct
+      ) {
         div(
           className := "col-12 nest-royal-nursery border-top my-2 py-2",
           infoHeading(
@@ -1526,7 +1533,9 @@ object MainForm {
             visible = nestSignal
               .combineWith(upgradesSignal)
               .map { case (nest, upgrades) =>
-                nest.royalBroodSlots == 0 && upgrades(UpgradeType.RoyalNurseryPlanning).unlocked
+                nest.chambers.royalNurseryChamber.level == 0 && upgrades(
+                  UpgradeType.RoyalNurseryPlanning
+                ).unlocked
               }
               .distinct,
           ),
@@ -2720,12 +2729,21 @@ object MainForm {
           else emptyNode,
           ifGreater0(bonus.sugar)(prettyNumberSimple("+", _, " sugar")),
           ifGreater0(bonus.eggs)(value => s"+${value / u} ${if (value == u) "egg" else "eggs"}"),
-          ifGreater0(bonus.maxTunnelingSpace)(
-            prettyNumberSimple("+", _, " tunneling space capacity")
-          ),
-          ifGreater0(bonus.maxSugar)(prettyNumberSimple("+", _, " sugar capacity")),
-          ifGreater0(bonus.maxProtein)(prettyNumberSimple("+", _, " protein capacity")),
-          ifGreater0(bonus.maxWater)(prettyNumberSimple("+", _, " water capacity")),
+          Seq(
+            (bonus.maxTunnelingSpace, ResourceIcons.Tunneling, "tunneling space"),
+            (bonus.maxSugar, ResourceIcons.Sugar, "sugar"),
+            (bonus.maxProtein, ResourceIcons.Protein, "protein"),
+            (bonus.maxWater, ResourceIcons.Water, "water"),
+            (bonus.maxResin, ResourceIcons.Resin, "resin"),
+          ).map { case (capacity, icon, resource) =>
+            ifGreater0(capacity)(value =>
+              span(
+                ResourceIcons.icon(icon),
+                prettyNumberSimple("+", value, s" $resource capacity")
+              )
+            )
+          },
+          bonus.productionBonuses.filter(_.percent > 0).map(effect => div(effect.description)),
           ifGreater0(bonus.maxRefuse)(prettyNumberSimple("+", _, " waste capacity")),
           ifGreater0(bonus.repleteSlots.toLong)(value =>
             s"+$value replete ${if (value == 1) "slot" else "slots"}"
@@ -2853,9 +2871,10 @@ object MainForm {
             jobRate(
               ResourceIcons.Sugar,
               "sugar",
-              antsSignal.combineWith(upgradesSignal, statisticsData.signal).map {
-                case (ants, upgrades, stats) =>
-                  ColonyMilestones.sugar(Foraging.perCollector(ants, upgrades, small = true), stats)
+              antsSignal.combineWith(upgradesSignal, statisticsData.signal, nestSignal).map {
+                case (ants, upgrades, stats, nest) =>
+                  ColonyMilestones
+                    .sugar(Foraging.perCollector(ants, upgrades, small = true, nest = nest), stats)
               }
             )
           ),
@@ -3026,14 +3045,14 @@ object MainForm {
 
     def rates = antTask match {
       case AntTask.SugarCollector =>
-        val input = antsSignal.combineWith(upgradesSignal, statisticsData.signal)
+        val input = antsSignal.combineWith(upgradesSignal, statisticsData.signal, nestSignal)
         span(
           className := "collector-rates",
           jobRate(
             ResourceIcons.Sugar,
             "sugar",
-            input.map { case (ants, upgrades, stats) =>
-              ColonyMilestones.sugar(Foraging.nextStandardPerSecond(ants, upgrades), stats)
+            input.map { case (ants, upgrades, stats, nest) =>
+              ColonyMilestones.sugar(Foraging.nextStandardPerSecond(ants, upgrades, nest), stats)
             },
             scope = "from one more standard collector"
           ),
@@ -3042,10 +3061,10 @@ object MainForm {
             className("invisible") <-- amountSignal.map(_ == 0L),
             "Total: ",
             ResourceIcons.icon(ResourceIcons.Sugar),
-            child.text <-- input.map { case (ants, upgrades, stats) =>
+            child.text <-- input.map { case (ants, upgrades, stats, nest) =>
               val collectors = ants.taskWorkers(AntTask.SugarCollector) / u
               val total = ColonyMilestones.sugar(
-                Foraging.productionPerTick(collectors, upgrades, ants.lineage),
+                Foraging.productionPerTick(collectors, upgrades, ants.lineage, nest),
                 stats
               )
               s"${signedRateStr(total * TicksPerSecond)}/s"
@@ -3062,17 +3081,21 @@ object MainForm {
         jobRate(
           ResourceIcons.Protein,
           "protein",
-          upgradesSignal.map(upgrades =>
-            balance.UpgradeBalance.production(100L, "scrapsGatherers", upgrades) * TicksPerSecond
-          )
+          upgradesSignal.combineWith(nestSignal).map { case (upgrades, nest) =>
+            ChamberBonuses.production(
+              balance.UpgradeBalance.production(100L, "scrapsGatherers", upgrades),
+              nest,
+              "scrapsGatherers"
+            ) * TicksPerSecond
+          }
         )
       case AntTask.BroodNurse => broodCareBadge(amountSignal, small = false)
       case AntTask.WaterCollector =>
         jobRate(
           ResourceIcons.Water,
           "water",
-          antsSignal.combineWith(upgradesSignal).map { case (ants, upgrades) =>
-            OutpostProgression.dewPerWorkerSecond(ants.lineage, upgrades)
+          antsSignal.combineWith(upgradesSignal, nestSignal).map { case (ants, upgrades, nest) =>
+            OutpostProgression.dewPerWorkerSecond(ants.lineage, upgrades, nest)
           }
         )
       case AntTask.AphidTender =>
@@ -3080,11 +3103,12 @@ object MainForm {
           jobRate(
             ResourceIcons.Sugar,
             "sugar",
-            antsSignal.combineWith(statisticsData.signal, upgradesSignal).map {
-              case (ants, stats, upgrades) =>
+            antsSignal.combineWith(statisticsData.signal, upgradesSignal, nestSignal).map {
+              case (ants, stats, upgrades, nest) =>
                 ColonyMilestones
                   .sugar(
-                    Prestige.sugar(AphidHusbandry.sugarPerWorkerSecond(upgrades), ants.lineage),
+                    Prestige
+                      .sugar(AphidHusbandry.sugarPerWorkerSecond(upgrades, nest), ants.lineage),
                     stats
                   )
             }

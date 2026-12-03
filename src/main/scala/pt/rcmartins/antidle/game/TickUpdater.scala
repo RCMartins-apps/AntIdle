@@ -66,12 +66,14 @@ object TickUpdater {
             .giveResources(
               sugar = sugarToGive,
               sugarBonusApplied = true,
-              water = OutpostProgression.dewPerTick(allData.ants, allData.upgrades),
+              water = OutpostProgression
+                .dewPerTick(allData.ants, allData.upgrades, allData.nestAttributes),
               tunnelingSpace = tunnelingSpaceToGive,
               protein = harvest.protein + BroodProgression.scavenged(
                 allData.ants,
                 allData.basicResources.protein.freeSpace - harvest.protein + proteinUsed,
-                allData.upgrades
+                allData.upgrades,
+                allData.nestAttributes
               ),
             )
         },

@@ -6,7 +6,6 @@ import pt.rcmartins.antidle.model._
 object Midden {
   val RequiredNurseryLevel = 2
   val BaseCapacity: Long = 100L * u
-  val AddedCapacity: Long = 150L * u
   val Places = 5
   val ClearPerSecond: Long = 3L * u
 
@@ -19,7 +18,7 @@ object Midden {
 
   def capacity(nest: NestAttributes): Long =
     if (!visible(nest)) 0L
-    else BaseCapacity + Math.max(0, nest.chambers.wasteChamber.level) * AddedCapacity
+    else ChamberBonuses.total(BaseCapacity, ChamberBonuses.storageCapacity(nest, "refuse"), 1)
 
   def stored(nest: NestAttributes): Long =
     Math.max(0L, Math.min(capacity(nest), nest.nurseryRefuse))
@@ -33,17 +32,20 @@ object Midden {
     else {
       val made = Math.max(0L, larvalSugar) * RefusePerLarvalSugar
       val carried = carriers(ants) * ClearPerSecond / TicksPerSecond
-      Math.max(0L, Math.min(max, stored(nest) + made - carried))
+      val stock = stored(nest)
+      val delta = made - carried
+      if (delta > 0L && delta >= max - stock) max
+      else Math.max(0L, stock + delta)
     }
   }
 
   def blockedBroodPlaces(nest: NestAttributes, places: Int): Int = {
     val max = capacity(nest)
     val maxBlocked = places / CrowdingDivisor
-    val threshold = max * CrowdingPercent / 100L
+    val threshold = (max / 100L) * CrowdingPercent + (max % 100L) * CrowdingPercent / 100L
     val refuse = stored(nest)
     if (max == 0L || maxBlocked == 0 || refuse < threshold) 0
-    else 1 + ((refuse - threshold) * maxBlocked / (max - threshold + 1L)).toInt
+    else 1 + (BigInt(refuse - threshold) * maxBlocked / (max - threshold + 1L)).toInt
   }
 
 }

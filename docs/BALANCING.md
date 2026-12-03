@@ -94,36 +94,23 @@ amount. Level zero is the first purchase.
 Rebuild the game or simulator to apply edits. The game recalculates prices
 for existing queue entries when loading the colony.
 
-Nest tunneling space and Food Storage sugar capacity are editable as typed
-`storageCapacity` effects. Both apply per purchased level. The starter Food
-Storage level is already included in the colony's base capacity. Previously
-saved capacities are migrated using the historical rates, and saves made with
-tuned rates store their non-chamber capacity base for later recalculation.
-Stored resources above the new cap stay available to spend.
+Use **+ Add bonus** to choose a supported effect and **×** to remove it.
+Any chamber can use the shared storage, slot, laying speed, and production
+effects. Bonuses apply per purchased level and add across chamber types.
+Starter housing, brood places, and storage remain part of the colony base.
+Protein Storage research also activates the protein bonus on the starter
+Food Storage level.
 
-Food Storage protein capacity also uses `storageCapacity`. It applies only
-after Protein Storage research and counts every Food Storage level, including
-the starter level. The Nursery uses whole-number `slotCapacity` effects for
-brood places, Brood Nurse jobs, and carcass slots. These limits are calculated
-from the active catalog and chamber level. A lower brood or carcass limit
-blocks new commitments until there is room. Other chamber effects retain
-their existing rules. The validator supplies the editor with supported bonus
-fields and bounds, so the same compact rows work across chambers.
+Protein bonuses require Protein Storage. Extra aphid housing requires Aphid
+Shelters. Waste storage becomes active when waste is unlocked. Knowledge
+remains unlimited. Chamber production percentages add across chambers and
+apply after research bonuses. New laying orders use the updated speed;
+orders already laying keep their original timing.
 
-Nest, Queen Chamber and Nursery support editable colony places per purchased
-level. Starter housing includes the initial Queen Chamber. Loaded colonies
-recalculate the chamber share while preserving outpost housing and existing
-population. A lower limit blocks new orders until there is room.
-
-Queen Chamber laying speed adds a whole percentage per purchased level. The
-game divides the base laying interval by the resulting speed, applies Queen’s
-Rhythm, and rounds up to a full tick. The starter chamber and work already
-in progress keep their existing timing.
-
-Aphid and Replete housing is editable per level. Aphid Shelters adds a
-separate per-level bonus. Lower limits keep existing animals and reserved
-relocations. New trips and promotions wait until there is room. Excess aphids
-do not add tender jobs, and existing repletes keep their water capacity.
+The game and simulator use the same catalog. Loaded colonies recalculate
+capacities using their saved or migrated base. Excess resources stay
+spendable and lower housing limits block new commitments while existing
+animals remain. Existing waste follows the waste system’s capacity rules.
 
 ## Where to edit
 

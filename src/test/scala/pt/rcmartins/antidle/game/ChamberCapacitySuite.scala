@@ -56,8 +56,20 @@ class ChamberCapacitySuite extends FunSuite {
     assertEquals(BroodProgression.availableColonySlots(edited.ants, edited.nestAttributes), 0L)
     val saved = olderStorageOnly.map(_.copy(population = Some(30L * u)))
     assertEquals(ChamberBonuses.restoreCapacity(edited, saved, housingPerLevel = reduced), edited)
+    val removed = ChamberBonuses.Housing(10, 0, 0)
+    val withoutBonuses = ChamberBonuses.restoreCapacity(edited, saved, housingPerLevel = removed)
+    assertEquals(withoutBonuses.nestAttributes.maxAnts, 40L * u)
+    assertEquals(withoutBonuses.ants, old.ants)
     assertEquals(
-      ChamberBonuses.restoreCapacity(edited, saved).nestAttributes.maxAnts,
+      ChamberBonuses.restoreCapacity(withoutBonuses, saved, housingPerLevel = removed),
+      withoutBonuses
+    )
+    val original = ChamberBonuses.Housing(10, 5, 3)
+    assertEquals(
+      ChamberBonuses
+        .restoreCapacity(edited, saved, housingPerLevel = original)
+        .nestAttributes
+        .maxAnts,
       old.nestAttributes.maxAnts
     )
   }
