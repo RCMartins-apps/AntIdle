@@ -190,6 +190,30 @@ def check_timing_layout(page, width, url):
         panel.screenshot(path=str(Path(artifacts) / 'resource-panel-open-390.png'))
     header.locator('.resource-amount').click()
     expect(breakdown).not_to_be_visible()
+    storage = copy.deepcopy(game)
+    storage['ants']['repletes'] = 2 * UNIT
+    storage['nestAttributes']['chambers']['foodStorageChamber']['level'] = 2
+    storage['basicResources']['sugar']['maxAmount'] = 2000 * UNIT
+    storage['basicResources']['water']['amount'] = 84 * UNIT
+    for upgrade in storage['upgrades']['upgrades']:
+        if upgrade['name'] == 'ProteinStorage':
+            upgrade['unlocked'] = True
+    load_game(page, storage)
+    for name, icon, sources in [
+        ('Sugar', 'sugar', ['Base capacity1K', 'Food Storage Chamber1K']),
+        ('Protein', 'protein', ['Base capacity100', 'Food Storage Chamber (Protein Storage)200']),
+        ('Water', 'water', ['Base capacity100', 'Repletes200']),
+    ]:
+        row = panel.locator('.resource-row').filter(has=page.get_by_text(name, exact=True))
+        details = row.locator('.resource-capacity-details')
+        expect(details).not_to_be_visible()
+        row.locator('summary').click()
+        expect(details.locator('.resource-icon-' + icon)).to_be_visible()
+        expect(details.locator('.resource-capacity-source')).to_have_text(sources)
+        assert_fits(page, width)
+        if name == 'Water' and width == 390 and artifacts:
+            row.screenshot(path=str(Path(artifacts) / 'water-capacity-390.png'))
+        row.locator('summary').click()
     print(f'PASS stable resource timing {width}px: repeated full/empty/zero and value-width changes preserve panel/chip geometry', flush=True)
 
 

@@ -83,13 +83,24 @@ object ChamberBonuses {
       else result + rate * levels
     }
 
+  private def starterProteinLevel(nest: NestAttributes, resource: String): Int =
+    if (resource == "protein" && nest.chambers.foodStorageChamber.level > 0) 1 else 0
+
   def storageCapacity(nest: NestAttributes, resource: String): Long = {
     val paid = sum(nest)(ChamberPricing.capacityBonus(_, resource))
     // Protein Storage research also activates the starting Food Storage level.
-    if (resource == "protein" && nest.chambers.foodStorageChamber.level > 0)
+    if (starterProteinLevel(nest, resource) > 0)
       total(paid, ChamberPricing.capacityBonus(ChamberType.FoodStorage, resource), 1)
     else paid
   }
+
+  def storageByChamber(nest: NestAttributes, resource: String): List[(ChamberType, Long)] =
+    kinds.flatMap { kind =>
+      val levels = paidLevels(nest, kind)
+      val starter = if (kind == ChamberType.FoodStorage) starterProteinLevel(nest, resource) else 0
+      val amount = contribution(ChamberPricing.capacityBonus(kind, resource), levels + starter)
+      Option.when(amount > 0L)(kind -> amount)
+    }
 
   def slots(nest: NestAttributes, slot: String): Int =
     sum(nest)(kind => ChamberPricing.slotsPerLevel(kind, slot).toLong).min(Int.MaxValue).toInt

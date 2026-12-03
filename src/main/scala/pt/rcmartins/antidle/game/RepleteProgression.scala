@@ -12,11 +12,12 @@ object RepleteProgression {
   def waterPerReplete(lineage: Lineage): Long =
     WaterPerReplete + (if (lineage.drySeasonCompleted) DrySeasonChallenge.WaterBonus else 0L)
 
+  def storedWaterCapacity(ants: AntsData): Long =
+    ants.repletes / u * waterPerReplete(ants.lineage)
+
   def capacity(data: AllData): Long =
     ChamberBonuses.total(
-      BasicResources.initial.water.maxAmount + data.ants.repletes / u * waterPerReplete(
-        data.ants.lineage
-      ),
+      BasicResources.initial.water.maxAmount + storedWaterCapacity(data.ants),
       ChamberBonuses.storageCapacity(data.nestAttributes, "water"),
       1
     )
