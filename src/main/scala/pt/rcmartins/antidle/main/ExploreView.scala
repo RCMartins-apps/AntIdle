@@ -143,26 +143,38 @@ private[main] object ExploreView {
       route.isUnlocked(data.exploration, data.ants, data.nestAttributes) &&
         ExplorationMap.remaining(data.exploration, route.id) > 0L
 
-    def hexActions(site: ExplorationMap.Site): Signal[List[(String, String)]] = {
+    case class HexAction(
+        icon: String,
+        label: String,
+        resource: Option[ResourceIcons.ResourceIcon] = None
+    )
+
+    def hexActions(site: ExplorationMap.Site): Signal[List[HexAction]] = {
       val routes = ExplorationDestination.all.filter(route => site.routes.contains(route.id))
       snapshotSignal.map { data =>
-        if (!ExplorationMap.revealed(data.exploration, site.id)) List("fog" -> "Unexplored")
+        if (!ExplorationMap.revealed(data.exploration, site.id))
+          List(HexAction("fog", "Unexplored"))
         else {
           val study = Option.when(ExplorationMap.studyReward(data.exploration, site.id) > 0L)(
-            "study" -> "Search"
+            HexAction("study", "Search")
           )
-          val collect = Option.when(routes.exists(route => routeAvailable(route, data)))(
-            "collect" -> "Collect"
-          )
+          val collect = routes
+            .filter(route => routeAvailable(route, data))
+            .map { route =>
+              val resource = ExplorationHelper.resource(route)
+              val verb = if (RaidProgression.isRaid(route)) "Raid for" else "Collect"
+              HexAction("collect", s"$verb $resource", ResourceIcons.forLabel(resource))
+            }
+            .distinct
           val relocate =
             Option.when(site.id == "woodland-edge" && AphidRelocation.visible(data))(
-              "collect" -> "Relocate aphids"
+              HexAction("collect", "Relocate aphids")
             )
-          val actions = study.toList ++ collect.orElse(relocate).toList
+          val actions = study.toList ++ (if (collect.nonEmpty) collect else relocate.toList)
           if (actions.nonEmpty) actions
           else if (ExplorationMap.exhausted(data.exploration, site.id))
-            List("exhausted" -> "Exhausted")
-          else List("idle" -> "No available actions")
+            List(HexAction("exhausted", "Exhausted"))
+          else List(HexAction("idle", "No available actions"))
         }
       }.distinct
     }
@@ -574,7 +586,7 @@ private[main] object ExploreView {
           className := "explore-control-row justify-content-between",
           b(
             className := "map-action-title",
-            MapIcons("collect"),
+            resourceIcon.fold(MapIcons("collect"))(MapIcons.resource),
             if (RaidProgression.isRaid(route)) "Raid" else "Collect"
           ),
           span(
@@ -879,7 +891,7 @@ private[main] object ExploreView {
                         val status = Option.when(state.percent.isDefined || state.kind == "trail")(
                           state.label
                         )
-                        (hexLabel(site) :: (items.map(_._2) ++ status)).mkString(", ")
+                        (hexLabel(site) :: (items.map(_.label) ++ status)).mkString(", ")
                     }
                     .distinct,
                   dataAttr("activity") <-- feedback(site.id).map(_.kind),
@@ -892,7 +904,9 @@ private[main] object ExploreView {
                   span(
                     className := "map-hex-actions",
                     children <-- actions
-                      .map(items => items.map { case (icon, _) => MapIcons(icon) })
+                      .map(
+                        _.map(item => item.resource.fold(MapIcons(item.icon))(MapIcons.resource))
+                      )
                   ),
                   small(
                     className := "map-state",
@@ -915,10 +929,13 @@ private[main] object ExploreView {
           className := "map-action-legend small mb-3",
           List(
             "study" -> "Search",
-            "collect" -> "Collect",
             "fog" -> "Unexplored",
             "exhausted" -> "Exhausted"
-          ).map { case (icon, label) => span(MapIcons(icon), label) }
+          ).map { case (icon, label) => span(MapIcons(icon), label) },
+          span(MapIcons.resource(ResourceIcons.Protein), "Collect resource"),
+          child.maybe <-- snapshotSignal.map(AphidRelocation.visible).distinct.map(visible =>
+            Option.when(visible)(span(MapIcons("collect"), "Relocate aphids"))
+          )
         ),
         div(
           className := "visually-hidden",
