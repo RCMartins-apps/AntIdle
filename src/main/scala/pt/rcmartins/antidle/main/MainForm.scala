@@ -772,8 +772,21 @@ object MainForm {
   private def messagesDiv: ReactiveHtmlElement[HTMLDivElement] = {
     val highlights = eventsSignal.map(_.filter(_.category != EventLog.Category.Routine)).distinct
     val routine = eventsSignal.map(EventLog.routine).distinct
+    def timestamp(
+        tick: Option[Long]
+    ): Option[ReactiveHtmlElement[org.scalajs.dom.HTMLSpanElement]] =
+      tick.map(value =>
+        span(
+          className := "small colony-log-time text-body-secondary",
+          EventLog.colonyTime(value) + " · "
+        )
+      )
     def row(event: EventLog.Event): ReactiveHtmlElement[HTMLDivElement] =
-      div(className := s"log-entry log-${event.category.cssName}", event.text)
+      div(
+        className := s"log-entry log-${event.category.cssName}",
+        timestamp(event.colonyTick),
+        event.text
+      )
     div(
       className := "m-1 card game-panel event-log",
       width.px := MessagesWidth,
@@ -808,6 +821,7 @@ object MainForm {
             _.map(entry =>
               div(
                 className := "log-entry log-routine-entry",
+                timestamp(entry.colonyTick),
                 span(entry.text),
                 if (entry.reports > 1) small(s" · ${entry.reports} reports") else emptyNode
               )

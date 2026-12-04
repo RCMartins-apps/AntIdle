@@ -94,7 +94,7 @@ case class AllData(
   def messages: Seq[String] = events.map(_.text)
 
   def addEvent(event: EventLog.Event): AllData =
-    copy(events = EventLog.append(events, event))
+    copy(events = EventLog.append(events, event.copy(colonyTick = Some(world.colonyTick))))
 
   def addMessage(message: String): AllData =
     addEvent(EventLog.Event(message, EventLog.Category.Notice))

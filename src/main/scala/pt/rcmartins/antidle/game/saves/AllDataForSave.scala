@@ -31,7 +31,11 @@ case class AllDataForSave(
   def toAllData: AllData = {
     val loaded = AllData(
       version = version,
-      world = world,
+      // Older founded colonies have no record of their founding tick.
+      world =
+        if (world.colonyStartTick.isEmpty && ants.lineage.foundings > 0)
+          world.copy(colonyStartTick = Some(world.currentTick))
+        else world,
       ants = ants,
       basicResources = basicResources,
       nestAttributes = nestAttributes,
