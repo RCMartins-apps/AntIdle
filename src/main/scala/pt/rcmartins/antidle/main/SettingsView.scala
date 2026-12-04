@@ -4,6 +4,7 @@ import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.{HTMLDivElement, HTMLElement, HTMLSpanElement}
 import pt.rcmartins.antidle.game.{BuildInfo, CarcassProgression, Constants}
+import pt.rcmartins.antidle.game.ResourceIcons
 import pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr
 import pt.rcmartins.antidle.game.Utils._
 
@@ -19,79 +20,133 @@ private[main] object SettingsView {
       children <-- statisticsData.signal.combineWith(unlocksSignal, explorationSignal).map {
         case (stats, unlocks, exploration) =>
           val rows = List(
-            Some("Sugar collected" -> prettyNumberStr(stats.sugarU.thisRun)),
+            Some(
+              ("Sugar collected", prettyNumberStr(stats.sugarU.thisRun), Some(ResourceIcons.Sugar))
+            ),
             Option.when(unlocks.resources.showTunnelingSpace)(
-              "Tunneling space dug" -> prettyNumberStr(stats.tunnelingSpaceU.thisRun)
+              (
+                "Tunneling space dug",
+                prettyNumberStr(stats.tunnelingSpaceU.thisRun),
+                Some(ResourceIcons.Tunneling)
+              )
             ),
             Option.when(exploration.proteinDiscovered)(
-              "Protein collected" -> prettyNumberStr(stats.proteinU.thisRun)
+              (
+                "Protein collected",
+                prettyNumberStr(stats.proteinU.thisRun),
+                Some(ResourceIcons.Protein)
+              )
             ),
             Option.when(unlocks.resources.showWater)(
-              "Water collected" -> prettyNumberStr(stats.waterU.thisRun)
+              ("Water collected", prettyNumberStr(stats.waterU.thisRun), Some(ResourceIcons.Water))
             ),
             Option.when(unlocks.resources.showResin)(
-              "Resin collected" -> prettyNumberStr(stats.resinU.thisRun)
+              ("Resin collected", prettyNumberStr(stats.resinU.thisRun), Some(ResourceIcons.Resin))
             ),
             Option.when(unlocks.resources.showKnowledge)(
-              "Knowledge earned" -> prettyNumberStr(stats.knowledgeU.thisRun)
+              (
+                "Knowledge earned",
+                prettyNumberStr(stats.knowledgeU.thisRun),
+                Some(ResourceIcons.Knowledge)
+              )
             ),
             Option.when(unlocks.tabs.exploreTabUnlocked)(
-              "Expeditions launched" -> stats.explorationsCount.thisRun.toString
+              ("Expeditions launched", stats.explorationsCount.thisRun.toString, None)
             ),
             Option.when(unlocks.tabs.exploreTabUnlocked)(
-              "Expeditions completed" -> stats.explorationsCompleted.thisRun.toString
+              ("Expeditions completed", stats.explorationsCompleted.thisRun.toString, None)
             ),
             Option.when(unlocks.tabs.exploreTabUnlocked)(
-              "Workers sent" -> prettyNumberStr(stats.explorationsWorkersSentU.thisRun)
+              (
+                "Workers sent",
+                prettyNumberStr(stats.explorationsWorkersSentU.thisRun),
+                Some(ResourceIcons.Workers)
+              )
             ),
             Option
-              .when(unlocks.resources.showEggs)("Eggs raised" -> stats.eggsCount.thisRun.toString),
+              .when(unlocks.resources.showEggs)(
+                ("Eggs raised", stats.eggsCount.thisRun.toString, Some(ResourceIcons.Eggs))
+              ),
             Option.when(unlocks.resources.showSmallWorkers)(
-              "Small workers matured" -> stats.smallWorkersMatured.thisRun.toString
+              (
+                "Small workers matured",
+                stats.smallWorkersMatured.thisRun.toString,
+                Some(ResourceIcons.SmallWorkers)
+              )
             ),
             Option.when(unlocks.resources.showWorkers)(
-              "Workers matured" -> stats.workersMatured.thisRun.toString
+              (
+                "Workers matured",
+                stats.workersMatured.thisRun.toString,
+                Some(ResourceIcons.Workers)
+              )
             ),
             Option.when(unlocks.resources.showScouts)(
-              "Scouts matured" -> stats.scoutsMatured.thisRun.toString
+              ("Scouts matured", stats.scoutsMatured.thisRun.toString, Some(ResourceIcons.Scouts))
             ),
             Option.when(unlocks.resources.showDaughterQueens)(
-              "Royal eggs raised" -> stats.royalEggsRaised.thisRun.toString
+              (
+                "Royal eggs raised",
+                stats.royalEggsRaised.thisRun.toString,
+                Some(ResourceIcons.Eggs)
+              )
             ),
             Option.when(unlocks.resources.showDaughterQueens)(
-              "Daughter queens matured" -> stats.daughterQueensMatured.thisRun.toString
+              (
+                "Daughter queens matured",
+                stats.daughterQueensMatured.thisRun.toString,
+                Some(ResourceIcons.Queens)
+              )
             ),
             Option.when(unlocks.resources.showRepletes)(
-              "Repletes promoted" -> stats.repletesPromoted.thisRun.toString
+              (
+                "Repletes promoted",
+                stats.repletesPromoted.thisRun.toString,
+                Some(ResourceIcons.Repletes)
+              )
             ),
             Option.when(unlocks.resources.showRepletes)(
-              "Repletes lost to aging" -> stats.repletesLostToAging.thisRun.toString
+              (
+                "Repletes lost to aging",
+                stats.repletesLostToAging.thisRun.toString,
+                Some(ResourceIcons.Repletes)
+              )
             ),
             Option.when(unlocks.resources.showWorkers)(
-              "Peak workers" -> stats.maxAliveWorkers.thisRun.toString
+              ("Peak workers", stats.maxAliveWorkers.thisRun.toString, Some(ResourceIcons.Workers))
             ),
             Option.when(CarcassProgression.enabled && exploration.proteinDiscovered)(
-              "Carcasses retrieved" -> stats.carcassesRetrieved.thisRun.toString
+              ("Carcasses retrieved", stats.carcassesRetrieved.thisRun.toString, None)
             ),
             Option.when(unlocks.resources.showWorkers)(
-              "Aging losses" -> (stats.workersLostToAging.thisRun.toLong + stats.scoutsLostToAging.thisRun + stats.repletesLostToAging.thisRun).toString
+              (
+                "Aging losses",
+                (stats.workersLostToAging.thisRun.toLong + stats.scoutsLostToAging.thisRun + stats.repletesLostToAging.thisRun).toString,
+                None
+              )
             ),
             Option.when(stats.territoryDeaths.total > 0)(
-              "Territory combat losses" -> stats.territoryDeaths.thisRun.toString
+              ("Territory combat losses", stats.territoryDeaths.thisRun.toString, None)
             ),
             Option.when(stats.territoryContests.total > 0)(
-              "Territory contests" -> stats.territoryContests.thisRun.toString
+              ("Territory contests", stats.territoryContests.thisRun.toString, None)
             ),
             Option
-              .when(stats.raidDeaths.total > 0)("Raid losses" -> stats.raidDeaths.thisRun.toString),
+              .when(stats.raidDeaths.total > 0)(
+                ("Raid losses", stats.raidDeaths.thisRun.toString, None)
+              ),
             Option.when(unlocks.resources.showWorkers)(
-              "Starvation losses" -> stats.starvationDeaths.thisRun.toString
+              ("Starvation losses", stats.starvationDeaths.thisRun.toString, None)
             ),
           ).flatten
-          rows.map { case (label, value) =>
+          rows.map { case (label, value, icon) =>
             div(
               className := "statistic-row d-flex flex-wrap justify-content-between gap-3 py-1",
-              span(label),
+              span(
+                className := "d-inline-flex align-items-center gap-1",
+                icon.map(ResourceIcons.icon),
+                label
+              ),
               b(value)
             )
           }
