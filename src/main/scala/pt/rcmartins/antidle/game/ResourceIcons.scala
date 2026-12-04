@@ -84,6 +84,12 @@ object ResourceIcons {
         "M12 2c5 0 7 4 7 10s-2 10-7 10-7-4-7-10S7 2 12 2ZM8 6l8 2-8 3 8 3-8 3 7 2"
       )
 
+  case object Dna
+      extends ResourceIcon(
+        "dna",
+        "M7 2c0 10 10 10 10 20M17 2c0 10-10 10-10 20M8 5h8M9 8h6M9 16h6M8 19h8"
+      )
+
   case object Colony
       extends ResourceIcon(
         "colony",
@@ -91,6 +97,7 @@ object ResourceIcons {
       )
 
   def forLabel(label: String): Option[ResourceIcon] = label.toLowerCase match {
+    case "dna"                                               => Some(Dna)
     case "sugar"                                             => Some(Sugar)
     case "protein"                                           => Some(Protein)
     case "water"                                             => Some(Water)

@@ -1890,11 +1890,22 @@ object MainForm {
       },
       text
     )
-    def row(label: String, value: Signal[String]) = div(
-      className := "d-flex flex-wrap justify-content-between gap-2 py-1",
-      span(label),
-      b(child.text <-- value)
-    )
+    def row(label: String, value: Signal[String], icon: Option[ResourceIcons.ResourceIcon] = None) =
+      div(
+        className := "d-flex flex-wrap justify-content-between gap-2 py-1",
+        span(
+          className := "d-inline-flex align-items-center gap-1",
+          icon.map(ResourceIcons.icon),
+          label
+        ),
+        b(child.text <-- value)
+      )
+    def dnaCost(cost: Long) =
+      span(
+        className := "d-inline-flex align-items-center gap-1",
+        ResourceIcons.icon(ResourceIcons.Dna),
+        s"$cost DNA"
+      )
     def rewardRows = div(
       className := "founding-rewards border rounded p-2 my-2",
       row(
@@ -1903,22 +1914,25 @@ object MainForm {
           s"${a.lineage.foundings.toLong + 1} → ${a.lineage.foundings.toLong + 2}"
         )
       ),
-      row("DNA earned", Val(s"+${Prestige.DnaReward}")),
+      row("DNA earned", Val(s"+${Prestige.DnaReward}"), Some(ResourceIcons.Dna)),
       row(
         "DNA available to spend",
         antsSignal.map(a =>
           s"${a.lineage.dna} + ${Prestige.DnaReward} = ${BigInt(a.lineage.dna) + Prestige.DnaReward}"
-        )
+        ),
+        Some(ResourceIcons.Dna)
       ),
       row(
         "Permanent milestone sugar",
-        statisticsData.signal.map(s => s"×${ColonyMilestones.multiplier(s)} (kept)")
+        statisticsData.signal.map(s => s"×${ColonyMilestones.multiplier(s)} (kept)"),
+        Some(ResourceIcons.Sugar)
       ),
       row(
         "Inherited sugar production",
         antsSignal.map(a =>
           s"+${Prestige.sugarBonus(a.lineage)}% → +${Prestige.sugarBonus(a.lineage) + 10L}%"
-        )
+        ),
+        Some(ResourceIcons.Sugar)
       ),
       div(
         className := "small text-body-secondary",
@@ -1928,9 +1942,14 @@ object MainForm {
         "DNA spent on Understandings",
         selected.signal.map(ids =>
           Prestige.understandings.filter(u => ids(u.id)).map(_.cost).sum.toString
-        )
+        ),
+        Some(ResourceIcons.Dna)
       ),
-      row("DNA carried forward", planned.map(_.map(_.dna.toString).getOrElse("Invalid selection"))),
+      row(
+        "DNA carried forward",
+        planned.map(_.map(_.dna.toString).getOrElse("Invalid selection")),
+        Some(ResourceIcons.Dna)
+      ),
     )
     def resetRows = detailsTag(
       rememberDetails("lineage.reset"),
@@ -1953,7 +1972,7 @@ object MainForm {
           resource("Resin", data.basicResources.resin, fresh.basicResources.resin),
           resource("Knowledge", data.basicResources.knowledge, fresh.basicResources.knowledge),
           resource(
-            "Tunnelling space",
+            "Tunneling space",
             data.basicResources.tunnelingSpace,
             fresh.basicResources.tunnelingSpace
           ),
@@ -1985,7 +2004,11 @@ object MainForm {
         values.map { case (label, number) =>
           div(
             className := "d-flex flex-wrap justify-content-between gap-2 small py-1",
-            span(label),
+            span(
+              className := "d-inline-flex align-items-center gap-1",
+              ResourceIcons.forLabel(label).map(ResourceIcons.icon),
+              label
+            ),
             span(number)
           )
         } :+
@@ -2138,7 +2161,7 @@ object MainForm {
                     }
                   ),
                   b(understanding.title),
-                  span(s"${understanding.cost} DNA")
+                  dnaCost(understanding.cost)
                 ),
                 div(className := "small", understanding.effect),
                 if (understanding.id == Prestige.BeyondWoodland.id) newResearch else emptyNode
@@ -2158,27 +2181,83 @@ object MainForm {
           "Understandings are permanent. Colony research resets when the daughter queen founds her colony."
         )
       ),
-      row(
-        "Current lineage",
-        antsSignal.map(a =>
-          s"Generation ${a.lineage.foundings.toLong + 1} · ${a.lineage.dna} DNA · +${Prestige
-              .sugarBonus(a.lineage)}% sugar"
+      div(
+        className := "lineage-overview border rounded p-2 mb-2",
+        row("Generation", antsSignal.map(a => (a.lineage.foundings.toLong + 1L).toString)),
+        row("DNA", antsSignal.map(_.lineage.dna.toString), Some(ResourceIcons.Dna)),
+        row(
+          "Inherited sugar production",
+          antsSignal.map(a => s"+${Prestige.sugarBonus(a.lineage)}%"),
+          Some(ResourceIcons.Sugar)
+        ),
+        div(
+          className := "lineage-queen-status small mt-1",
+          ResourceIcons.icon(ResourceIcons.Queens),
+          child.text <-- antsSignal.map(a =>
+            if (a.daughterQueens >= u) " Daughter queen: ready"
+            else if (a.royalBrood.nonEmpty) " Daughter queen: rearing in Nest"
+            else " Daughter queen: raise in Nest"
+          )
         )
       ),
-      div(
-        className := "lineage-queen-status small my-2",
-        child.text <-- antsSignal.map(a =>
-          if (a.daughterQueens >= u) "Daughter queen: ready"
-          else if (a.royalBrood.nonEmpty) "Daughter queen: rearing in Nest"
-          else "Daughter queen: raise in Nest"
-        )
-      ),
-      div(
-        className := "inherited-understandings small",
-        child.text <-- antsSignal.map { a =>
-          val known = Prestige.understandings.filter(_.owned(a.lineage)).map(_.title)
-          if (known.isEmpty) "Understandings: none yet" else "Inherited: " + known.mkString(", ")
-        }.distinct
+      detailsTag(
+        className := "lineage-understandings border rounded p-2 mb-2",
+        rememberDetails("lineage.understandings", defaultOpen = true),
+        summaryTag(
+          minHeight.px := 44,
+          child.text <-- antsSignal
+            .map(a =>
+              s"Understandings · ${Prestige.understandings.count(_.owned(a.lineage))} learned"
+            )
+            .distinct
+        ),
+        Prestige.understandings.map { understanding =>
+          val status = antsSignal.map { a =>
+            if (understanding.owned(a.lineage)) "Learned"
+            else if (understanding.available(a.lineage)) "Available"
+            else "Locked"
+          }.distinct
+          div(
+            className := "lineage-understanding border-top py-2",
+            dataAttr("understanding-id") := understanding.id,
+            div(
+              className := "d-flex justify-content-between align-items-baseline gap-2",
+              b(understanding.title),
+              span(
+                className <-- status.map(state =>
+                  if (state == "Learned") "small text-success fw-semibold"
+                  else "small text-body-secondary"
+                ),
+                child.text <-- status
+              )
+            ),
+            div(className := "small", understanding.effect),
+            child.maybe <-- status.map(state =>
+              Option.when(state != "Learned")(dnaCost(understanding.cost))
+            ),
+            child.maybe <-- antsSignal
+              .map(_.lineage)
+              .distinct
+              .combineWith(step.signal)
+              .map { case (lineage, stage) =>
+                Option.when(
+                  stage == 0 && !understanding.owned(lineage) && understanding.available(lineage)
+                )(
+                  button(
+                    typ := "button",
+                    className := "btn btn-outline-primary d-block mt-1",
+                    minHeight.px := 44,
+                    s"Learn ${understanding.title}",
+                    disabled := lineage.dna < understanding.cost,
+                    onClick --> (_ => {
+                      selected.set(Set.empty); acknowledged.set(false);
+                      Actions.purchaseUnderstanding(understanding.id)
+                    })
+                  )
+                )
+              }
+          )
+        }
       ),
       challengeStatus,
       child <-- step.signal.distinct.map {
@@ -2197,28 +2276,7 @@ object MainForm {
               "Reset: resources, population, brood, chambers, colony research, exploration, discoveries, trails, queues and assignments."
             ),
             resetRows,
-            buttonFor("Choose Understandings")(advance(1)),
-            children <-- antsSignal.map(_.lineage).distinct.map { lineage =>
-              Prestige.understandings.filter(u => !u.owned(lineage) && u.available(lineage)).map {
-                understanding =>
-                  div(
-                    className := "learn-understanding small mt-3",
-                    span(s"${understanding.title}: ${understanding.effect} "),
-                    button(
-                      typ := "button",
-                      className := "btn btn-outline-primary",
-                      minHeight.px := 44,
-                      s"Learn ${understanding.title}",
-                      disabled := lineage.dna < understanding.cost,
-                      onClick --> (_ => {
-                        selected.set(Set.empty); acknowledged.set(false);
-                        Actions.purchaseUnderstanding(understanding.id)
-                      })
-                    ),
-                    span(s" ${understanding.cost} DNA")
-                  )
-              }
-            }
+            buttonFor("Choose Understandings")(advance(1))
           )
         case 1 =>
           div(
