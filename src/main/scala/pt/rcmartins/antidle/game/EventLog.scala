@@ -4,7 +4,7 @@ import zio.json._
 
 /** Categories and groups are assigned at the source. Text inference is for legacy saves. */
 object EventLog {
-  case class Entry(text: String, reports: Int, kind: String)
+  case class Entry(text: String, reports: Int, kind: String, colonyTick: Option[Long])
   sealed abstract class Category(val cssName: String)
   object Category {
     case object Loss extends Category("loss")
@@ -19,7 +19,13 @@ object EventLog {
     implicit val codec: JsonCodec[Group] = DeriveJsonCodec.gen[Group]
   }
 
-  case class Event(text: String, category: Category, group: Option[Group] = None)
+  case class Event(
+      text: String,
+      category: Category,
+      group: Option[Group] = None,
+      colonyTick: Option[Long] = None
+  )
+
   object Event {
     implicit val codec: JsonCodec[Event] = DeriveJsonCodec.gen[Event]
   }
@@ -76,12 +82,20 @@ object EventLog {
     }
   }
 
+  def colonyTime(tick: Long): String = {
+    val seconds = tick / Constants.TicksPerSecond
+    val minutes = seconds / 60
+    if (minutes >= 60) s"${minutes / 60}h ${minutes % 60}m"
+    else if (minutes > 0) s"${minutes}m ${seconds % 60}s"
+    else s"${seconds}s"
+  }
+
   def routine(events: Seq[Event]): Seq[Entry] = {
     val reports = events.filter(_.category == Routine)
     val groups = reports.groupBy(event => event.group.toRight(event.text))
     reports.map(event => event.group.toRight(event.text)).distinct.map { key =>
       val group = groups(key)
-      Entry(group.head.text, group.size, Routine.cssName)
+      Entry(group.head.text, group.size, Routine.cssName, group.head.colonyTick)
     }
   }
 
