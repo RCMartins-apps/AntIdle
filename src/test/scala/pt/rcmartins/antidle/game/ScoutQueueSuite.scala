@@ -78,6 +78,29 @@ class ScoutQueueSuite extends FunSuite {
     assertEquals(finishLaying(d).statistics.eggsCount.thisRun, 5)
   }
 
+  test("changing priority reorders pending eggs and preserves blocked orders across reload") {
+    val queued = ScoutProgression.raise(BroodProgression.order(colony, 2))
+    val scoutsFirst = load(BroodProgression.setPriority(queued, BroodPriority.ScoutsFirst))
+    val blocked = scoutsFirst.copy(basicResources =
+      scoutsFirst.basicResources.copy(
+        protein = BasicResource(0L, 100L * u)
+      )
+    )
+    assertEquals(BroodProgression.layOrdered(blocked), blocked)
+    assertEquals(kind(ready(scoutsFirst)), "scout")
+    val workersFirst = scoutsFirst.copy(ants =
+      scoutsFirst.ants.copy(
+        scoutEggOrders = Seq(0),
+        broodPriority = BroodPriority.WorkersFirst
+      )
+    )
+    val worker = ready(workersFirst)
+    assertEquals(kind(worker), "worker")
+    assertEquals(worker.ants.scoutEggOrders, Seq(0))
+    assertEquals(worker.ants.eggOrders, 1)
+    assertEquals(kind(ready(BroodProgression.setPriority(worker, BroodPriority.Balanced))), "scout")
+  }
+
   test("consecutive scouts each need their own laying time") {
     val busy = colony.copy(ants = colony.ants.copy(layingCooldown = 1L))
     val queued = ScoutProgression.raise(ScoutProgression.raise(busy))

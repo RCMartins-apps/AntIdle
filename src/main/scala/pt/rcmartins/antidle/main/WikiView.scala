@@ -27,7 +27,7 @@ private[main] object WikiView {
     val orders = matches("Egg orders", "queue laying", Val(true))
     val care = matches("Larval care", "food feeding brood larvae", Val(true))
     val priority = matches(
-      "Brood priority",
+      "Brood/Egg priority",
       "care allocation",
       nestSignal.map(BroodProgression.priorityAvailable)
     )
@@ -109,9 +109,9 @@ private[main] object WikiView {
           ),
           child.maybe <-- ifUnlockedOpt(priority)(
             div(
-              h6("Brood priority"),
+              h6("Brood/Egg priority"),
               p(
-                "When care is limited, the chosen brood gets a larger share. Other brood still gets care. Egg orders keep their place."
+                "Workers first and Scouts first give that caste priority for care and the next egg. The queen waits if the preferred order lacks supplies. Balanced lays eggs in order."
               )
             )
           ),

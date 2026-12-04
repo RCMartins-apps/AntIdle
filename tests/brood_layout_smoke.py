@@ -150,7 +150,7 @@ def check(page, width, url):
     expect(page.get_by_label('About Brood',exact=True)).to_have_count(0)
     summary.click()
     expect(options).to_have_attribute('open','')
-    expect(page.get_by_label('Brood priority',exact=True)).to_be_visible()
+    expect(page.get_by_label('Brood/Egg priority',exact=True)).to_be_visible()
     if width <= 767:
         expect(options.get_by_label('Action amount')).to_be_visible()
         options.get_by_label('Action amount').select_option('10')
@@ -161,7 +161,7 @@ def check(page, width, url):
     assert abs(worker.evaluate("el => el.getBoundingClientRect().top - el.closest('.nest-brood').getBoundingClientRect().top")-before)<=1
     summary.click()
     expect(worker).to_be_visible()
-    expect(page.get_by_label('Brood priority',exact=True)).not_to_be_visible()
+    expect(page.get_by_label('Brood/Egg priority',exact=True)).not_to_be_visible()
     if width <= 767:
         expect(worker.locator('.badge')).to_have_text('x10')
     # Attribute observation persists state even with native toggle events blocked.
@@ -176,7 +176,7 @@ def check(page, width, url):
     load_game(page,founding)
     expect(options).to_have_attribute('open','')
     expect(panel.locator('.brood-scout-orders')).to_have_count(0)
-    expect(page.get_by_label('Brood priority',exact=True)).to_have_count(0)
+    expect(page.get_by_label('Brood/Egg priority',exact=True)).to_have_count(0)
     expect(panel.locator('.brood-order-count')).to_contain_text('Egg orders')
     small=page.get_by_role('button',name='Raise Small Worker Egg',exact=True)
     expect(small).to_be_visible()
@@ -204,7 +204,7 @@ def check(page, width, url):
     next(upgrade for upgrade in mixed['upgrades']['upgrades'] if upgrade['name']=='QueensRoutine')['unlocked']=True
     mixed['ants'].pop('broodPriority',None)  # Existing saves start balanced.
     load_game(page,mixed)
-    priority=page.get_by_label('Brood priority',exact=True)
+    priority=page.get_by_label('Brood/Egg priority',exact=True)
     expect(priority).to_have_value('Balanced')
     assert priority.bounding_box()['height']>=44
     priority.select_option(label='Scouts first')

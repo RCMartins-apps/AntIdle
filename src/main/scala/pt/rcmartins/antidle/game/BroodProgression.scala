@@ -99,8 +99,19 @@ object BroodProgression {
       )
   }
 
+  def nextIsScout(ants: AntsData, nest: NestAttributes): Boolean =
+    if (ants.scoutEggOrders.isEmpty) false
+    else if (ants.eggOrders <= 0) true
+    else if (!priorityAvailable(nest)) ants.scoutEggOrders.headOption.contains(0)
+    else
+      ants.broodPriority match {
+        case BroodPriority.ScoutsFirst  => true
+        case BroodPriority.WorkersFirst => false
+        case BroodPriority.Balanced     => ants.scoutEggOrders.headOption.contains(0)
+      }
+
   def layOrdered(data: AllData): AllData = {
-    if (data.ants.scoutEggOrders.headOption.contains(0)) {
+    if (nextIsScout(data.ants, data.nestAttributes)) {
       val laid = ScoutProgression.lay(data)
       if (laid.ants.eggsAndLarvae.size == data.ants.eggsAndLarvae.size) laid
       else laid.copy(ants = laid.ants.copy(scoutEggOrders = laid.ants.scoutEggOrders.tail))
@@ -427,7 +438,7 @@ object BroodProgression {
       RoyalBroodProgression.forecastResources(ants, nest, upgrades, exploration, resources, stats)
     val royal = RoyalBroodProgression.care(ants, nest, projected)
     val feedingResources = projected.spendResources(royal.cost)
-    val nextScout = ants.scoutEggOrders.headOption.contains(0)
+    val nextScout = nextIsScout(ants, nest)
     val spaceBlocker = if (ants.queuedEggs > 0) placeBlocker(ants, nest) else None
     val nextCost = if (nextScout) ScoutProgression.eggCost else ActionCost(sugar = eggCost(ants))
     val waiting =

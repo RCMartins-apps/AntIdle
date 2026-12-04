@@ -286,11 +286,11 @@ def check_game(page, width, url):
     expect(scout).to_be_visible()
     summary.click()
     expect(options).to_have_attribute('open', '')
-    expect(page.get_by_label('Brood priority', exact=True)).to_be_visible()
+    expect(page.get_by_label('Brood/Egg priority', exact=True)).to_be_visible()
     summary.click()
     page.clock.run_for(600)
     expect(options).not_to_have_attribute('open', '')
-    expect(page.get_by_label('Brood priority', exact=True)).not_to_be_visible()
+    expect(page.get_by_label('Brood/Egg priority', exact=True)).not_to_be_visible()
     expect(worker).to_be_visible()
     expect(scout).to_be_visible()
     # Shared research validation: reveal independently of affordability, then
