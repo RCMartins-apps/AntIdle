@@ -2,6 +2,7 @@ package pt.rcmartins.antidle.main
 
 import com.raquo.airstream.ownership.OneTimeOwner
 import com.raquo.laminar.api.L.{u => _, _}
+import com.raquo.laminar.codecs.StringAsIsCodec
 import com.raquo.laminar.modifiers.EventListener
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom
