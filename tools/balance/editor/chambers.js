@@ -14,15 +14,27 @@ const resources = {
 let catalog, saved, unit, revision, selected, bonusFields, icons;
 let dirty = false;
 let saving = false;
+const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
+  catalog = snapshot;
+  chamber.value = record ?? selected;
+  render();
+  refreshDraft();
+});
 
 function updateButtons() {
+  draftHistory.update(saving);
   save.disabled = saving || !dirty;
   revert.disabled = saving || !dirty;
 }
 
-function markDirty() {
-  dirty = true;
-  status.textContent = 'Unsaved chamber edits.';
+function recordEdit(event) {
+  draftHistory.record(catalog, selected, event);
+  refreshDraft();
+}
+
+function refreshDraft() {
+  dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
+  status.textContent = dirty ? 'Unsaved chamber edits.' : 'No unsaved changes.';
   status.classList.remove('error');
   updateButtons();
 }
@@ -63,6 +75,7 @@ function renderBonuses() {
     const amount = field(spec.label, bonus[spec.valueKey] / spec.scale, 1 / spec.scale, spec.max / spec.scale, icons[spec.target], bonusPath(spec));
     const input = amount.querySelector('input');
     input.addEventListener('input', () => {
+      if (!input.validity.valid) return;
       bonus[spec.valueKey] = Math.round(input.valueAsNumber * spec.scale);
     });
     const remove = document.createElement('button');
@@ -70,10 +83,11 @@ function renderBonuses() {
     remove.textContent = '×';
     remove.setAttribute('aria-label', 'Remove ' + spec.label);
     remove.addEventListener('click', () => {
+      if (!form.reportValidity()) return;
       bonuses.splice(index, 1);
       if (!bonuses.length) delete catalog[selected].bonuses;
       renderBonuses().focus();
-      markDirty();
+      recordEdit();
     });
     row.append(amount, remove);
     list.append(row);
@@ -91,7 +105,7 @@ function renderBonuses() {
   picker.addEventListener('change', () => { add.disabled = !picker.value; });
   add.addEventListener('click', () => {
     const spec = bonusFields[Number(picker.value)];
-    if (!spec || !picker.value) return;
+    if (!spec || !picker.value || !form.reportValidity()) return;
     catalog[selected].bonuses ??= [];
     catalog[selected].bonuses.push({
       type: spec.kind,
@@ -99,7 +113,7 @@ function renderBonuses() {
       [spec.valueKey]: 0,
     });
     renderBonuses();
-    markDirty();
+    recordEdit();
     capacity.querySelector('.chamber-bonus-row:last-child input').focus();
   });
   const controls = document.createElement('div');
@@ -135,26 +149,21 @@ function render() {
   }));
 }
 
-function currentCosts() {
-  const definition = catalog[selected];
-  const rules = {};
-  for (const row of prices.children) {
-    const [base, multiplier, perLevel] = row.querySelectorAll('input');
-    const fixed = input => Math.round(input.valueAsNumber * unit);
-    const cap = definition.costs[row.dataset.resource]?.cap;
-    if (fixed(base) || fixed(perLevel) || cap) {
-      const rule = {base: fixed(base)};
-      if (multiplier.valueAsNumber !== 1) rule.multiplier = multiplier.valueAsNumber;
-      if (fixed(perLevel)) rule.perLevel = fixed(perLevel);
-      if (cap) rule.cap = cap;
-      rules[row.dataset.resource] = rule;
-    }
+function storePrice(row) {
+  const costs = catalog[selected].costs;
+  const resource = row.dataset.resource;
+  const [base, multiplier, perLevel] = row.querySelectorAll('input');
+  const fixed = input => Math.round(input.valueAsNumber * unit);
+  const cap = costs[resource]?.cap;
+  if (fixed(base) || fixed(perLevel) || multiplier.valueAsNumber !== 1 || cap) {
+    const rule = {base: fixed(base)};
+    if (multiplier.valueAsNumber !== 1) rule.multiplier = multiplier.valueAsNumber;
+    if (fixed(perLevel)) rule.perLevel = fixed(perLevel);
+    if (cap) rule.cap = cap;
+    costs[resource] = rule;
+  } else {
+    delete costs[resource];
   }
-  return rules;
-}
-
-function storeCurrent() {
-  catalog[selected].costs = currentCosts();
 }
 
 function bonusPath(spec) {
@@ -163,20 +172,18 @@ function bonusPath(spec) {
 
 function chamberReviewChanges() {
   const changes = [];
-  const visibleCosts = form.querySelector('input:invalid') ? null : currentCosts();
   for (const [id, after] of Object.entries(catalog)) {
     const before = saved[id];
     const record = chamber.querySelector('option[value="' + CSS.escape(id) + '"]').text;
     const add = (field, label, oldValue, newValue, icon) => {
       changes.push({id, record, field, label, before: oldValue, after: newValue, icon});
     };
-    const draftCosts = id === selected && visibleCosts ? visibleCosts : after.costs;
     for (const [key, resource] of Object.entries(resources)) {
       for (const [name, label, fallback] of [
         ['base', 'Base', 0], ['multiplier', 'Multiplier', 1], ['perLevel', 'Flat increase per level', 0],
       ]) {
         const oldValue = before.costs[key]?.[name] ?? fallback;
-        const newValue = draftCosts[key]?.[name] ?? fallback;
+        const newValue = after.costs[key]?.[name] ?? fallback;
         if (oldValue !== newValue) {
           const scale = name === 'multiplier' ? 1 : unit;
           add(`costs.${key}.${name}`, resource + ' · ' + label,
@@ -201,7 +208,6 @@ function chamberReviewChanges() {
 function openChamberField(record, field) {
   if (saving || (record !== selected && !form.reportValidity())) return;
   if (record !== selected) {
-    storeCurrent();
     chamber.value = record;
     render();
   }
@@ -244,16 +250,22 @@ chamber.addEventListener('change', () => {
     chamber.value = selected;
     return;
   }
-  storeCurrent();
   render();
 });
 
 form.addEventListener('input', event => {
-  if (event.target.matches('input')) markDirty();
+  if (!event.target.matches('input') || !event.target.validity.valid) return;
+  const price = event.target.closest('.chamber-price-fields');
+  if (price) {
+    if (price.querySelector('input:invalid')) return;
+    storePrice(price);
+  }
+  recordEdit(event);
 });
 
 revert.addEventListener('click', () => {
   catalog = structuredClone(saved);
+  draftHistory.record(catalog);
   render();
   dirty = false;
   updateButtons();
@@ -274,6 +286,7 @@ async function saveChambers() {
     });
     revision = data.revision;
     saved = structuredClone(catalog);
+    draftHistory.reset(catalog);
     dirty = false;
     document.dispatchEvent(new Event('workshop-saved'));
     status.classList.remove('error');
@@ -290,6 +303,7 @@ async function saveChambers() {
 request().then(data => {
   ({catalog, unit, revision, bonusFields, icons} = data);
   saved = structuredClone(catalog);
+  draftHistory.reset(catalog);
   for (const id of Object.keys(catalog)) {
     const label = id.replace(/([a-z])([A-Z])/g, '$1 $2');
     chamber.add(new Option(label, id));
@@ -300,12 +314,10 @@ request().then(data => {
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!dirty || saving) return;
-    storeCurrent();
     review();
   });
   comparisonControls(report => {
     if (!(report ? form.reportValidity() : !form.querySelector('input:invalid'))) return null;
-    storeCurrent();
     return {route: '/api/chambers', catalog, revision};
   }, data.scenarios, showChamberProblem);
   status.textContent = 'Prices are in game units. Base is the cost of the first level.';
