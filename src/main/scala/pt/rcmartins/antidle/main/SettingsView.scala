@@ -3,7 +3,7 @@ package pt.rcmartins.antidle.main
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.{HTMLDivElement, HTMLElement, HTMLSpanElement}
-import pt.rcmartins.antidle.game.{BuildInfo, Constants}
+import pt.rcmartins.antidle.game.{BuildInfo, CarcassProgression, Constants}
 import pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr
 import pt.rcmartins.antidle.game.Utils._
 
@@ -70,7 +70,7 @@ private[main] object SettingsView {
             Option.when(unlocks.resources.showWorkers)(
               "Peak workers" -> stats.maxAliveWorkers.thisRun.toString
             ),
-            Option.when(exploration.proteinDiscovered)(
+            Option.when(CarcassProgression.enabled && exploration.proteinDiscovered)(
               "Carcasses retrieved" -> stats.carcassesRetrieved.thisRun.toString
             ),
             Option.when(unlocks.resources.showWorkers)(

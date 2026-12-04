@@ -11,7 +11,10 @@ case class WorldData(
     currentTick: Long,
     targetTick: Long,
     lastUpdateTime: Long,
+    colonyStartTick: Option[Long] = None,
 ) {
+
+  def colonyTick: Long = currentTick - colonyStartTick.getOrElse(0L)
 
   def elapsedSinceSave(wallTime: Long): Long =
     if (wallTime <= lastUpdateTime) 0L

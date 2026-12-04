@@ -26,12 +26,15 @@ object SaveLoad {
       org.scalajs.dom.window.location.pathname
     )
 
-  private def navigateToSlot(playtest: Boolean): Unit = {
+  def slotUrl(playtest: Boolean): String = {
     val url = new org.scalajs.dom.URL(org.scalajs.dom.window.location.href)
     if (playtest) url.searchParams.set(SlotParameter, "1")
     else url.searchParams.delete(SlotParameter)
-    org.scalajs.dom.window.location.assign(url.href)
+    url.href
   }
+
+  private def navigateToSlot(playtest: Boolean): Unit =
+    org.scalajs.dom.window.location.assign(slotUrl(playtest))
 
   sealed abstract class SaveError(val message: String)
   case object Missing extends SaveError("No local colony save was found.")
@@ -93,14 +96,13 @@ object SaveLoad {
     }
   }
 
-  def openCheckpoint(raw: String, current: AllData): Either[SaveError, Unit] =
-    decode(raw).flatMap { checkpoint =>
-      val preserve = if (inPlaytest) Right(()) else saveToLocalStorage(current)
-      preserve.flatMap(_ => saveToSlot(checkpoint, playtest = true)).map { _ =>
-        if (inPlaytest) reloadDataFromLoadedSave(checkpoint, Some("Playtest checkpoint loaded."))
-        else navigateToSlot(playtest = true)
-      }
-    }
+  def saveImportedColony(data: AllData, playtest: Boolean): Either[SaveError, Unit] =
+    saveToSlot(data, playtest)
+
+  def previewSavedSlot(playtest: Boolean): Either[SaveError, Loaded] = {
+    val key = saveKey(playtest)
+    readSave(key, s"$key:backup", localStorage.getItem(_))
+  }
 
   def returnToRegularColony(current: AllData): Either[SaveError, Unit] =
     saveToLocalStorage(current).map(_ => navigateToSlot(playtest = false))

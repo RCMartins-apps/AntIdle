@@ -132,13 +132,18 @@ object Prestige {
     if (!canFound(data) || plan(data, selected, drySeason).isEmpty) data
     else {
       val lineage = plan(data, selected, drySeason).get
-      AllData.initial.copy(
-        world = data.world.copy(saveSeed = data.world.saveSeed + 1L),
-        ants = AntsData.initial.copy(lineage = lineage),
-        basicResources = startingResources(lineage),
-        statistics = StatisticsData.newColony(data.statistics),
-        exploration = ExplorationData.initial,
-        events = Seq(
+      AllData.initial
+        .copy(
+          world = data.world.copy(
+            saveSeed = data.world.saveSeed + 1L,
+            colonyStartTick = Some(data.currentTick)
+          ),
+          ants = AntsData.initial.copy(lineage = lineage),
+          basicResources = startingResources(lineage),
+          statistics = StatisticsData.newColony(data.statistics),
+          exploration = ExplorationData.initial,
+        )
+        .addEvent(
           EventLog.important(
             if (DrySeasonChallenge.earnsReward(data))
               "Dry Season completed! Future repletes hold more water."
@@ -146,7 +151,6 @@ object Prestige {
             else "A daughter queen founds a new colony. Your lineage endures."
           )
         )
-      )
     }
   }
 

@@ -2,6 +2,7 @@ package pt.rcmartins.antidle.main
 
 import com.raquo.airstream.ownership.OneTimeOwner
 import com.raquo.laminar.api.L.{u => _, _}
+import com.raquo.laminar.codecs.StringAsIsCodec
 import com.raquo.laminar.modifiers.EventListener
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom
@@ -591,12 +592,28 @@ object MainForm {
   private def milestonesDiv: ReactiveHtmlElement[HTMLDivElement] = div(
     className := "colony-milestones",
     h5(
+      ResourceIcons.icon(ResourceIcons.Sugar),
       child.text <-- statisticsData.signal.map(s =>
-        s"Sugar production ×${ColonyMilestones.multiplier(s)}"
+        s" Sugar production ×${ColonyMilestones.multiplier(s)}"
       )
     ),
     div(className := "small text-body-secondary mb-3", "×1.01 per milestone · permanent"),
     ColonyMilestones.goals.map { goal =>
+      val icon = goal.id match {
+        case "sugar"                  => ResourceIcons.Sugar
+        case "protein" | "carcasses"  => ResourceIcons.Protein
+        case "knowledge"              => ResourceIcons.Knowledge
+        case "space"                  => ResourceIcons.Tunneling
+        case "water"                  => ResourceIcons.Water
+        case "resin"                  => ResourceIcons.Resin
+        case "workers" | "population" => ResourceIcons.Workers
+        case "scouts" | "expeditions" => ResourceIcons.Scouts
+        case "repletes"               => ResourceIcons.Repletes
+        case "queens"                 => ResourceIcons.Queens
+        case _                        => ResourceIcons.Colony
+      }
+      val progress =
+        statisticsData.signal.map(stats => goal.progress(stats) -> goal.next(stats)).distinct
       def number(n: Long): String = if (goal.resource) prettyNumberStr(n) else n.toString
       detailsTag(
         className := "achievement-goal border rounded p-2 mb-2",
@@ -605,7 +622,11 @@ object MainForm {
           .map(data => if (ColonyMilestones.visible(goal, data)) "" else "none")
           .distinct,
         summaryTag(
-          span(goal.title),
+          span(
+            className := "d-inline-flex align-items-center gap-1",
+            ResourceIcons.icon(icon),
+            goal.title
+          ),
           span(
             className := "d-block small",
             child.text <-- statisticsData.signal.map { stats =>
@@ -619,6 +640,18 @@ object MainForm {
                 .map(p => s" · peak ${number(p)}")
                 .getOrElse("")
             }.distinct
+          ),
+          htmlTag("progress")(
+            className := "milestone-progress-bar",
+            display <-- progress.map { case (_, target) =>
+              if (target.isDefined) "" else "none"
+            }.distinct,
+            aria.label := s"${goal.title} progress",
+            aria.valueText <-- progress.map { case (amount, target) =>
+              target.map(next => s"${number(amount)} of ${number(next)}").getOrElse("Complete")
+            }.distinct,
+            htmlAttr("value", StringAsIsCodec) <-- progress.map(_._1.toString).distinct,
+            MaxAttr <-- progress.map(_._2.getOrElse(1L).toString).distinct
           )
         ),
         goal.targets.map { target =>
@@ -772,8 +805,21 @@ object MainForm {
   private def messagesDiv: ReactiveHtmlElement[HTMLDivElement] = {
     val highlights = eventsSignal.map(_.filter(_.category != EventLog.Category.Routine)).distinct
     val routine = eventsSignal.map(EventLog.routine).distinct
+    def timestamp(
+        tick: Option[Long]
+    ): Option[ReactiveHtmlElement[org.scalajs.dom.HTMLSpanElement]] =
+      tick.map(value =>
+        span(
+          className := "small colony-log-time text-body-secondary",
+          EventLog.colonyTime(value) + " · "
+        )
+      )
     def row(event: EventLog.Event): ReactiveHtmlElement[HTMLDivElement] =
-      div(className := s"log-entry log-${event.category.cssName}", event.text)
+      div(
+        className := s"log-entry log-${event.category.cssName}",
+        timestamp(event.colonyTick),
+        event.text
+      )
     div(
       className := "m-1 card game-panel event-log",
       width.px := MessagesWidth,
@@ -808,6 +854,7 @@ object MainForm {
             _.map(entry =>
               div(
                 className := "log-entry log-routine-entry",
+                timestamp(entry.colonyTick),
                 span(entry.text),
                 if (entry.reports > 1) small(s" · ${entry.reports} reports") else emptyNode
               )
@@ -2759,7 +2806,7 @@ object MainForm {
           ),
           ifGreater0(bonus.maxEggs)(prettyNumberSimple("+", _, " brood places")),
           ifGreater0(bonus.maxAnts)(prettyNumberSimple("+", _, " colony slots")),
-          ifGreater0(bonus.maxCarcasses.toLong)(value =>
+          ifGreater0(if (CarcassProgression.enabled) bonus.maxCarcasses.toLong else 0L)(value =>
             s"+$value carcass ${if (value == 1) "slot" else "slots"}"
           ),
           ifGreater0(bonus.aphidSlots.toLong)(value => s"+$value aphid places"),

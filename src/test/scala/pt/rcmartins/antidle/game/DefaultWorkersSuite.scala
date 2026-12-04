@@ -80,7 +80,7 @@ class DefaultWorkersSuite extends FunSuite {
     val carcass = Carcass(120 * u, 120 * u, 5 * u, 5 * u, 50L)
     val discovery =
       sent.copy(exploration = sent.exploration.copy(discoveredCarcasses = List(carcass)))
-    val retrieving = CarcassProgression.retrieve(discovery, 0)
+    val retrieving = CarcassProgression.retrieve(discovery, 0, featureEnabled = true)
     assertEquals(retrieving.ants.taskWorkers(SugarCollector), 10L * u)
     assertEquals(retrieving.ants.taskWorkers(Explorer), 5L * u)
     assertEquals(retrieving.ants.taskWorkers(CarcassCarrier), 5L * u)
@@ -91,6 +91,18 @@ class DefaultWorkersSuite extends FunSuite {
     assertEquals(finished.ants.taskWorkers(SugarCollector), 15L * u)
     assertEquals(finished.ants.taskWorkers(Explorer), 5L * u)
     assertBalanced(finished.ants)
+
+    assertEquals(CarcassProgression.retrieve(discovery, 0), discovery)
+    assertEquals(CarcassProgression.discover(sent, 1), sent)
+    val loaded = AllDataForSave.fromAllData(retrieving).toAllData
+    assertEquals(loaded.ants.taskWorkers(CarcassCarrier), 0L)
+    assertEquals(loaded.ants.taskWorkers(SugarCollector), 15L * u)
+    assertEquals(loaded.ants.taskWorkers(Explorer), 5L * u)
+    assertEquals(loaded.ants.workers, retrieving.ants.workers)
+    assertEquals(loaded.exploration.explorationParties, retrieving.exploration.explorationParties)
+    assert(loaded.exploration.retrievals.isEmpty)
+    assertEquals(loaded.statistics.carcassesRetrieved, retrieving.statistics.carcassesRetrieved)
+    assertEquals(CarcassProgression.reconcileDisabled(loaded), loaded)
   }
 
   test("changing defaults migrates the pool without recalling away or other assigned workers") {

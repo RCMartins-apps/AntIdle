@@ -139,7 +139,7 @@ private[main] object WikiView {
           h5("Aging"),
           p(
             child.text <-- upgradesSignal.map(upgrades =>
-              s"New adults live ${PopulationAging.lifespanText(upgrades)} minutes of simulated time. Aging continues during expeditions and carcass retrievals. Overdue ants die on return."
+              s"New adults live ${PopulationAging.lifespanText(upgrades)} minutes of simulated time. Aging continues during travel. Overdue ants die on return."
             )
           ),
           p(
