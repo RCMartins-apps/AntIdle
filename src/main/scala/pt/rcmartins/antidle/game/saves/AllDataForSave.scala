@@ -2,6 +2,7 @@ package pt.rcmartins.antidle.game.saves
 
 import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.game.{
+  CarcassProgression,
   ChamberBonuses,
   DefaultWorkerAssignment,
   EventLog,
@@ -52,7 +53,9 @@ case class AllDataForSave(
             PheromoneTrails.migrateLegacy(
               ExplorationProgression.migrateLegacySupplies(
                 ResourceVisibility.resetUnstartedFounding(
-                  ChamberBonuses.restoreCapacity(loaded, chamberCapacityBase)
+                  CarcassProgression.reconcileDisabled(
+                    ChamberBonuses.restoreCapacity(loaded, chamberCapacityBase)
+                  )
                 )
               )
             )
