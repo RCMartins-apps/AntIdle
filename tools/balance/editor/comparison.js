@@ -31,6 +31,7 @@ function comparisonControls(getDraft, scenarios, showProblem) {
     const message = stale ? displayed.status + ' · Out of date. Run the comparison again.' : displayed.status;
     if (status.textContent !== message) status.textContent = message;
   }
+  window.addEventListener('storage', updateStaleness);
   for (const event of ['input', 'change', 'click', 'workshop-saved']) {
     document.addEventListener(event, () => {
       if (displayed) queueMicrotask(updateStaleness);

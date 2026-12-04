@@ -264,3 +264,5 @@ main {
 .price-preview td { overflow-wrap: anywhere; }
 #price-preview-status:empty { margin: 0; }
 .history-actions { display: inline-flex; gap: .35rem; }
+
+#draft-summary { margin: 8px clamp(14px, 2.6vw, 36px) 0; font-size: .86rem; }

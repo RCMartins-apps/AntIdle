@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Colony Workshop · Ant Idle</title>
   <link rel="stylesheet" href="/editor.css">
+  <script src="/draft-storage.js" defer></script>
   <script src="/draft-history.js" defer></script>
   <script src="/draft-review.js" defer></script>
   <script src="/validation.js" defer></script>
@@ -29,6 +30,7 @@
       <button id="save" class="primary" type="button" disabled>Save changes</button>
     </div>
   </header>
+  <p id="draft-summary" hidden></p>
   <p id="status" role="status" aria-live="polite">Loading upgrade definitions…</p>
   <main>
     <section class="workspace" aria-labelledby="tree-title">
