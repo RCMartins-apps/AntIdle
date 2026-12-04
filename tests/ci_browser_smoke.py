@@ -106,10 +106,19 @@ def check_permanent_milestones(page, width, base):
     select_tab(page, 'Milestones')
     expect(page.locator('.colony-milestones h5')).to_have_text('Sugar production ×1')
     sugar = page.locator('.achievement-goal').filter(has=page.get_by_text('Sugar gathered', exact=True))
+    bar = sugar.get_by_role('progressbar', name='Sugar gathered progress')
+    expect(sugar.locator('summary .resource-icon-sugar')).to_be_visible()
+    expect(bar).to_have_attribute('max', str(100 * UNIT))
+    expect(bar).to_have_attribute('value', str(99 * UNIT))
     sugar.locator('summary').click()
     page.clock.run_for(4000)
     expect(page.locator('.colony-milestones h5')).to_have_text('Sugar production ×1.01')
     expect(sugar).to_contain_text('✓ ×1.01')
+    expect(bar).to_have_attribute('max', str(1000 * UNIT))
+    if os.environ.get('ANTIDLE_ARTIFACTS'):
+        artifacts = Path(os.environ['ANTIDLE_ARTIFACTS'])
+        artifacts.mkdir(parents=True, exist_ok=True)
+        sugar.screenshot(path=str(artifacts / f'milestone-progress-{width}.png'))
     assert sugar.evaluate('(el) => el.open'), 'live ticks must preserve disclosure'
     expect(sugar.locator('summary')).to_contain_text('peak')
     saved = save_game(page)
@@ -122,6 +131,11 @@ def check_permanent_milestones(page, width, base):
     expect(page.locator('.colony-milestones h5')).to_have_text('Sugar production ×1.01')
     assert save_game(page)['statistics']['maxSugarU']['total'] == peak
     select_tab(page, 'Milestones')
+    saved['statistics']['sugarU']['total'] = 1_000_000 * UNIT
+    load_game(page, saved)
+    select_tab(page, 'Milestones')
+    expect(sugar.locator('summary')).to_contain_text('Complete')
+    expect(bar).to_have_count(0)
     assert_fits(page, width)
     print(f'PASS permanent milestones {width}px: live tier, multiplicative reward, saved peaks, stable disclosure and lifetime progress', flush=True)
 
