@@ -202,7 +202,8 @@ class ColonyLifecycleSuite extends FunSuite {
     val carcass = Carcass(120 * u, 120 * u, 5 * u, 5 * u, 450L)
     val sent = CarcassProgression.retrieve(
       initial.copy(exploration = initial.exploration.copy(discoveredCarcasses = List(carcass))),
-      0
+      0,
+      featureEnabled = true
     )
     assert(sent.ants.ages.workers.isEmpty)
     val during = PopulationAging.tick(sent.copy(world = sent.world.copy(currentTick = Minute)))

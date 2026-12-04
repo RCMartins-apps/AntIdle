@@ -186,6 +186,7 @@
 .antidle-app .build-task {display:inline-block;min-height:44px;padding:.5rem 0;cursor:pointer}
 .antidle-app .queue-empty, .antidle-app .upgrades-empty {padding:.75rem 0;line-height:1.5}
 .antidle-app .achievement-goal summary {min-height:44px;padding:.25rem 0;cursor:pointer}
+.milestone-progress-bar {display:block;width:100%;height:.5rem;margin-top:.35rem;accent-color:var(--bs-success)}
 
 .log-entry {font-size:.9rem;line-height:1.45;padding:.45rem 0;border-bottom:1px solid #e5e7e9;overflow-wrap:anywhere}
 .log-important {font-weight:600;color:#235d3f}
