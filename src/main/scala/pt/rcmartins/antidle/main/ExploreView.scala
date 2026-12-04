@@ -12,7 +12,7 @@ import pt.rcmartins.antidle.game._
 import pt.rcmartins.antidle.model._
 
 private[main] object ExploreView {
-  import MainForm.{actionButton, actionCosts, activityStatus, infoHeading}
+  import MainForm.{actionButton, actionCosts, activityStatus, infoDetails, infoHeading}
 
   private def mapHexWidth(expanded: Boolean): Double = if (expanded) 27.0 else 36.0
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
@@ -340,144 +340,125 @@ private[main] object ExploreView {
           )
         }),
     )
-    def trailControls(route: ExplorationDestination): ReactiveHtmlElement[HTMLDivElement] = div(
-      child.maybe <-- antsSignal
-        .map(_.lineage.sharedPaths)
-        .distinct
-        .map(known =>
-          Option.when(known && !RaidProgression.isRaid(route))(
-            div(
-              className := "collection-trail border rounded p-2 mt-2",
-              dataAttr("route") := route.id,
-              infoHeading(
-                "Collection trail",
-                div(
-                  child.text <-- upgradesSignal.map(upgrades =>
-                    s"${PheromoneTrails.efficiency(upgrades)}% of manual haul rate. One scout per ten workers, rounded up. Supplies and normal upkeep apply."
-                  )
-                ),
-                minor = true
-              ),
-              div(
-                className := "trail-preview small",
-                child.text <-- snapshotSignal.map { data =>
-                  val count = Math
-                    .max(PheromoneTrails.Step, PheromoneTrails.target(data.exploration, route.id))
-                  val (baseRate, cost) = PheromoneTrails.nominal(route, count, data.upgrades)
-                  val rate =
-                    if (route.sugarReward > 0L) ColonyMilestones.sugar(baseRate, data.statistics)
-                    else baseRate
-                  s"${signedRateStr(rate * TicksPerSecond)} ${ExplorationHelper
-                      .resource(route)}/s · ${signedRateStr(-cost * TicksPerSecond)} sugar/s supplies"
-                }
-              ),
-              div(
-                className := "explore-control-row my-2",
-                ResourceIcons.icon(ResourceIcons.Workers),
-                button(
-                  typ := "button",
-                  className := "btn btn-outline-secondary",
-                  minHeight.px := 44,
-                  "0",
-                  aria.label := "Recall trail",
-                  disabled <-- explorationSignal
-                    .map(data => PheromoneTrails.target(data, route.id) == 0L),
-                  onClick --> (_ => Actions.recallTrail(route.id))
-                ),
-                button(
-                  typ := "button",
-                  className := "btn btn-outline-primary",
-                  minHeight.px := 44,
-                  "−5",
-                  aria.label := s"Remove 5 trail workers from ${route.name}",
-                  disabled <-- snapshotSignal
-                    .map(data => !PheromoneTrails.canAdjust(data, route.id, -PheromoneTrails.Step)),
-                  onClick --> (_ => Actions.assignTrailWorkers(route.id, -PheromoneTrails.Step))
-                ),
-                span(
-                  className := "trail-staffing",
-                  child.text <-- antsSignal.combineWith(explorationSignal).map {
-                    case (ants, data) =>
-                      s"${PheromoneTrails.staffed(ants, data, route.id) / u}/50 workers"
-                  }
-                ),
-                button(
-                  typ := "button",
-                  className := "btn btn-outline-primary",
-                  minHeight.px := 44,
-                  "+5",
-                  aria.label := s"Assign 5 trail workers to ${route.name}",
-                  disabled <-- snapshotSignal
-                    .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
-                  onClick --> (_ => Actions.assignTrailWorkers(route.id, PheromoneTrails.Step))
-                ),
-                button(
-                  typ := "button",
-                  className := "btn btn-outline-secondary",
-                  minHeight.px := 44,
-                  "Max",
-                  aria.label := s"Maximize trail workers at ${route.name}",
-                  disabled <-- snapshotSignal
-                    .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
-                  onClick --> (_ => Actions.maximizeTrail(route.id))
-                ),
-              ),
-              actionCosts(
-                Val(ActionCost.empty),
-                antsSignal.combineWith(explorationSignal).map { case (ants, data) =>
-                  val current = PheromoneTrails.target(data, route.id)
-                  val available = PheromoneTrails.scoutsAvailableFor(ants, data, route.id)
-                  val next = PheromoneTrails.nextTarget(data, route.id)
-                  List(
-                    ActionRequirement(
-                      "scouts",
-                      available,
-                      PheromoneTrails.requiredScouts(next),
-                      isCost = true
-                    )
-                  ) ++
-                    Option.when(current < PheromoneTrails.Capacity)(
-                      ActionRequirement(
-                        "workers",
-                        ants.availableWorkersCount,
-                        PheromoneTrails.Step,
-                        isCost = true
-                      )
-                    )
-                }
-              ),
-              div(
-                className := "trail-assignment-blocker small text-danger",
-                child.text <-- snapshotSignal.map { data =>
-                  if (PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)) ""
-                  else if (
-                    PheromoneTrails.target(data.exploration, route.id) >= PheromoneTrails.Capacity
-                  ) "Trail crew full"
-                  else if (data.ants.availableWorkersCount < PheromoneTrails.Step)
-                    s"Needs ${data.ants.availableWorkersLabel}"
-                  else "Needs scouts"
-                }.distinct
-              ),
-              activityStatus(
-                snapshotSignal.map(data =>
-                  PheromoneTrails
-                    .forecast(
-                      data.ants,
-                      data.exploration,
-                      data.upgrades,
-                      data.basicResources,
-                      data.statistics
-                    )
-                    .find(_.destination == route.id)
-                    .map(_.status)
-                    .getOrElse("No workers assigned")
-                ),
-                "trail-status small"
-              ),
-            )
-          )
+    def trailControls(route: ExplorationDestination): ReactiveHtmlElement[HTMLDivElement] =
+      div(
+        className := "collection-trail mt-2",
+        dataAttr("route") := route.id,
+        div(
+          className := "trail-preview small",
+          child.text <-- snapshotSignal.map { data =>
+            val count = Math
+              .max(PheromoneTrails.Step, PheromoneTrails.target(data.exploration, route.id))
+            val (baseRate, cost) = PheromoneTrails.nominal(route, count, data.upgrades)
+            val rate =
+              if (route.sugarReward > 0L) ColonyMilestones.sugar(baseRate, data.statistics)
+              else baseRate
+            s"${signedRateStr(rate * TicksPerSecond)} ${ExplorationHelper
+                .resource(route)}/s · ${signedRateStr(-cost * TicksPerSecond)} sugar/s supplies"
+          }
         ),
-    )
+        div(
+          className := "explore-control-row my-2",
+          ResourceIcons.icon(ResourceIcons.Workers),
+          button(
+            typ := "button",
+            className := "btn btn-outline-secondary",
+            minHeight.px := 44,
+            "0",
+            aria.label := "Recall trail",
+            disabled <-- explorationSignal
+              .map(data => PheromoneTrails.target(data, route.id) == 0L),
+            onClick --> (_ => Actions.recallTrail(route.id))
+          ),
+          button(
+            typ := "button",
+            className := "btn btn-outline-primary",
+            minHeight.px := 44,
+            "−5",
+            aria.label := s"Remove 5 trail workers from ${route.name}",
+            disabled <-- snapshotSignal
+              .map(data => !PheromoneTrails.canAdjust(data, route.id, -PheromoneTrails.Step)),
+            onClick --> (_ => Actions.assignTrailWorkers(route.id, -PheromoneTrails.Step))
+          ),
+          span(
+            className := "trail-staffing",
+            child.text <-- antsSignal.combineWith(explorationSignal).map { case (ants, data) =>
+              s"${PheromoneTrails.staffed(ants, data, route.id) / u}/50 workers"
+            }
+          ),
+          button(
+            typ := "button",
+            className := "btn btn-outline-primary",
+            minHeight.px := 44,
+            "+5",
+            aria.label := s"Assign 5 trail workers to ${route.name}",
+            disabled <-- snapshotSignal
+              .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
+            onClick --> (_ => Actions.assignTrailWorkers(route.id, PheromoneTrails.Step))
+          ),
+          button(
+            typ := "button",
+            className := "btn btn-outline-secondary",
+            minHeight.px := 44,
+            "Max",
+            aria.label := s"Maximize trail workers at ${route.name}",
+            disabled <-- snapshotSignal
+              .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
+            onClick --> (_ => Actions.maximizeTrail(route.id))
+          ),
+        ),
+        actionCosts(
+          Val(ActionCost.empty),
+          antsSignal.combineWith(explorationSignal).map { case (ants, data) =>
+            val current = PheromoneTrails.target(data, route.id)
+            val available = PheromoneTrails.scoutsAvailableFor(ants, data, route.id)
+            val next = PheromoneTrails.nextTarget(data, route.id)
+            List(
+              ActionRequirement(
+                "scouts",
+                available,
+                PheromoneTrails.requiredScouts(next),
+                isCost = true
+              )
+            ) ++
+              Option.when(current < PheromoneTrails.Capacity)(
+                ActionRequirement(
+                  "workers",
+                  ants.availableWorkersCount,
+                  PheromoneTrails.Step,
+                  isCost = true
+                )
+              )
+          }
+        ),
+        div(
+          className := "trail-assignment-blocker small text-danger",
+          child.text <-- snapshotSignal.map { data =>
+            if (PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)) ""
+            else if (PheromoneTrails.target(data.exploration, route.id) >= PheromoneTrails.Capacity)
+              "Trail crew full"
+            else if (data.ants.availableWorkersCount < PheromoneTrails.Step)
+              s"Needs ${data.ants.availableWorkersLabel}"
+            else "Needs scouts"
+          }.distinct
+        ),
+        activityStatus(
+          snapshotSignal.map(data =>
+            PheromoneTrails
+              .forecast(
+                data.ants,
+                data.exploration,
+                data.upgrades,
+                data.basicResources,
+                data.statistics
+              )
+              .find(_.destination == route.id)
+              .map(_.status)
+              .getOrElse("No workers assigned")
+          ),
+          "trail-status small"
+        ),
+      )
     def workerPicker(route: ExplorationDestination) = {
       val fitted = snapshotSignal.map { data =>
         if (RaidProgression.isRaid(route))
@@ -580,14 +561,32 @@ private[main] object ExploreView {
       val resourceIcon = ResourceIcons.forLabel(resource)
       val noSpace =
         snapshotSignal.map(data => ExplorationHelper.free(data, resource) == 0L).distinct
+      val raid = RaidProgression.isRaid(route)
+      val useTrail = antsSignal.map(ants => !raid && ants.lineage.sharedPaths).distinct
       div(
         className := "site-haul explore-action-card",
         div(
           className := "explore-control-row justify-content-between",
-          b(
+          div(
             className := "map-action-title",
             resourceIcon.fold(MapIcons("collect"))(MapIcons.resource),
-            if (RaidProgression.isRaid(route)) "Raid" else "Collect"
+            b(
+              child.text <-- useTrail.map(trail =>
+                if (raid) "Raid" else if (trail) "Collect Trail" else "Collect"
+              )
+            ),
+            child.maybe <-- useTrail.map(trail =>
+              Option.when(trail)(
+                infoDetails(
+                  "Collect Trail",
+                  div(
+                    child.text <-- upgradesSignal.map(upgrades =>
+                      s"${PheromoneTrails.efficiency(upgrades)}% of manual haul rate. One scout per ten workers, rounded up. Supplies and normal upkeep apply."
+                    )
+                  )
+                )
+              )
+            )
           ),
           span(
             className := "explore-remaining",
@@ -599,78 +598,83 @@ private[main] object ExploreView {
             )
           )
         ),
-        workerPicker(route),
-        if (RaidProgression.isRaid(route))
-          div(
-            className := "text-danger raid-risk",
-            child.text <-- workers.map(RaidProgression.risk)
-          )
-        else emptyNode,
-        if (RaidProgression.isRaid(route))
-          div(
-            className := "text-danger raid-aging small",
-            child.text <-- antsSignal.combineWith(currentTickSignal, workers).map {
-              case (ants, tick, count) => RaidProgression.ageWarning(ants, tick, count, 0)
-            }
-          )
-        else emptyNode,
-        actionButton(
-          descriptionSignal = Val(None),
-          name = route.actionName,
-          accessibleName = Some(route.actionName),
-          showDetails = false,
-          buttonContent = Some(
-            span(
-              span(
-                display <-- noSpace.map(full => if (full) "" else "none"),
-                s"No space for $resource"
-              ),
-              span(
-                className := "explore-launch-label",
-                display <-- noSpace.map(full => if (full) "none" else ""),
-                if (RaidProgression.isRaid(route)) "Raid · " else "Collect ",
-                exploreAmount(
-                  resourceIcon,
-                  snapshotSignal
-                    .combineWith(workers)
-                    .map { case (data, count) =>
-                      ExplorationHelper.haulPreview(data, count, route)
-                    }
-                    .distinct
+        child <-- useTrail.map { trail =>
+          if (trail) trailControls(route)
+          else
+            div(
+              workerPicker(route),
+              if (RaidProgression.isRaid(route))
+                div(
+                  className := "text-danger raid-risk",
+                  child.text <-- workers.map(RaidProgression.risk)
                 )
-              )
-            )
-          ),
-          enabledSignal = snapshotSignal.combineWith(workers).map { case (data, count) =>
-            ExplorationHelper.canStart(data, count, route)
-          },
-          costSignal = workers.map(ExplorationHelper.cost(_, route)),
-          bonusSignal = Val(ActionBonus.empty),
-          requirementsSignal =
-            workers.combineWith(explorationSignal, upgradesSignal, availableScoutsSignal).map {
-              case (count, data, upgrades, scouts) =>
-                List(
-                  ActionRequirement(
-                    "mission slots",
-                    Math
-                      .max(
-                        0,
-                        ExplorationProgression
-                          .maxParties(data, upgrades) - data.explorationParties.size
+              else emptyNode,
+              if (RaidProgression.isRaid(route))
+                div(
+                  className := "text-danger raid-aging small",
+                  child.text <-- antsSignal.combineWith(currentTickSignal, workers).map {
+                    case (ants, tick, count) => RaidProgression.ageWarning(ants, tick, count, 0)
+                  }
+                )
+              else emptyNode,
+              actionButton(
+                descriptionSignal = Val(None),
+                name = route.actionName,
+                accessibleName = Some(route.actionName),
+                showDetails = false,
+                buttonContent = Some(
+                  span(
+                    span(
+                      display <-- noSpace.map(full => if (full) "" else "none"),
+                      s"No space for $resource"
+                    ),
+                    span(
+                      className := "explore-launch-label",
+                      display <-- noSpace.map(full => if (full) "none" else ""),
+                      if (RaidProgression.isRaid(route)) "Raid · " else "Collect ",
+                      exploreAmount(
+                        resourceIcon,
+                        snapshotSignal
+                          .combineWith(workers)
+                          .map { case (data, count) =>
+                            ExplorationHelper.haulPreview(data, count, route)
+                          }
+                          .distinct
                       )
-                      .toLong * u
+                    )
                   )
-                ) ++
-                  Option.when(count < route.minimumWorkers)(
-                    ActionRequirement("party workers", count, route.minimumWorkers)
-                  ) ++
-                  Option.when(route.scouts > 0L)(
-                    ActionRequirement("scout guide", scouts, route.scouts, isCost = true)
-                  )
-            },
-          onClickAction = _ => useSignalValue[Long](workers, Actions.explore(_, route)),
-        ).amend(className := "col-12"),
-        trailControls(route),
+                ),
+                enabledSignal = snapshotSignal.combineWith(workers).map { case (data, count) =>
+                  ExplorationHelper.canStart(data, count, route)
+                },
+                costSignal = workers.map(ExplorationHelper.cost(_, route)),
+                bonusSignal = Val(ActionBonus.empty),
+                requirementsSignal = workers
+                  .combineWith(explorationSignal, upgradesSignal, availableScoutsSignal)
+                  .map { case (count, data, upgrades, scouts) =>
+                    List(
+                      ActionRequirement(
+                        "mission slots",
+                        Math
+                          .max(
+                            0,
+                            ExplorationProgression
+                              .maxParties(data, upgrades) - data.explorationParties.size
+                          )
+                          .toLong * u
+                      )
+                    ) ++
+                      Option.when(count < route.minimumWorkers)(
+                        ActionRequirement("party workers", count, route.minimumWorkers)
+                      ) ++
+                      Option.when(route.scouts > 0L)(
+                        ActionRequirement("scout guide", scouts, route.scouts, isCost = true)
+                      )
+                  },
+                onClickAction = _ => useSignalValue[Long](workers, Actions.explore(_, route)),
+              ).amend(className := "col-12"),
+            )
+        },
       )
     }
     def relocateAphids: ReactiveHtmlElement[HTMLDivElement] = div(
