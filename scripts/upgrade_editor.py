@@ -25,6 +25,7 @@ FILES = {
     '/chambers': ('chambers.html', 'text/html'),
     '/price-preview.js': ('price-preview.js', 'text/javascript'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
+    '/draft-storage.js': ('draft-storage.js', 'text/javascript'),
     '/draft-history.js': ('draft-history.js', 'text/javascript'),
     '/draft-review.js': ('draft-review.js', 'text/javascript'),
     '/validation.js': ('validation.js', 'text/javascript'),
@@ -72,6 +73,7 @@ class EditorServer(ThreadingHTTPServer):
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
+        self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
         self.write_lock = Lock()
         self.comparison_lock = Lock()
         self.comparison = None
@@ -89,9 +91,8 @@ class EditorServer(ThreadingHTTPServer):
             data = read_catalog(self.bundle, source.decode('utf-8'))
         return self.response(data, source)
 
-    @staticmethod
-    def response(data, source):
-        return {**data, 'revision': revision(source), 'scenarios': SCENARIOS}
+    def response(self, data, source):
+        return {**data, 'revision': revision(source), 'workspace': self.workspace, 'scenarios': SCENARIOS}
 
 
 class EditorHandler(BaseHTTPRequestHandler):
@@ -154,18 +155,25 @@ class EditorHandler(BaseHTTPRequestHandler):
                 raise ValueError('Expected a JSON comparison request of at most 256 KiB.')
             request = json.loads(self.rfile.read(size))
             routes = (CATALOG, CHAMBERS)
-            if not isinstance(request, dict) or request.get('route') not in routes or not isinstance(request.get('catalog'), dict):
-                raise ValueError('Expected a complete draft catalog.')
-            route = request['route']
-            index = routes.index(route)
-            draft = json.dumps(request['catalog'], allow_nan=False).encode('utf-8')
+            entries = request.get('drafts') if isinstance(request, dict) else None
+            if not isinstance(entries, dict) or not entries or not entries.keys() <= set(routes):
+                raise ValueError('Expected draft catalogs keyed by editor.')
             with self.server.write_lock:
                 saved = [self.server.catalog_path(path).read_bytes() for path in routes]
-            if request.get('revision') != revision(saved[index]):
-                self.send_json(HTTPStatus.CONFLICT, {'error': 'The balance file changed on disk. Reload to compare.'})
-                return
-            self.server.catalog(route, draft)
-            result = compare(self.server.bundle, saved, index, draft, cancelled, request.get('scenario', 'balanced'))
+            draft = list(saved)
+            for index, route in enumerate(routes):
+                if route not in entries:
+                    continue
+                entry = entries[route]
+                if not isinstance(entry, dict) or not isinstance(entry.get('catalog'), dict):
+                    raise ValueError('Expected a complete draft catalog.')
+                if entry.get('revision') != revision(saved[index]):
+                    name = 'Upgrades' if route == CATALOG else 'Chambers'
+                    self.send_json(HTTPStatus.CONFLICT, {'error': f'{name} changed on disk. Reload to review the older draft.'})
+                    return
+                draft[index] = json.dumps(entry['catalog'], allow_nan=False).encode('utf-8')
+                self.server.catalog(route, draft[index])
+            result = compare(self.server.bundle, saved, draft, cancelled, request.get('scenario', 'balanced'))
             self.send_json(HTTPStatus.OK, result)
         except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
             self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})

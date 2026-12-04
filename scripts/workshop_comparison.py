@@ -15,7 +15,7 @@ SCENARIOS = {
 }
 
 
-def compare(bundle, saved, route_index, draft, cancelled, scenario_id='balanced'):
+def compare(bundle, saved, draft, cancelled, scenario_id='balanced'):
     if not isinstance(scenario_id, str) or scenario_id not in SCENARIOS:
         raise ValueError('Choose a supported pacing scenario.')
     selected = SCENARIOS[scenario_id]
@@ -26,8 +26,7 @@ def compare(bundle, saved, route_index, draft, cancelled, scenario_id='balanced'
         root = Path(directory)
         scenario = root / 'scenario.json'
         scenario.write_text(json.dumps(config), encoding='utf-8')
-        variants = {'saved': list(saved), 'draft': list(saved)}
-        variants['draft'][route_index] = draft
+        variants = {'saved': saved, 'draft': draft}
         reports = {}
         for name, catalogs in variants.items():
             if cancelled.is_set():

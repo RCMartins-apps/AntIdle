@@ -11,7 +11,7 @@ const resources = {
   sugar: 'Sugar', protein: 'Protein', water: 'Water', tunnelingSpace: 'Tunneling Space',
   knowledge: 'Knowledge', resin: 'Resin',
 };
-let catalog, saved, unit, revision, selected, bonusFields, icons;
+let catalog, saved, unit, revision, selected, bonusFields, icons, drafts, staleDraft, recoveryFailed;
 let dirty = false;
 let saving = false;
 const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
@@ -23,8 +23,8 @@ const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
 
 function updateButtons() {
   draftHistory.update(saving);
-  save.disabled = saving || !dirty;
-  revert.disabled = saving || !dirty;
+  save.disabled = saving || staleDraft || !dirty;
+  revert.disabled = saving || (!staleDraft && !dirty);
 }
 
 function recordEdit(event) {
@@ -32,10 +32,12 @@ function recordEdit(event) {
   refreshDraft();
 }
 
-function refreshDraft() {
+function refreshDraft(persist = true) {
   dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
-  status.textContent = dirty ? 'Unsaved chamber edits.' : 'No unsaved changes.';
-  status.classList.remove('error');
+  if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog} : null);
+  status.textContent = staleDraft ? 'Saved chambers changed since this draft began. Revert edits to discard the older draft.' :
+    (dirty ? 'Unsaved chamber edits.' : 'No unsaved changes.');
+  status.classList.toggle('error', staleDraft);
   updateButtons();
 }
 
@@ -264,6 +266,9 @@ form.addEventListener('input', event => {
 });
 
 revert.addEventListener('click', () => {
+  if (!drafts.discard()) return;
+  staleDraft = false;
+  form.inert = false;
   catalog = structuredClone(saved);
   draftHistory.record(catalog);
   render();
@@ -274,7 +279,7 @@ revert.addEventListener('click', () => {
 });
 
 async function saveChambers() {
-  if (!dirty || saving) return;
+  if (!dirty || saving || staleDraft) return;
   saving = true;
   updateButtons();
   form.inert = true;
@@ -284,6 +289,7 @@ async function saveChambers() {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({catalog, revision}),
     });
+    drafts.store(null);
     revision = data.revision;
     saved = structuredClone(catalog);
     draftHistory.reset(catalog);
@@ -300,9 +306,20 @@ async function saveChambers() {
   }
 }
 
+window.addEventListener('beforeunload', event => {
+  if (!recoveryFailed || !dirty) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+
 request().then(data => {
   ({catalog, unit, revision, bonusFields, icons} = data);
   saved = structuredClone(catalog);
+  drafts = workshopDrafts(data.workspace, '/api/chambers');
+  const recovered = drafts.recover();
+  staleDraft = Boolean(recovered && recovered.revision !== revision);
+  if (recovered && !staleDraft) catalog = recovered.catalog;
+  form.inert = staleDraft;
   draftHistory.reset(catalog);
   for (const id of Object.keys(catalog)) {
     const label = id.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -313,12 +330,12 @@ request().then(data => {
   const review = workshopDraftReview(chamberReviewChanges, ({id, field}) => openChamberField(id, field), saveChambers);
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (!dirty || saving) return;
+    if (!dirty || saving || staleDraft) return;
     review();
   });
   comparisonControls(report => {
     if (!(report ? form.reportValidity() : !form.querySelector('input:invalid'))) return null;
-    return {route: '/api/chambers', catalog, revision};
+    return staleDraft ? null : drafts.pair({catalog, revision});
   }, data.scenarios, showChamberProblem);
   chamberPricePreview(resources, icons, () => {
     if (!form.checkValidity()) return null;
@@ -328,5 +345,6 @@ request().then(data => {
       catalog,
     };
   });
-  status.textContent = 'Prices are in game units. Base is the cost of the first level.';
+  if (recovered) refreshDraft(false);
+  else status.textContent = 'Prices are in game units. Base is the cost of the first level.';
 }).catch(error => { status.textContent = error.message; });
