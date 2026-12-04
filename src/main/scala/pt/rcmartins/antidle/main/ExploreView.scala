@@ -933,9 +933,10 @@ private[main] object ExploreView {
             "exhausted" -> "Exhausted"
           ).map { case (icon, label) => span(MapIcons(icon), label) },
           span(MapIcons.resource(ResourceIcons.Protein), "Collect resource"),
-          child.maybe <-- snapshotSignal.map(AphidRelocation.visible).distinct.map(visible =>
-            Option.when(visible)(span(MapIcons("collect"), "Relocate aphids"))
-          )
+          child.maybe <-- snapshotSignal
+            .map(AphidRelocation.visible)
+            .distinct
+            .map(visible => Option.when(visible)(span(MapIcons("collect"), "Relocate aphids")))
         ),
         div(
           className := "visually-hidden",
