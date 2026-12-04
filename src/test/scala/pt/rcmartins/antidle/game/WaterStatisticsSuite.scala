@@ -107,7 +107,8 @@ class WaterStatisticsSuite extends FunSuite {
     val reserves = initial.copy(exploration =
       ExplorationData(carcasses = List(Carcass(120 * u, 120 * u, 0L, u, 50L)))
     )
-    assertEquals(TickUpdater.updateAllData(reserves).statistics.sugarU.thisRun, 0L)
+    assertEquals(CarcassProgression.consumeFood(reserves)._2, antsSugarUpkeepTick)
+    assertEquals(TickUpdater.updateAllData(reserves).statistics.sugarU.thisRun, antsSugarUpkeepTick)
   }
 
   test(
@@ -135,7 +136,7 @@ class WaterStatisticsSuite extends FunSuite {
       exploration =
         ExplorationData(discoveredCarcasses = List(Carcass(120 * u, 120 * u, 5 * u, 5 * u, 50L)))
     )
-    val sent = CarcassProgression.retrieve(initial, 0)
+    val sent = CarcassProgression.retrieve(initial, 0, featureEnabled = true)
     val returned =
       CarcassProgression.returnCarcasses(sent.copy(world = sent.world.copy(currentTick = 50L)))
     assertEquals(returned.statistics.carcassesRetrieved.thisRun, 1)

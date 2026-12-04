@@ -930,7 +930,9 @@ private[main] object ExploreView {
         ),
         child <-- selected.signal.map(sitePanel),
       ),
-      child.maybe <-- ifUnlockedOpt(explorationSignal.map(_.carcassDiscovered)) {
+      child.maybe <-- ifUnlockedOpt(
+        explorationSignal.map(e => CarcassProgression.enabled && e.carcassDiscovered)
+      ) {
         div(
           className := "col-12 px-3 py-2 carcass-panel",
           h5("Discovered"),
