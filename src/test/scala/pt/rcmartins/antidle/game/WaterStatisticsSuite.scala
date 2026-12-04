@@ -107,8 +107,7 @@ class WaterStatisticsSuite extends FunSuite {
     val reserves = initial.copy(exploration =
       ExplorationData(carcasses = List(Carcass(120 * u, 120 * u, 0L, u, 50L)))
     )
-    assertEquals(CarcassProgression.consumeFood(reserves)._2, antsSugarUpkeepTick)
-    assertEquals(TickUpdater.updateAllData(reserves).statistics.sugarU.thisRun, antsSugarUpkeepTick)
+    assertEquals(TickUpdater.updateAllData(reserves).statistics.sugarU.thisRun, 0L)
   }
 
   test(

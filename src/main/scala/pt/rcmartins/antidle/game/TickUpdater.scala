@@ -13,7 +13,6 @@ object TickUpdater {
 
     val updates: Seq[AllData => AllData] =
       Seq[AllData => AllData](
-        CarcassProgression.reconcileDisabled,
         // Tick update
         allData => allData.modify(_.world.currentTick).using(_ + 1),
         PopulationAging.tick,
