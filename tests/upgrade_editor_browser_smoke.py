@@ -120,7 +120,8 @@ def check(browser, origin, tuning, output):
     assert tuning.read_bytes() == original
     expect(page.get_by_label('Sugar', exact=True)).to_have_value('82.25')
 
-    stale = context.new_page()
+    stale_context = browser.new_context()
+    stale = stale_context.new_page()
     stale.goto(origin)
     expect(stale.get_by_label('Sugar', exact=True)).to_have_value('75')
 
@@ -135,6 +136,16 @@ def check(browser, origin, tuning, output):
     save_changes(stale)
     expect(stale.get_by_role('status')).to_contain_text('changed on disk')
     assert json.loads(tuning.read_text())['StandardWorkers']['cost']['sugar'] == 822500
+    stale.reload()
+    expect(stale.get_by_role('status')).to_contain_text('Saved upgrades changed')
+    expect(stale.get_by_role('button', name='Save changes')).to_be_disabled()
+    stale.once('dialog', lambda dialog: dialog.dismiss())
+    stale.get_by_role('button', name='Revert edits').click()
+    expect(stale.get_by_role('status')).to_contain_text('Saved upgrades changed')
+    stale.once('dialog', lambda dialog: dialog.accept())
+    stale.get_by_role('button', name='Revert edits').click()
+    expect(stale.get_by_label('Sugar', exact=True)).to_have_value('82.25')
+    stale_context.close()
 
     page.reload()
     expect(page.get_by_label('Sugar', exact=True)).to_have_value('82.25')
@@ -152,6 +163,7 @@ def check(browser, origin, tuning, output):
     assert json.loads(tuning.read_text())['StandardWorkers']['requirements']['discovery'] == 'resin-seep'
     assert json.loads(tuning.read_text())['StandardWorkers']['requirements']['upgrades'] == ['UnlockQueensChamber']
     page.get_by_label('Discovery', exact=True).select_option('')
+    page.once('dialog', lambda dialog: dialog.accept())
     page.get_by_role('button', name='Revert edits').click()
     expect(page.get_by_label('Discovery', exact=True)).to_have_value('resin-seep')
     page.get_by_role('button', name='Restore defaults').click()
@@ -311,6 +323,7 @@ def main():
                         ]
                         protein.get_by_label('Base', exact=True).fill('4.5')
                         page.locator('#chamber').select_option('Waste')
+                        page.once('dialog', lambda dialog: dialog.accept())
                         revert.click()
                         page.locator('#chamber').select_option('Nursery')
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('3')
@@ -324,19 +337,35 @@ def main():
                         page.reload()
                         page.locator('#chamber').select_option('Nursery')
                         expect(protein.get_by_label('Base', exact=True)).to_have_value('4.5')
+                        protein.get_by_label('Base', exact=True).fill('4.75')
+                        page.get_by_role('link', name='Upgrades', exact=True).click()
+                        sugar = page.get_by_label('Sugar', exact=True)
+                        sugar.fill('80')
+                        page.reload()
+                        expect(sugar).to_have_value('80')
+                        expect(page.locator('#draft-summary')).to_contain_text('Upgrades and Chambers')
+                        page.get_by_role('link', name='Chambers', exact=True).click()
+                        page.locator('#chamber').select_option('Nursery')
+                        expect(protein.get_by_label('Base', exact=True)).to_have_value('4.75')
+                        assert json.loads(chambers.read_text())['Nursery']['costs']['protein']['base'] == 45000
+                        assert json.loads(tuning.read_text())['StandardWorkers']['cost']['sugar'] == 750000
                         scenario = page.get_by_label('Scenario', exact=True)
                         scenario.select_option('growth-first')
                         with page.expect_response('**/api/compare', timeout=120000) as comparison:
                             page.get_by_role('button', name='Compare draft').click()
-                        result = comparison.value.json()
+                        response = comparison.value
+                        pair = response.request.post_data_json['drafts']
+                        assert pair['/api/catalog']['catalog']['StandardWorkers']['cost']['sugar'] == 800000
+                        assert pair['/api/chambers']['catalog']['Nursery']['costs']['protein']['base'] == 47500
+                        result = response.json()
                         assert result['scenario']['policy'] == 'growth-first'
-                        assert result['saved']['balanceId'] == result['draft']['balanceId']
+                        assert result['saved']['balanceId'] != result['draft']['balanceId']
                         expect(page.locator('#comparison-status')).to_contain_text('Growth first')
                         expect(page.locator('#comparison-result')).to_contain_text('Balance IDs')
                         protein.get_by_label('Base', exact=True).fill('5')
                         expect(page.locator('#comparison-status')).to_contain_text('Out of date')
                         undo.click()
-                        expect(protein.get_by_label('Base', exact=True)).to_have_value('4.5')
+                        expect(protein.get_by_label('Base', exact=True)).to_have_value('4.75')
                         expect(page.locator('#comparison-status')).not_to_contain_text('Out of date')
                         redo.click()
                         expect(page.locator('#comparison-status')).to_contain_text('Out of date')
@@ -344,6 +373,10 @@ def main():
                         if output:
                             page.locator('.comparison').screenshot(path=str(output / 'comparison-scenario.png'))
 
+                        if output:
+                            page.locator('#draft-summary').screenshot(path=str(output / 'recoverable-workshop-draft.png'))
+                        page.once('dialog', lambda dialog: dialog.accept())
+                        revert.click()
                         assert page.evaluate('document.documentElement.scrollWidth') == 390
                         page.locator('#chamber').select_option('FoodStorage')
                         capacity = page.locator('#capacity').get_by_label('Sugar storage', exact=True)

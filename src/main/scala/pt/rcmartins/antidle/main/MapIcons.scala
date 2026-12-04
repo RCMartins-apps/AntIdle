@@ -16,14 +16,25 @@ object MapIcons {
     "fog" -> "M10 11a6 6 0 1 1 10 4l-4 3v3m0 5v1",
   )
 
+  def resource(icon: ResourceIcons.ResourceIcon): ReactiveHtmlElement[HTMLSpanElement] =
+    symbol(icon.path, "0 0 24 24", "map-terrain-icon map-collect-resource resource-icon-" + icon.id)
+
   def apply(id: String): ReactiveHtmlElement[HTMLSpanElement] =
+    symbol(
+      paths.getOrElse(id, paths("fog")),
+      if (id == "nest") "0 0 24 24" else "0 0 32 32",
+      "map-terrain-icon"
+    )
+
+  private def symbol(
+      path: String,
+      box: String,
+      classes: String
+  ): ReactiveHtmlElement[HTMLSpanElement] =
     span(
-      className := "map-terrain-icon",
+      className := classes,
       aria.hidden := true,
-      svg.svg(
-        svg.viewBox := (if (id == "nest") "0 0 24 24" else "0 0 32 32"),
-        svg.path(svg.d := paths.getOrElse(id, paths("fog")))
-      )
+      svg.svg(svg.viewBox := box, svg.path(svg.d := path))
     )
 
 }

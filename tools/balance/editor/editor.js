@@ -28,7 +28,7 @@ const sidePadding = 28;
 const columns = el('tree-columns');
 let unit, discoveries, icons, bonusKinds, savedRevision, ids, defaults, saved, draft, selected;
 let scale = 1;
-let layout, saving = false;
+let layout, drafts, staleDraft, recoveryFailed, saving = false;
 const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
   draft = snapshot;
   selected = record ?? selected;
@@ -72,11 +72,12 @@ function parseUnits(text) {
 function updateButtons(message) {
   draftHistory.update(saving);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
-  el('save').disabled = saving || changed === 0 || Boolean(layout?.error);
-  el('revert').disabled = saving || changed === 0;
+  el('save').disabled = saving || staleDraft || changed === 0 || Boolean(layout?.error);
+  el('revert').disabled = saving || (!staleDraft && changed === 0);
   el('rearrange').disabled = Boolean(layout?.error);
   columns.disabled = Boolean(layout?.error);
-  if (layout?.error) showUpgradeProblem(layout.error);
+  if (staleDraft) status('Saved upgrades changed since this draft began. Revert edits to discard the older draft.', true);
+  else if (layout?.error) showUpgradeProblem(layout.error);
   else status(message ?? (changed ? changed + (changed === 1 ? ' upgrade' : ' upgrades') + ' with unsaved changes' : 'No unsaved changes'));
 }
 
@@ -292,7 +293,12 @@ function touch(event) {
   refreshDraft();
 }
 
+function persistDraft() {
+  recoveryFailed = !drafts.store(equal(saved, draft) ? null : {revision: savedRevision, catalog: draft});
+}
+
 function refreshDraft() {
+  persistDraft();
   el('record-title').textContent = draft[selected].title;
   el('restore-defaults').disabled = equal(draft[selected], defaults[selected]);
   renderGraph();
@@ -529,7 +535,7 @@ function renderForm() {
   if (layout) renderConnections();
 }
 
-function loadCatalog(catalog) {
+function loadCatalog(catalog, recover = false) {
   if (!Array.isArray(catalog.bonusKinds)) {
     throw new Error('Rebuild balance/fastOptJS to load the current bonus editor.');
   }
@@ -541,7 +547,10 @@ function loadCatalog(catalog) {
   ids = catalog.upgrades.map(entry => entry.id);
   defaults = Object.fromEntries(catalog.upgrades.map(entry => [entry.id, entry.base]));
   saved = Object.fromEntries(catalog.upgrades.map(entry => [entry.id, entry.current]));
-  draft = structuredClone(saved);
+  const recovered = recover ? drafts.recover() : null;
+  staleDraft = Boolean(recovered && recovered.revision !== savedRevision);
+  draft = recovered && !staleDraft ? recovered.catalog : structuredClone(saved);
+  form.inert = staleDraft;
   draftHistory.reset(draft);
   selected = ids.includes(selected) ? selected : ids[0];
   renderGraph(true);
@@ -645,6 +654,7 @@ async function saveUpgrades() {
       body: JSON.stringify({revision: savedRevision, catalog: draft}, (key, value) =>
         key === 'bonuses' && value.length === 0 ? undefined : value),
     });
+    drafts.store(null);
     loadCatalog(catalog);
     document.dispatchEvent(new Event('workshop-saved'));
   } catch (error) {
@@ -658,6 +668,9 @@ async function saveUpgrades() {
 }
 
 el('revert').addEventListener('click', () => {
+  if (!drafts.discard()) return;
+  staleDraft = false;
+  form.inert = false;
   draft = structuredClone(saved);
   draftHistory.record(draft);
   renderGraph(true);
@@ -682,19 +695,20 @@ columns.addEventListener('change', rearrangeTree);
 el('rearrange').addEventListener('click', rearrangeTree);
 form.addEventListener('submit', event => event.preventDefault());
 window.addEventListener('beforeunload', event => {
-  if (!saved || equal(saved, draft)) return;
+  if (!recoveryFailed || !saved || equal(saved, draft)) return;
   event.preventDefault();
   event.returnValue = '';
 });
 
 api().then(data => {
-  loadCatalog(data);
+  drafts = workshopDrafts(data.workspace, '/api/catalog');
+  loadCatalog(data, true);
   const review = workshopDraftReview(upgradeReviewChanges, ({id, field}) => openUpgradeField(id, field), saveUpgrades);
   el('save').addEventListener('click', () => {
-    if (form.reportValidity() && !layout.error && !saving) review();
+    if (form.reportValidity() && !layout.error && !saving && !staleDraft) review();
   });
   comparisonControls(report => (report ? form.reportValidity() : form.checkValidity()) && !layout.error
-    ? {route: '/api/catalog', catalog: draft, revision: savedRevision} : null, data.scenarios, showUpgradeProblem);
+    && !staleDraft ? drafts.pair({catalog: draft, revision: savedRevision}) : null, data.scenarios, showUpgradeProblem);
   scale = Math.max(.73, Math.min(1, viewport.clientWidth / layout.width));
   resizeBoard();
   centerNode(selected, false);

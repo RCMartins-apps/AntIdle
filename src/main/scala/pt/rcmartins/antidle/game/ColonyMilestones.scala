@@ -89,7 +89,9 @@ object ColonyMilestones {
 
   def visible(goal: Goal, data: pt.rcmartins.antidle.model.AllData): Boolean = {
     val r = data.unlocks.resources
-    goal.progress(data.statistics) > 0L || (goal.id match {
+    (goal.id != "carcasses" || CarcassProgression.enabled) && (goal.progress(
+      data.statistics
+    ) > 0L || (goal.id match {
       case "sugar"       => true
       case "space"       => r.showTunnelingSpace
       case "protein"     => data.exploration.proteinDiscovered
@@ -105,7 +107,7 @@ object ColonyMilestones {
       case "contests"    => data.exploration.territory.held
       case "queens"      => r.showDaughterQueens
       case _             => false
-    })
+    }))
   }
 
   def bonus(stats: StatisticsData): Int = goals.map(_.completed(stats)).sum
