@@ -37,11 +37,33 @@ class EventLogSuite extends FunSuite {
     assertEquals(groups.map(_.text), Seq("1", "2", "3", "4"))
   }
 
+  test("events use simulated colony time and grouped reports keep the newest time") {
+    val initial = AllData.initial
+    val advanced = initial.copy(world =
+      initial.world.copy(
+        currentTick = 100L,
+        targetTick = 900L,
+        colonyStartTick = Some(50L)
+      )
+    )
+    val older = advanced.addEvent(EventLog.returned("Old haul", "meadow", "sugar", "haul"))
+    val newer = older
+      .copy(world = older.world.copy(currentTick = 110L))
+      .addEvent(EventLog.returned("New haul", "meadow", "sugar", "haul"))
+      .addEvent(EventLog.important("New research"))
+    val loaded =
+      AllDataForSave.fromAllData(newer).toJson.fromJson[AllDataForSave].toOption.get.toAllData
+    assertEquals(loaded.events.map(_.colonyTick), Seq(Some(60L), Some(60L), Some(50L)))
+    assertEquals(EventLog.routine(loaded.events).head.colonyTick, Some(60L))
+    assertEquals(EventLog.colonyTime(60L), "12s")
+  }
+
   test("a string-only legacy save retains text and inferred importance") {
     val text = Seq("Meadow: collected 10 sugar.", "Aging: 3 workers lost.", "Legacy message")
     val saved = AllDataForSave.fromAllData(AllData.initial).copy(messages = text, events = None)
     val loaded = saved.toJson.fromJson[AllDataForSave].toOption.get.toAllData
     assertEquals(loaded.messages, text)
+    assert(loaded.events.forall(_.colonyTick.isEmpty))
     assertEquals(loaded.events.map(_.category.cssName), Seq("routine", "loss", "notice"))
   }
 
