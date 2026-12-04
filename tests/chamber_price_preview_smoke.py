@@ -32,6 +32,10 @@ def main():
                     base = page.get_by_role('group', name='Tunneling Space', exact=True).get_by_label('Base', exact=True)
                     base.fill('20.0001')
                     expect(prices(2)).to_have_text(['30', '30.0001'])
+                    page.get_by_role('button', name='Undo', exact=True).click()
+                    expect(prices(2)).to_have_text(['30', '30'])
+                    page.get_by_role('button', name='Redo', exact=True).click()
+                    expect(prices(2)).to_have_text(['30', '30.0001'])
                     if width == 390 and len(sys.argv) > 1:
                         panel.screenshot(path=str(Path(sys.argv[1])))
                     panel.get_by_label('To level', exact=True).fill('20')

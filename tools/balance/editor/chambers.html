@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <title>Chambers · Colony Workshop</title>
   <link rel="stylesheet" href="/editor.css">
+  <script src="/draft-history.js" defer></script>
   <script src="/draft-review.js" defer></script>
   <script src="/validation.js" defer></script>
   <script src="/comparison.js" defer></script>
@@ -18,6 +19,10 @@
     <div class="brand"><div><p>Colony Workshop</p><h1>Chambers</h1></div></div>
     <div class="header-actions">
       <a href="/">Upgrades</a>
+      <div class="history-actions" role="group" aria-label="Draft history">
+        <button id="undo" type="button" disabled>Undo</button>
+        <button id="redo" type="button" disabled>Redo</button>
+      </div>
       <button id="revert" type="button" disabled>Revert edits</button>
       <button id="save" class="primary" type="submit" form="chamber-editor" disabled>Save changes</button>
     </div>

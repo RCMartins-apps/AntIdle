@@ -25,6 +25,7 @@ FILES = {
     '/chambers': ('chambers.html', 'text/html'),
     '/price-preview.js': ('price-preview.js', 'text/javascript'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
+    '/draft-history.js': ('draft-history.js', 'text/javascript'),
     '/draft-review.js': ('draft-review.js', 'text/javascript'),
     '/validation.js': ('validation.js', 'text/javascript'),
     '/comparison.js': ('comparison.js', 'text/javascript'),

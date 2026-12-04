@@ -138,7 +138,7 @@ main {
 @media (max-width: 475px) {
   .header, .header-actions, .brand { gap: 7px; }
   .header { flex-wrap: wrap; }
-  .header-actions { margin-left: auto; }
+  .header-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
   button { min-height: 44px; }
   #search { width: min(100%, 13rem); }
 }
@@ -263,3 +263,4 @@ main {
 .price-preview caption { text-align: left; padding-block: 4px; }
 .price-preview td { overflow-wrap: anywhere; }
 #price-preview-status:empty { margin: 0; }
+.history-actions { display: inline-flex; gap: .35rem; }
