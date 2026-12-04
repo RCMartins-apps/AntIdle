@@ -85,12 +85,11 @@ def check_backup_file(page, width, regular):
     )
     expect(modal.get_by_role('status')).to_have_text('Selected: malformed.txt')
     expect(source).to_have_value('')
-    modal.get_by_role('button', name='Import', exact=True).click()
-    expect(page.get_by_text('The colony save is malformed.', exact=True)).to_be_visible()
-    expect(modal).not_to_be_visible()
+    modal.get_by_role('button', name='Preview import', exact=True).click()
+    expect(modal.get_by_role('alert')).to_have_text('The colony save is malformed.')
+    expect(modal.get_by_role('button', name='Replace active colony')).to_have_count(0)
     assert read_saved_slot(page) == prior
 
-    modal = open_import()
     modal.get_by_label('Import file', exact=True).set_input_files(
         {'name': backup.suggested_filename, 'mimeType': 'text/plain', 'buffer': backup.path().read_bytes()}
     )
@@ -100,7 +99,17 @@ def check_backup_file(page, width, regular):
         output.mkdir(parents=True, exist_ok=True)
         modal.screenshot(path=str(output / 'backup-import-390.png'))
     expect(modal.get_by_placeholder('Save data')).to_have_value('')
-    modal.get_by_role('button', name='Import', exact=True).click()
+    modal.get_by_role('button', name='Preview import', exact=True).click()
+    expect(modal.get_by_text('Incoming backup', exact=True)).to_be_visible()
+    expect(modal.get_by_text('Active colony', exact=True)).to_be_visible()
+    assert read_saved_slot(page) == prior
+    if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
+        modal.screenshot(path=str(output / 'backup-comparison-390.png'))
+    modal.get_by_role('button', name='Back', exact=True).click()
+    assert read_saved_slot(page) == prior
+    expect(modal.get_by_role('status')).to_have_text('Selected: antidle-colony.save.txt')
+    modal.get_by_role('button', name='Preview import', exact=True).click()
+    modal.get_by_role('button', name='Replace active colony', exact=True).click()
     expect(page.get_by_text('Game Loaded!', exact=True)).to_be_visible()
     expect(modal).not_to_be_visible()
     restored = json.loads(base64.b64decode(read_saved_slot(page)))
@@ -119,10 +128,18 @@ def check_playtest_slot(page, width, regular):
         {'name': 'checkpoint.json', 'mimeType': 'application/json', 'buffer': json.dumps(checkpoint).encode()}
     )
     expect(page.get_by_role('dialog').get_by_role('status')).to_have_text('Selected: checkpoint.json')
-    page.get_by_role('button', name='Open in playtest slot', exact=True).click()
+    regular_page = page
+    regular_raw = regular_page.evaluate("localStorage.getItem('save')")
+    regular_page.get_by_role('button', name='Preview playtest import', exact=True).click()
+    expect(regular_page.get_by_text('Playtest slot', exact=True)).to_be_visible()
+    assert regular_page.evaluate("localStorage.getItem('save:playtest')") is None
+    with regular_page.context.expect_page() as opened:
+        regular_page.get_by_role('button', name='Import and open playtest tab', exact=True).click()
+    page = opened.value
     expect(page.get_by_text('Playtest colony', exact=True)).to_be_visible()
     assert_fits(page, width)
-    regular_raw = page.evaluate("localStorage.getItem('save')")
+    assert regular_page.evaluate("localStorage.getItem('save')") == regular_raw
+    assert 'playtest=' not in regular_page.url
     def save_playtest():
         select_tab(page, 'Settings')
         page.get_by_role('button', name='Manual Save', exact=True).click()
@@ -144,6 +161,7 @@ def check_playtest_slot(page, width, regular):
     expect(page.get_by_text('Playtest colony', exact=True)).to_have_count(0)
     assert page.evaluate("localStorage.getItem('save')") == regular_raw
     assert save_game(page)['basicResources']['sugar']['amount'] == regular['basicResources']['sugar']['amount']
+    page.close()
 
 
 def check(context, width, server, root):
