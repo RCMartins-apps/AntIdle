@@ -130,6 +130,7 @@
 .map-terrain-icon {display:block;width:clamp(24px,7vw,38px);height:clamp(24px,7vw,38px);flex-shrink:0}
 .map-terrain-icon svg {display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .map-hex-actions {display:flex;align-items:center;justify-content:center;gap:4px}
+.hex-map .map-hex-actions:has(> :nth-child(3)) .map-terrain-icon {width:clamp(13px,3vw,20px);height:clamp(13px,3vw,20px)}
 .map-action-legend {display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem .8rem}
 .map-action-legend > span {display:inline-flex;align-items:center;gap:.3rem}
 .map-action-title {display:inline-flex;align-items:center;gap:.3rem}
