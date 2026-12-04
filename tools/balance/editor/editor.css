@@ -225,11 +225,11 @@ main {
 .chamber-bonus-picker { margin-top: 8px; }
 .bonus-fields:has(select) { grid-template-columns: minmax(0, 1fr) 5rem auto; }
 
-.comparison { padding: 12px 15px; border-top: 1px solid var(--border); }
+.comparison, .price-preview { padding: 12px 15px; border-top: 1px solid var(--border); }
 #comparison-status { margin-block: 8px; font-size: .85rem; color: var(--muted); }
-.comparison table { width: 100%; border-collapse: collapse; font-size: .85rem; }
-.comparison th, .comparison td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--border); }
-.comparison td { font-variant-numeric: tabular-nums; }
+.comparison table, .price-preview table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.comparison th, .comparison td, .price-preview th, .price-preview td { text-align: left; padding: 5px 4px; border-top: 1px solid var(--border); }
+.comparison td, .price-preview td { font-variant-numeric: tabular-nums; }
 
 .comparison-scenario { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
 .comparison-scenario select { width: auto; max-width: 100%; }
@@ -253,4 +253,14 @@ main {
 .draft-review-results button { justify-self: start; }
 .draft-review-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+.price-preview-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.price-preview-controls input, .price-preview-controls select { width: 100%; }
+.price-preview caption { text-align: left; padding-block: 4px; }
+.price-preview td { overflow-wrap: anywhere; }
+#price-preview-status:empty { margin: 0; }
 .history-actions { display: inline-flex; gap: .35rem; }

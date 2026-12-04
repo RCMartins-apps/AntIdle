@@ -23,6 +23,7 @@ FILES = {
     '/editor.css': ('editor.css', 'text/css'),
     '/editor.js': ('editor.js', 'text/javascript'),
     '/chambers': ('chambers.html', 'text/html'),
+    '/price-preview.js': ('price-preview.js', 'text/javascript'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
     '/draft-history.js': ('draft-history.js', 'text/javascript'),
     '/draft-review.js': ('draft-review.js', 'text/javascript'),
@@ -125,13 +126,16 @@ class EditorHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != self.server.origin:
-            self.send_json(HTTPStatus.FORBIDDEN, {'error': 'Run comparisons from the local editor tab.'})
+            self.send_json(HTTPStatus.FORBIDDEN, {'error': 'Open the Workshop at its local address.'})
             return
         if self.path == '/api/compare/cancel':
             with self.server.comparison_lock:
                 if self.server.comparison is not None:
                     self.server.comparison.set()
             self.send_json(HTTPStatus.OK, {})
+            return
+        if self.path == '/api/chambers/price-preview':
+            self.preview_chamber_prices()
             return
         if self.path != '/api/compare':
             self.send_json(HTTPStatus.NOT_FOUND, {'error': 'Unknown route.'})
@@ -168,6 +172,27 @@ class EditorHandler(BaseHTTPRequestHandler):
         finally:
             with self.server.comparison_lock:
                 self.server.comparison = None
+
+    def preview_chamber_prices(self):
+        try:
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 262144:
+                raise ValueError('Expected a JSON price preview request of at most 256 KiB.')
+            request = json.loads(self.rfile.read(size))
+            if not isinstance(request, dict) or not isinstance(request.get('catalog'), dict):
+                raise ValueError('Expected a complete draft chamber catalog.')
+            saved = self.server.chambers.read_bytes()
+            if request.get('revision') != revision(saved):
+                self.send_json(HTTPStatus.CONFLICT, {'error': 'Chamber prices changed on disk. Reload to preview.'})
+                return
+            payload = {key: request.get(key) for key in ('chamber', 'resource', 'first', 'last')}
+            payload['saved'] = saved.decode('utf-8')
+            payload['draft'] = json.dumps(request['catalog'], allow_nan=False)
+            rows = read_catalog(self.server.bundle, json.dumps(payload), '--preview-chamber-prices')
+            self.send_json(HTTPStatus.OK, rows)
+        except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+            response = error.response if isinstance(error, CatalogError) else {'error': str(error)}
+            self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, response)
 
     def do_PUT(self):
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != self.server.origin:
