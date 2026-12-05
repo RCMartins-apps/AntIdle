@@ -1459,18 +1459,32 @@ object MainForm {
                     .distinct
                 ),
                 div(
-                  child.text <-- antsSignal
+                  className := "d-flex flex-wrap gap-2",
+                  children <-- antsSignal
                     .combineWith(resourcesSignal, upgradesSignal, nestSignal)
                     .map { case (ants, resources, upgrades, currentNest) =>
                       val harvest =
                         OutpostProgression.harvestPerTick(ants, currentNest, upgrades, resources)
                       val state =
-                        if (ants.taskWorkers(AntTask.SeedForager) == 0L) "0 Seed Foragers"
+                        if (ants.taskWorkers(AntTask.SeedForager) == 0L)
+                          Seq(span("0 Seed Foragers"))
                         else if (resources.protein.atCapacity && harvest.protein == 0L)
-                          "Protein full · water use paused"
-                        else if (resources.water.amount == 0L) "Needs water · foraging paused"
+                          Seq(span("Protein full · water use paused"))
+                        else if (resources.water.amount == 0L)
+                          Seq(span("Needs water · foraging paused"))
                         else
-                          s"${signedRateStr(harvest.protein * TicksPerSecond, compact = false)} protein/s · ${signedRateStr(-harvest.water * TicksPerSecond, compact = false)} water/s"
+                          Seq(
+                            span(
+                              className := "text-nowrap",
+                              ResourceIcons.icon(ResourceIcons.Protein),
+                              s"${signedRateStr(harvest.protein * TicksPerSecond, compact = false)} protein/s"
+                            ),
+                            span(
+                              className := "text-nowrap",
+                              ResourceIcons.icon(ResourceIcons.Water),
+                              s"${signedRateStr(-harvest.water * TicksPerSecond, compact = false)} water/s"
+                            )
+                          )
                       state
                     }
                 ),
@@ -1726,6 +1740,7 @@ object MainForm {
             ),
             div(
               className := "territory-rate small mb-1",
+              ResourceIcons.icon(ResourceIcons.Protein),
               child.text <-- claimPlan.map { case (workers, guards) =>
                 s"+${resourceRateStr(TerritoryProgression.rate(workers.toLong, guards))} protein/s"
               }
@@ -1811,11 +1826,13 @@ object MainForm {
             ),
             div(
               className := "territory-pending",
+              ResourceIcons.icon(ResourceIcons.Protein),
               child.text <-- siteSignal
                 .map(site => s"Haul: ${prettyNumberStr(site.pendingProtein)} protein")
             ),
             div(
               className := "territory-rate small",
+              ResourceIcons.icon(ResourceIcons.Protein),
               child.text <-- activeCrew.map { case (workers, guards) =>
                 s"+${resourceRateStr(TerritoryProgression.rate(workers, guards))} protein/s"
               }
