@@ -53,7 +53,7 @@ object BasicResources {
     )
   }
 
-  case class BasicResource(amount: Long, maxAmount: Long) {
+  case class BasicResource(amount: Long, maxAmount: Long = 0L) {
 
     def >(amount: Long): Boolean = this.amount > amount
 

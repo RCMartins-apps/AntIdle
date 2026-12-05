@@ -44,7 +44,7 @@ Source paths below are relative to `src/main/scala/pt/rcmartins/antidle/`:
 - `game/balance/UpgradeBalance.scala`: upgrade prices, help and structured reveal prerequisites; see docs/BALANCING.md.
 - `game/UpgradeResearch.scala`: shared visibility/purchase validation for UI, actions and simulator.
 - `game/ExplorationMap.scala`: handcrafted first ring, scout-only reveals/studies, finite Knowledge/deposits; see docs/EXPLORATION.md.
-- `game/ExplorationDestination.scala`, `ExplorationHelper.scala`, `ExplorationProgression.scala`: finite collection, cargo reservations/overflow, mission slots and supplies. Save version 7 removes XP; old saves intentionally rejected.
+- `game/ExplorationDestination.scala`, `ExplorationHelper.scala`, `ExplorationProgression.scala`: finite collection, cargo reservations/overflow, mission slots and supplies. Version 7 removed XP. Version 8 migrates version 7 chamber levels and derives capacity.
 - `game/UpgradeVisibility.scala`, `ResourceVisibility.scala`: visibility reconciliation.
 - `game/saves/`: serialization, restoration and load-time reconciliation.
 - `tools/balance/` (repository root): seeded real-engine pacing runner, policy config, portable reports and checkpoint saves; see its README.

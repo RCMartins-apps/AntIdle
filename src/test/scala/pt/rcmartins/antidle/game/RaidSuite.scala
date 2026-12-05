@@ -153,7 +153,17 @@ class RaidSuite extends FunSuite {
   test(
     "saved outcomes and survivor selection survive reload, delayed returns and unrelated launches"
   ) {
-    val sent = start()
+    val ready = ChamberBonuses.reconcileCapacities(
+      colony.copy(
+        upgrades = colony.upgrades.unlock(UpgradesData.UpgradeType.ProteinStorage),
+        nestAttributes = colony.nestAttributes.copy(chambers =
+          colony.nestAttributes.chambers.copy(
+            foodStorageChamber = Chamber.FoodStorageChamber(2)
+          )
+        )
+      )
+    )
+    val sent = start(ready)
     val party = sent.exploration.explorationParties.head
     val restored = loaded(sent)
     assertEquals(restored.exploration.explorationParties.head, party)

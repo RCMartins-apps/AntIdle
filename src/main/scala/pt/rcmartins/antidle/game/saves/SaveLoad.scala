@@ -175,7 +175,8 @@ object SaveLoad {
         obj.get("version") match {
           case Some(Json.Num(version))
               if version
-                .compareTo(java.math.BigDecimal.valueOf(AllData.CurrentVersion.toLong)) == 0 =>
+                .compareTo(java.math.BigDecimal.valueOf(AllData.CurrentVersion.toLong)) == 0 ||
+                version.compareTo(java.math.BigDecimal.valueOf(7L)) == 0 =>
             Try(raw.fromJson[AllDataForSave].map(_.toAllData)).toEither.left
               .map(_ => Malformed)
               .flatMap(_.left.map(_ => Malformed))

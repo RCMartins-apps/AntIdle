@@ -10,7 +10,9 @@ object ResourceVisibility {
   def resetUnstartedFounding(data: AllData): AllData = {
     val pristine = data.statistics == StatisticsData.newColony(data.statistics) &&
       data.ants == AntsData.initial.copy(lineage = data.ants.lineage) &&
-      data.basicResources == BasicResources.initial && data.nestAttributes == NestAttributes.initial &&
+      (data.basicResources == BasicResources.initial ||
+        data.basicResources == Prestige.startingResources(data.ants.lineage)) &&
+      data.nestAttributes == NestAttributes.initial &&
       data.upgrades == UpgradesData.initial &&
       data.unlocks.copy(resources = Unlocks.initial.resources) == Unlocks.initial &&
       data.exploration.copy(proteinDiscovered = false) == ExplorationData.initial

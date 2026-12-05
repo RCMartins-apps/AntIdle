@@ -183,7 +183,7 @@ class MilestoneResearchSuite extends FunSuite {
       ready.upgrades
     )
     val next = ready.nestAttributes.copy(chambers =
-      ready.nestAttributes.chambers.copy(queenChamber = Chamber.QueenChamber(2))
+      ready.nestAttributes.chambers.copy(queenChamber = Chamber.QueenChamber(1))
     )
     assertEquals(
       bonus.layingIntervalReduction,

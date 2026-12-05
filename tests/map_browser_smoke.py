@@ -25,7 +25,7 @@ def check_map(page, width, url):
     page.clock.pause_at(now + timedelta(seconds=1))
     page.goto(url, wait_until='networkidle')
     initial = save_game(page)
-    assert initial['version'] == 7
+    assert initial['version'] == 8
     game = progressed_game(initial)
     game['ants'].update(workers=40 * UNIT, scouts=3 * UNIT, smallWorkers=0,
         tasks=[[{'SugarCollector': {}}, 40 * UNIT]], defaultTask={'SugarCollector': {}},
@@ -100,7 +100,7 @@ def check_map(page, width, url):
     expect(page.locator('.site-knowledge')).to_have_text('400 knowledge remaining')
     # At capacity collection is blocked; no finite deposit is wasted.
     full = copy.deepcopy(studied)
-    full['basicResources']['protein']['amount'] = full['basicResources']['protein']['maxAmount']
+    full['basicResources']['protein']['amount'] = 100000 * UNIT
     load_game(page, full)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()
@@ -343,7 +343,7 @@ def check_trails(page, width, base):
     wood = page.locator('.collection-trail[data-route="woodland-edge"]')
     expect(wood.locator('.trail-staffing')).to_have_text('5/50 workers')
     full = copy.deepcopy(saved)
-    full['basicResources']['protein']['amount'] = full['basicResources']['protein']['maxAmount']
+    full['basicResources']['protein']['amount'] = 100000 * UNIT
     load_game(page, full)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()

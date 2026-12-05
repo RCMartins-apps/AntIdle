@@ -12,50 +12,9 @@ import pt.rcmartins.antidle.model.{
   UpgradesData
 }
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.ProteinStorage
-import zio.json._
 
 object ChamberBonuses {
-  case class CapacityBase(
-      sugar: Long,
-      tunnelingSpace: Long,
-      population: Option[Long] = None,
-      resin: Option[Long] = None,
-      eggs: Option[Long] = None
-  )
-
-  object CapacityBase {
-    implicit val codec: JsonCodec[CapacityBase] = DeriveJsonCodec.gen[CapacityBase]
-  }
-
-  // Historical rates are used only to interpret saves without an explicit base.
-  private val legacySugar = 1000L * Constants.u
-  private val legacySpace = 500L * Constants.u
-  private def paidStorageLevels(data: AllData): Int =
-    Math.max(0, data.nestAttributes.chambers.foodStorageChamber.level - 1)
-
-  private def nestLevels(data: AllData): Int =
-    Math.max(0, data.nestAttributes.chambers.nestChamber.level)
-
-  private[game] case class Housing(nest: Int, queen: Int, nursery: Int) {
-    def contribution(data: AllData): Long = {
-      val chambers = data.nestAttributes.chambers
-      (Math.max(0, chambers.nestChamber.level).toLong * nest +
-        Math.max(0L, chambers.queenChamber.level.toLong - 1L) * queen +
-        Math.max(0, chambers.nurseryChamber.level).toLong * nursery) * Constants.u
-    }
-
-  }
-
-  private val legacyHousing = Housing(10, 5, 3)
-  private def housing = Housing(
-    ChamberPricing.slotsPerLevel(ChamberType.Nest, "population"),
-    ChamberPricing.slotsPerLevel(ChamberType.Queen, "population"),
-    ChamberPricing.slotsPerLevel(ChamberType.Nursery, "population")
-  )
-
-  private def storage = ChamberPricing.capacityBonus(ChamberType.FoodStorage, "sugar")
-  private def space = ChamberPricing.capacityBonus(ChamberType.Nest, "tunnelingSpace")
-
+  val ProteinStorageResearchCapacity: Long = 100L * Constants.u
   private val kinds = List(
     ChamberType.Nest,
     ChamberType.Queen,
@@ -68,10 +27,8 @@ object ChamberBonuses {
   )
 
   private def paidLevels(nest: NestAttributes, kind: ChamberType): Int = {
-    val starter = if (kind == ChamberType.Queen || kind == ChamberType.FoodStorage) 1 else 0
-    val level = Construction.level(nest.chambers, kind)
-    if (kind == ChamberType.RoyalNursery) Math.max(0, Math.min(1, level))
-    else Math.max(0, Math.max(0, level) - starter)
+    val level = Math.max(0, Construction.level(nest.chambers, kind))
+    if (kind == ChamberType.RoyalNursery) Math.min(1, level) else level
   }
 
   private def sum(nest: NestAttributes)(value: ChamberType => Long): Long =
@@ -83,22 +40,13 @@ object ChamberBonuses {
       else result + rate * levels
     }
 
-  private def starterProteinLevel(nest: NestAttributes, resource: String): Int =
-    if (resource == "protein" && nest.chambers.foodStorageChamber.level > 0) 1 else 0
-
-  def storageCapacity(nest: NestAttributes, resource: String): Long = {
-    val paid = sum(nest)(ChamberPricing.capacityBonus(_, resource))
-    // Protein Storage research also activates the starting Food Storage level.
-    if (starterProteinLevel(nest, resource) > 0)
-      total(paid, ChamberPricing.capacityBonus(ChamberType.FoodStorage, resource), 1)
-    else paid
-  }
+  def storageCapacity(nest: NestAttributes, resource: String): Long =
+    sum(nest)(ChamberPricing.capacityBonus(_, resource))
 
   def storageByChamber(nest: NestAttributes, resource: String): List[(ChamberType, Long)] =
     kinds.flatMap { kind =>
-      val levels = paidLevels(nest, kind)
-      val starter = if (kind == ChamberType.FoodStorage) starterProteinLevel(nest, resource) else 0
-      val amount = contribution(ChamberPricing.capacityBonus(kind, resource), levels + starter)
+      val amount =
+        contribution(ChamberPricing.capacityBonus(kind, resource), paidLevels(nest, kind))
       Option.when(amount > 0L)(kind -> amount)
     }
 
@@ -128,15 +76,6 @@ object ChamberBonuses {
     else (BigInt(amount) * (BigInt(100) + percent) / 100).min(BigInt(Long.MaxValue)).toLong
   }
 
-  private def additionalPopulation(nest: NestAttributes): Long =
-    sum(nest) { kind =>
-      if (kind == ChamberType.Nest || kind == ChamberType.Nursery || kind == ChamberType.Queen) 0L
-      else ChamberPricing.slotsPerLevel(kind, "population").toLong * Constants.u
-    }
-
-  private def queenBrood(nest: NestAttributes, places: Long): Long =
-    contribution(places, paidLevels(nest, ChamberType.Queen))
-
   def nurseryBroodPlaces(nest: NestAttributes): Int =
     sum(nest)(kind =>
       if (kind == ChamberType.Queen) 0L else ChamberPricing.slotsPerLevel(kind, "brood").toLong
@@ -151,78 +90,39 @@ object ChamberBonuses {
   private[game] def total(base: Long, rate: Long, levels: Int): Long =
     (BigInt(base) + contribution(rate, levels)).max(BigInt(0L)).min(BigInt(Long.MaxValue)).toLong
 
-  private def queenBroodPerLevel: Long =
-    ChamberPricing.slotsPerLevel(ChamberType.Queen, "brood").toLong * Constants.u
-
-  private def base(data: AllData): CapacityBase = {
-    val nest = data.nestAttributes
-    CapacityBase(
-      data.basicResources.sugar.maxAmount - storageCapacity(nest, "sugar"),
-      data.basicResources.tunnelingSpace.maxAmount - storageCapacity(nest, "tunnelingSpace"),
-      Some(nest.maxAnts - housing.contribution(data) - additionalPopulation(nest)),
-      Some(data.basicResources.resin.maxAmount - storageCapacity(nest, "resin")),
-      Some(nest.maxEggs - queenBrood(nest, queenBroodPerLevel))
-    )
-  }
-
-  def savedCapacityBase(data: AllData): Option[CapacityBase] = {
-    val nest = data.nestAttributes
-    val effective = base(data)
-    val legacy = CapacityBase(
-      data.basicResources.sugar.maxAmount - contribution(legacySugar, paidStorageLevels(data)),
-      data.basicResources.tunnelingSpace.maxAmount - contribution(legacySpace, nestLevels(data)),
-      Some(nest.maxAnts - legacyHousing.contribution(data)),
-      Some(data.basicResources.resin.maxAmount),
-      Some(nest.maxEggs - queenBrood(nest, Constants.QueenChamberBonusMaxEggs))
-    )
-    Option.when(effective != legacy)(effective)
-  }
-
-  private[game] def restoreCapacity(
-      data: AllData,
-      saved: Option[CapacityBase],
-      sugarPerLevel: Long = storage,
-      spacePerLevel: Long = space,
-      housingPerLevel: Housing = housing
-  ): AllData = {
+  def reconcileCapacities(data: AllData): AllData = {
     val nest = data.nestAttributes
     val resources = data.basicResources
-    val sugarBase = saved.fold(
-      resources.sugar.maxAmount - contribution(legacySugar, paidStorageLevels(data))
-    )(_.sugar)
-    val spaceBase = saved.fold(
-      resources.tunnelingSpace.maxAmount - contribution(legacySpace, nestLevels(data))
-    )(_.tunnelingSpace)
-    val sugarExtra = sum(nest)(kind =>
-      if (kind == ChamberType.FoodStorage) 0L else ChamberPricing.capacityBonus(kind, "sugar")
+    val base = BasicResources.initial
+    def capacity(initial: Long, resource: String): Long =
+      total(initial, storageCapacity(nest, resource), 1)
+    val population = total(
+      pt.rcmartins.antidle.game.balance.ColonyBase.current.colonyPlaces.toLong * Constants.u,
+      slots(nest, "population").toLong * Constants.u,
+      1
     )
-    val spaceExtra = sum(nest)(kind =>
-      if (kind == ChamberType.Nest) 0L else ChamberPricing.capacityBonus(kind, "tunnelingSpace")
+    val eggs = total(
+      pt.rcmartins.antidle.game.balance.ColonyBase.current.broodPlaces.toLong * Constants.u,
+      ChamberPricing.slotsPerLevel(ChamberType.Queen, "brood").toLong * Constants.u,
+      paidLevels(nest, ChamberType.Queen)
     )
-    val populationBase =
-      saved.flatMap(_.population).getOrElse(nest.maxAnts - legacyHousing.contribution(data))
-    val eggBase = saved
-      .flatMap(_.eggs)
-      .getOrElse(nest.maxEggs - queenBrood(nest, Constants.QueenChamberBonusMaxEggs))
-    val resinBase = saved.flatMap(_.resin).getOrElse(resources.resin.maxAmount)
-    data.copy(
-      basicResources = resources.copy(
-        sugar = resources.sugar.copy(maxAmount =
-          total(total(sugarBase, sugarPerLevel, paidStorageLevels(data)), sugarExtra, 1)
-        ),
-        tunnelingSpace = resources.tunnelingSpace.copy(maxAmount =
-          total(total(spaceBase, spacePerLevel, nestLevels(data)), spaceExtra, 1)
-        ),
-        resin =
-          resources.resin.copy(maxAmount = total(resinBase, storageCapacity(nest, "resin"), 1))
-      ),
-      nestAttributes = nest.copy(
-        maxAnts = total(
-          total(populationBase, housingPerLevel.contribution(data), 1),
-          additionalPopulation(nest),
-          1
-        ),
-        maxEggs = total(eggBase, queenBrood(nest, queenBroodPerLevel), 1)
+    RepleteProgression.reconcile(
+      reconcileProteinCapacity(
+        data.copy(
+          basicResources = resources.copy(
+            sugar = resources.sugar.copy(maxAmount = capacity(base.sugar.maxAmount, "sugar")),
+            tunnelingSpace = resources.tunnelingSpace
+              .copy(maxAmount = capacity(base.tunnelingSpace.maxAmount, "tunnelingSpace")),
+            protein = resources.protein.copy(maxAmount = base.protein.maxAmount),
+            resin = resources.resin.copy(maxAmount = capacity(base.resin.maxAmount, "resin")),
+            knowledge =
+              resources.knowledge.copy(maxAmount = capacity(base.knowledge.maxAmount, "knowledge"))
+          ),
+          nestAttributes = nest.copy(
+            maxAnts = total(population, OutpostProgression.housing(nest), 1),
+            maxEggs = eggs
+          )
+        )
       )
     )
   }
@@ -280,16 +180,15 @@ object ChamberBonuses {
 
   def reconcileProteinCapacity(data: AllData): AllData =
     if (!data.upgrades(ProteinStorage).unlocked) data
-    else
+    else {
+      val base = BasicResources.initial.protein.maxAmount
+      val chamberBonus = storageCapacity(data.nestAttributes, "protein")
       data
         .modify(_.basicResources.protein.maxAmount)
         .setTo(
-          total(
-            BasicResources.initial.protein.maxAmount,
-            storageCapacity(data.nestAttributes, "protein"),
-            1
-          )
+          total(total(base, ProteinStorageResearchCapacity, 1), chamberBonus, 1)
         )
+    }
 
   private def addLevel(
       chambers: pt.rcmartins.antidle.model.AllChamberData,
@@ -308,9 +207,7 @@ object ChamberBonuses {
 
   def completeUpgrade(data: AllData, chamberType: ChamberType): AllData = {
     val withLevel = data.modify(_.nestAttributes.chambers).using(addLevel(_, chamberType))
-    RepleteProgression.reconcile(
-      reconcileProteinCapacity(restoreCapacity(withLevel, Some(base(data))))
-    )
+    reconcileCapacities(withLevel)
   }
 
 }

@@ -1,6 +1,6 @@
 # Current verification
 
-The maintained default suite for save version 7 is:
+The maintained default suite for save version 8 is:
 
 ```sh
 sbt fullOptJS test balance/test
@@ -36,7 +36,7 @@ python3 tests/balance_browser_smoke.py /tmp/balance-output
 Scala suites cover current gameplay and finite-map rules. The older optional
 browser scripts in this directory capture previous prototype flows. In particular,
 XP, old destination cards/carousel and version-6 fixtures have been superseded;
-those scripts are historical references, not supported v7 regression commands.
+those scripts are historical references, not supported regression commands.
 Port their fixtures/selectors before using them for a new feature. browser_smoke.py
 also supplies common server/save/layout helpers imported by the maintained gates;
 its old standalone scenario list is historical. Do not claim every old browser

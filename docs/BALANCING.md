@@ -1,7 +1,7 @@
 # Changing balance and unlock timing
 
 The game and the balance runner share upgrade and exploration definitions.
-Save version 7 uses a handcrafted finite map. Older XP pacing baselines are historical.
+The game uses a handcrafted finite map. Older XP pacing baselines are historical.
 
 ## Colony Workshop
 
@@ -103,12 +103,15 @@ Food Storage level.
 
 Protein bonuses require Protein Storage. Extra aphid housing requires Aphid
 Shelters. Waste storage becomes active when waste is unlocked. Knowledge
-remains unlimited. Chamber production percentages add across chambers and
+storage is unlimited by default and can be set in Colony Base. Chamber production percentages add across chambers and
 apply after research bonuses. New laying orders use the updated speed;
 orders already laying keep their original timing.
 
-The game and simulator use the same catalog. Loaded colonies recalculate
-capacities using their saved or migrated base. Excess resources stay
+The game and simulator use the same catalog. Version 8 saves store purchased
+chamber levels and resource amounts. On load, capacity comes from the current
+Colony Base, chambers, research, repletes and outposts. Version 7 saves migrate
+Queen and Food Storage by subtracting their old starter level. Starting stock
+is applied only at founding. Excess resources stay
 spendable and lower housing limits block new commitments while existing
 animals remain. Existing waste follows the waste system’s capacity rules.
 

@@ -17,10 +17,12 @@ class ColonyBaseSuite extends FunSuite {
 
   test("reject starting stock that exceeds base storage") {
     val valid = ColonyBase.current
-    val invalid = valid.copy(startingStock = valid.startingStock.copy(sugar = valid.storage.sugar + u))
+    val invalid =
+      valid.copy(startingStock = valid.startingStock.copy(sugar = valid.storage.sugar + u))
     assertEquals(
       ColonyBase.checked(invalid.toJson),
       Left("Starting stock must fit in base storage")
     )
   }
+
 }

@@ -5,8 +5,8 @@ import zio.json._
 
 case class AllChamberData(
     nestChamber: NestChamber = NestChamber(0),
-    queenChamber: QueenChamber = QueenChamber(1),
-    foodStorageChamber: FoodStorageChamber = FoodStorageChamber(1),
+    queenChamber: QueenChamber = QueenChamber(0),
+    foodStorageChamber: FoodStorageChamber = FoodStorageChamber(0),
     nurseryChamber: NurseryChamber = NurseryChamber(0),
     aphidChamber: AphidChamber = AphidChamber(0),
     repleteChamber: RepleteChamber = RepleteChamber(0),

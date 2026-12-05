@@ -13,6 +13,7 @@ object ColonyBase {
   ) {
     private[ColonyBase] def amounts(defaultKnowledge: Long): List[Long] =
       List(sugar, tunnelingSpace, protein, water, knowledge.getOrElse(defaultKnowledge), resin)
+
   }
 
   object Resources {
@@ -54,7 +55,9 @@ object ColonyBase {
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "A colony base scenario catalog is already active")
-    scenario = Some(checked(json).fold(error => throw new IllegalArgumentException(error), identity))
+    scenario = Some(
+      checked(json).fold(error => throw new IllegalArgumentException(error), identity)
+    )
   }
 
 }
