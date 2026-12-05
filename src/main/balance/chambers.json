@@ -26,7 +26,7 @@
   "Queen": {
     "costs": {
       "tunnelingSpace": {
-        "base": 250000,
+        "base": 375000,
         "multiplier": 1.5
       }
     },
@@ -45,7 +45,7 @@
   "FoodStorage": {
     "costs": {
       "tunnelingSpace": {
-        "base": 500000,
+        "base": 570000,
         "multiplier": 1.14
       }
     },

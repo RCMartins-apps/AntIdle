@@ -35,7 +35,7 @@ def check(page, width, url):
         badge_id=card(page,name).locator('.brood-action-counts').get_attribute('id')
         expect(card(page,name).get_by_role('button',name=name,exact=True)).to_have_attribute('aria-describedby',badge_id)
     full=copy.deepcopy(game)
-    full['nestAttributes']['maxAnts']=20*UNIT
+    full['nestAttributes']['chambers']['nestChamber']['level'] = 1
     load_game(page, full)
     for name in ['Raise Worker Egg', 'Raise Scout Egg']:
         action=card(page,name)
@@ -68,21 +68,26 @@ def check(page, width, url):
     expect(scout.locator('.action-blocked-reason')).to_have_count(0)
     scout.get_by_role('button',name='Explore Surroundings',exact=True).click()
     expect(scout.locator('.action-blocked-reason')).to_have_text('Scouting in progress')
-    poor=copy.deepcopy(game)
-    poor['basicResources']['sugar']['maxAmount']=100*UNIT
-    load_game(page,poor)
-    select_tab(page,'Upgrades')
-    research=card(page,'Foraging Techniques 1')
-    expect(research.locator('.action-blocked-reason')).to_have_text('Sugar capacity too low')
-    poor['basicResources']['sugar']['maxAmount']=1000*UNIT
-    load_game(page,poor)
-    select_tab(page,'Upgrades')
+    poor = copy.deepcopy(game)
+    load_game(page, poor)
+    select_tab(page, 'Upgrades')
+    research = card(page, 'Foraging Techniques 1')
     expect(research.locator('.action-blocked-reason')).to_have_text('Needs sugar')
-    poor['basicResources']['sugar']['amount']=150*UNIT
-    load_game(page,poor)
-    select_tab(page,'Upgrades')
-    expect(research.get_by_role('button',name='Foraging Techniques 1',exact=True)).to_be_enabled()
+    poor['basicResources']['sugar']['amount'] = 150 * UNIT
+    load_game(page, poor)
+    select_tab(page, 'Upgrades')
+    expect(research.get_by_role('button', name='Foraging Techniques 1', exact=True)).to_be_enabled()
     expect(research.locator('.action-blocked-reason')).to_have_count(0)
+    # Use a real research cost above the base capacity.
+    capped_research = copy.deepcopy(game)
+    capped_research['nestAttributes']['chambers']['foodStorageChamber']['level'] = 0
+    for upgrade in capped_research['upgrades']['upgrades']:
+        if upgrade['name'] == 'ImproveSugarCollectorTask2':
+            upgrade['unlocked'] = True
+    load_game(page, capped_research)
+    select_tab(page, 'Upgrades')
+    advanced = card(page, 'Foraging Techniques 3')
+    expect(advanced.locator('.action-blocked-reason')).to_have_text('Sugar capacity too low')
     jobs=copy.deepcopy(game)
     jobs['ants']['tasks']=[[{'SugarCollector':{}},0],[{'Tunneler':{}},20*UNIT],[{'Scavenger':{}},0]]
     load_game(page,jobs)

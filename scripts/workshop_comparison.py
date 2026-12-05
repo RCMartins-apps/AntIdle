@@ -33,7 +33,7 @@ def compare(bundle, saved, draft, cancelled, scenario_id='balanced'):
                 return {'cancelled': True}
             out = root / name
             out.mkdir()
-            inputs = [out / 'upgrades.json', out / 'chambers.json']
+            inputs = [out / 'upgrades.json', out / 'chambers.json', out / 'colony-base.json']
             for path, contents in zip(inputs, catalogs):
                 path.write_bytes(contents)
             error_log = out / 'error.log'

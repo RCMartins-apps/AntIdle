@@ -313,8 +313,16 @@ class TerritorySuite extends FunSuite {
   test(
     "guards trade a full round's protein for lower combat losses and the next plan waits for the boundary"
   ) {
-    val researched =
-      colony.copy(upgrades = colony.upgrades.unlock(UpgradesData.UpgradeType.TerritoryGuards))
+    val initial = colony
+    val researched = initial.copy(
+      upgrades = initial.upgrades.unlock(
+        UpgradesData.UpgradeType.TerritoryGuards,
+        UpgradesData.UpgradeType.ProteinStorage
+      ),
+      nestAttributes = initial.nestAttributes.copy(chambers =
+        initial.nestAttributes.chambers.copy(foodStorageChamber = Chamber.FoodStorageChamber(2))
+      )
+    )
     val guarded = TerritoryProgression.claim(researched, 10, 2)
     assertEquals(guarded.exploration.territory.guards, 2)
     assertEquals(TerritoryProgression.lossRange(10, 2), (1, 2))

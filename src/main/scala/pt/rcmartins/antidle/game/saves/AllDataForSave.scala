@@ -12,7 +12,8 @@ import pt.rcmartins.antidle.game.{
   ResourceVisibility,
   UpgradeVisibility
 }
-import zio.json.{DeriveJsonDecoder, DeriveJsonEncoder, JsonDecoder, JsonEncoder}
+import zio.json._
+import zio.json.ast.Json
 
 case class AllDataForSave(
     version: Int,
@@ -25,13 +26,12 @@ case class AllDataForSave(
     exploration: ExplorationData,
     statistics: StatisticsData,
     messages: Seq[String],
-    chamberCapacityBase: Option[ChamberBonuses.CapacityBase] = None,
     events: Option[Seq[EventLog.Event]] = None,
 ) {
 
   def toAllData: AllData = {
     val loaded = AllData(
-      version = version,
+      version = AllData.CurrentVersion,
       // Older founded colonies have no record of their founding tick.
       world =
         if (world.colonyStartTick.isEmpty && ants.lineage.foundings > 0)
@@ -39,7 +39,16 @@ case class AllDataForSave(
         else world,
       ants = ants,
       basicResources = basicResources,
-      nestAttributes = nestAttributes,
+      nestAttributes = if (version == 7) {
+        val chambers = nestAttributes.chambers
+        nestAttributes.copy(chambers =
+          chambers.copy(
+            queenChamber = Chamber.QueenChamber(Math.max(0, chambers.queenChamber.level - 1)),
+            foodStorageChamber =
+              Chamber.FoodStorageChamber(Math.max(0, chambers.foodStorageChamber.level - 1))
+          )
+        )
+      } else nestAttributes,
       unlocks = unlocks,
       upgrades = toUpgrades,
       exploration = exploration,
@@ -54,7 +63,7 @@ case class AllDataForSave(
               ExplorationProgression.migrateLegacySupplies(
                 ResourceVisibility.resetUnstartedFounding(
                   CarcassProgression.reconcileDisabled(
-                    ChamberBonuses.restoreCapacity(loaded, chamberCapacityBase)
+                    ChamberBonuses.reconcileCapacities(loaded)
                   )
                 )
               )
@@ -83,7 +92,28 @@ case class AllDataForSave(
 object AllDataForSave {
 
   implicit val decoder: JsonDecoder[AllDataForSave] = DeriveJsonDecoder.gen[AllDataForSave]
-  implicit val encoder: JsonEncoder[AllDataForSave] = DeriveJsonEncoder.gen[AllDataForSave]
+  private val fullEncoder: JsonEncoder[AllDataForSave] = DeriveJsonEncoder.gen[AllDataForSave]
+
+  implicit val encoder: JsonEncoder[AllDataForSave] = Json.encoder.contramap { saved =>
+    // The existing resource and nest decoders also read version 7 saves. Version 8
+    // writes only actual progress and rebuilds capacities from the current catalog.
+    fullEncoder.toJsonAST(saved).toOption.get match {
+      case Json.Obj(fields) =>
+        Json.Obj(fields.map {
+          case ("basicResources", Json.Obj(resources)) =>
+            "basicResources" -> Json.Obj(resources.map {
+              case (name, Json.Obj(fields)) => name -> Json.Obj(fields.filter(_._1 == "amount"))
+              case field                    => field
+            })
+          case ("nestAttributes", Json.Obj(nest)) =>
+            "nestAttributes" -> Json.Obj(nest.filterNot { case (key, _) =>
+              key == "maxEggs" || key == "maxAnts" || key == "aphidPlacesPerLevel"
+            })
+          case field => field
+        })
+      case other => other
+    }
+  }
 
   def fromAllData(allData: AllData): AllDataForSave =
     AllDataForSave(
@@ -108,7 +138,6 @@ object AllDataForSave {
       statistics = allData.statistics,
       messages = allData.messages,
       events = Option.when(allData.events.nonEmpty)(allData.events),
-      chamberCapacityBase = ChamberBonuses.savedCapacityBase(allData),
     )
 
 }
