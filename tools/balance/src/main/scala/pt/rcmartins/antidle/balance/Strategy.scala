@@ -295,7 +295,7 @@ object Strategy {
         Option
           .when(
             d.upgrades(UnlockQueensChamber).unlocked &&
-              nest.chambers.queenChamber.level < (if (a.totalWorkersCount >= 20) 3 else 1)
+              a.totalWorkersCount >= 20 && nest.chambers.queenChamber.level < 2
           )(build(d, ChamberType.Queen))
           .flatten
           .map(done),

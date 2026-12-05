@@ -25,7 +25,7 @@ def check_map(page, width, url):
     page.clock.pause_at(now + timedelta(seconds=1))
     page.goto(url, wait_until='networkidle')
     initial = save_game(page)
-    assert initial['version'] == 7
+    assert initial['version'] == 8
     game = progressed_game(initial)
     game['ants'].update(workers=40 * UNIT, scouts=3 * UNIT, smallWorkers=0,
         tasks=[[{'SugarCollector': {}}, 40 * UNIT]], defaultTask={'SugarCollector': {}},
@@ -100,7 +100,7 @@ def check_map(page, width, url):
     expect(page.locator('.site-knowledge')).to_have_text('400 knowledge remaining')
     # At capacity collection is blocked; no finite deposit is wasted.
     full = copy.deepcopy(studied)
-    full['basicResources']['protein']['amount'] = full['basicResources']['protein']['maxAmount']
+    full['basicResources']['protein']['amount'] = 100000 * UNIT
     load_game(page, full)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()
@@ -264,9 +264,10 @@ def check_trails(page, width, base):
     game['ants'].update(workers=100 * UNIT, scouts=5 * UNIT, smallWorkers=0,
         tasks=[[{'SugarCollector': {}}, 100 * UNIT]], defaultTask={'SugarCollector': {}},
         lineage={'foundings': 1, 'dna': 0, 'sharedPaths': False})
-    game['basicResources']['sugar'].update(amount=10000 * UNIT, maxAmount=100000 * UNIT)
+    game['nestAttributes']['chambers']['foodStorageChamber']['level'] = 99
+    game['basicResources']['sugar']['amount'] = 10000 * UNIT
     for key in ['protein', 'water', 'resin']:
-        game['basicResources'][key].update(amount=0, maxAmount=100000 * UNIT)
+        game['basicResources'][key]['amount'] = 0
     game['exploration'].update(collectionTrails=[], depleted={}, explorationParties=[])
     load_game(page, game)
     select_tab(page, 'Explore')
@@ -343,7 +344,7 @@ def check_trails(page, width, base):
     wood = page.locator('.collection-trail[data-route="woodland-edge"]')
     expect(wood.locator('.trail-staffing')).to_have_text('5/50 workers')
     full = copy.deepcopy(saved)
-    full['basicResources']['protein']['amount'] = full['basicResources']['protein']['maxAmount']
+    full['basicResources']['protein']['amount'] = 100000 * UNIT
     load_game(page, full)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()

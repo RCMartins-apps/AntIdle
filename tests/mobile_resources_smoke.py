@@ -43,7 +43,7 @@ def check(page, width, url):
     game = progressed_game(base)
     game['ants'].update(workers=100 * UNIT, smallWorkers=0, tasks=[], defaultTask=None)
     game['basicResources']['sugar']['amount'] = 2 * UNIT
-    game['basicResources']['protein']['amount'] = game['basicResources']['protein']['maxAmount']
+    game['basicResources']['protein']['amount'] = 100000 * UNIT
     game['unlocks']['resources'].update(showWater=True, showResin=True)
     load_game(page, game)
     page.get_by_role('button', name='Collapse resource details', exact=True).click()
@@ -122,7 +122,7 @@ def check_timing_layout(page, width, url):
             fixture['ants'].update(workers=workers * UNIT, tasks=tasks)
             for resource in ('sugar', 'protein'):
                 fixture['basicResources'][resource].update(
-                    amount=round(amount * UNIT), maxAmount=999_990 * UNIT)
+                    amount=round(amount * UNIT))
             load_game(page, fixture)
             if width <= 767 and not expanded:
                 page.get_by_role('button', name='Collapse resource details', exact=True).click()
@@ -192,8 +192,7 @@ def check_timing_layout(page, width, url):
     expect(breakdown).not_to_be_visible()
     storage = copy.deepcopy(game)
     storage['ants']['repletes'] = 2 * UNIT
-    storage['nestAttributes']['chambers']['foodStorageChamber']['level'] = 2
-    storage['basicResources']['sugar']['maxAmount'] = 2000 * UNIT
+    storage['nestAttributes']['chambers']['foodStorageChamber']['level'] = 1
     storage['basicResources']['water']['amount'] = 84 * UNIT
     for upgrade in storage['upgrades']['upgrades']:
         if upgrade['name'] == 'ProteinStorage':
@@ -201,7 +200,7 @@ def check_timing_layout(page, width, url):
     load_game(page, storage)
     for name, icon, sources in [
         ('Sugar', 'sugar', ['Base capacity1K', 'Food Storage Chamber1K']),
-        ('Protein', 'protein', ['Base capacity100', 'Food Storage Chamber (Protein Storage)200']),
+        ('Protein', 'protein', ['Base capacity100', 'Protein Storage research100', 'Food Storage Chamber100']),
         ('Water', 'water', ['Base capacity100', 'Repletes200']),
     ]:
         row = panel.locator('.resource-row').filter(has=page.get_by_text(name, exact=True))
