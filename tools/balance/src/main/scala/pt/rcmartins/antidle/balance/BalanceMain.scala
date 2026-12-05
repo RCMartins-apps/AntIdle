@@ -7,6 +7,7 @@ import pt.rcmartins.antidle.game.balance.{
   BalanceIdentity,
   CatalogProblem,
   ChamberPricing,
+  ColonyBase,
   UpgradeBalance,
   UpgradeTuning
 }
@@ -83,6 +84,21 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--validate-colony-base"))) {
+      val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      ColonyBase.checked(candidate) match {
+        case Right(_) =>
+          val icons = UpgradeTuning.costIcons ++ Map(
+            "broodPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Eggs,
+            "colonyPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Colony
+          ).map { case (field, icon) => field -> UpgradeTuning.CostIcon(icon.id, icon.path) }
+          println(ChamberEditorFields(Constants.u, Nil, icons).toJson)
+        case Left(error) =>
+          println(CatalogProblem(error).toJson)
+          js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
     if (args.sameElements(Array("--validate-chambers"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ChamberPricing.checked(candidate) match {
@@ -111,14 +127,16 @@ object BalanceMain {
       return
     }
     require(
-      args.length == 2 || args.length == 4,
-      "Usage: node main.js config.json output-directory [upgrades.json chambers.json] or --upgrade-catalog"
+      Set(2, 4, 5)(args.length),
+      "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json]] or --upgrade-catalog"
     )
-    // The comparison runner launches one fresh engine process per catalog pair.
-    if (args.length == 4) {
+    // The comparison runner launches one fresh engine process per catalog set.
+    if (args.length >= 4) {
       UpgradeBalance.useScenarioCatalog(fs.readFileSync(args(2), "utf8").asInstanceOf[String])
       ChamberPricing.useScenarioCatalog(fs.readFileSync(args(3), "utf8").asInstanceOf[String])
     }
+    if (args.length == 5)
+      ColonyBase.useScenarioCatalog(fs.readFileSync(args(4), "utf8").asInstanceOf[String])
     val config = fs
       .readFileSync(args(0), "utf8")
       .asInstanceOf[String]

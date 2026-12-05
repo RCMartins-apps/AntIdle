@@ -208,3 +208,12 @@ mechanic and extract further tuning points when working on that mechanic.
 See [Balance lab](../tools/balance/README.md) for CLI details. Ask players whether
 goals were clear, choices meaningful and waits satisfying. The ≥80% enjoyment
 aspiration needs real feedback; faster simulated progress alone isn't success.
+
+### Colony Base
+
+The **Colony Base** tab edits the starting stock, base storage and starting slot
+counts in [colony-base.json](../src/main/balance/colony-base.json). The Workshop
+shows resource quantities in game units. The file stores fixed-point amounts
+and whole slot counts. Empty Knowledge storage means unlimited capacity.
+Starting stock is granted at founding. Draft comparisons use the same catalog
+as the game and include the Colony Base draft in their balance fingerprint.

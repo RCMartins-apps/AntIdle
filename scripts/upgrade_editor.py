@@ -18,10 +18,15 @@ TUNING = ROOT / 'src/main/balance/upgrades.json'
 CATALOG = '/api/catalog'
 CHAMBERS = '/api/chambers'
 CHAMBER_TUNING = ROOT / 'src/main/balance/chambers.json'
+COLONY_BASE = '/api/colony-base'
+COLONY_BASE_TUNING = ROOT / 'src/main/balance/colony-base.json'
+CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE)
 FILES = {
     '/': ('index.html', 'text/html'),
     '/editor.css': ('editor.css', 'text/css'),
     '/editor.js': ('editor.js', 'text/javascript'),
+    '/colony-base': ('colony-base.html', 'text/html'),
+    '/colony-base.js': ('colony-base.js', 'text/javascript'),
     '/chambers': ('chambers.html', 'text/html'),
     '/price-preview.js': ('price-preview.js', 'text/javascript'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
@@ -68,11 +73,12 @@ def atomic_write(path, contents):
 
 
 class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING):
+    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING):
         super().__init__(('127.0.0.1', port), EditorHandler)
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
+        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base)))
         self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
         self.write_lock = Lock()
         self.comparison_lock = Lock()
@@ -81,11 +87,14 @@ class EditorServer(ThreadingHTTPServer):
         self.origin = 'http://' + self.host
 
     def catalog_path(self, route):
-        return self.chambers if route == CHAMBERS else self.tuning
+        return self.catalog_paths[route]
 
     def catalog(self, route, source):
         if route == CHAMBERS:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-chambers')
+            data = {**metadata, 'catalog': json.loads(source)}
+        elif route == COLONY_BASE:
+            metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-colony-base')
             data = {**metadata, 'catalog': json.loads(source)}
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'))
@@ -116,7 +125,7 @@ class EditorHandler(BaseHTTPRequestHandler):
         elif self.path in FILES:
             name, mime = FILES[self.path]
             self.send(HTTPStatus.OK, (ASSETS / name).read_bytes(), mime)
-        elif self.path in (CATALOG, CHAMBERS):
+        elif self.path in CATALOG_ROUTES:
             try:
                 self.send_json(HTTPStatus.OK, self.server.catalog(
                     self.path, self.server.catalog_path(self.path).read_bytes()))
@@ -154,7 +163,7 @@ class EditorHandler(BaseHTTPRequestHandler):
             if not 0 < size <= 262144:
                 raise ValueError('Expected a JSON comparison request of at most 256 KiB.')
             request = json.loads(self.rfile.read(size))
-            routes = (CATALOG, CHAMBERS)
+            routes = CATALOG_ROUTES
             entries = request.get('drafts') if isinstance(request, dict) else None
             if not isinstance(entries, dict) or not entries or not entries.keys() <= set(routes):
                 raise ValueError('Expected draft catalogs keyed by editor.')
@@ -168,7 +177,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                 if not isinstance(entry, dict) or not isinstance(entry.get('catalog'), dict):
                     raise ValueError('Expected a complete draft catalog.')
                 if entry.get('revision') != revision(saved[index]):
-                    name = 'Upgrades' if route == CATALOG else 'Chambers'
+                    name = {CATALOG: 'Upgrades', CHAMBERS: 'Chambers', COLONY_BASE: 'Colony Base'}[route]
                     self.send_json(HTTPStatus.CONFLICT, {'error': f'{name} changed on disk. Reload to review the older draft.'})
                     return
                 draft[index] = json.dumps(entry['catalog'], allow_nan=False).encode('utf-8')
@@ -206,7 +215,7 @@ class EditorHandler(BaseHTTPRequestHandler):
         if self.headers.get('Host') != self.server.host or self.headers.get('Origin') != self.server.origin:
             self.send_json(HTTPStatus.FORBIDDEN, {'error': 'Save from the local editor tab.'})
             return
-        if self.path not in (CATALOG, CHAMBERS):
+        if self.path not in CATALOG_ROUTES:
             self.send_json(HTTPStatus.NOT_FOUND, {'error': 'Unknown route.'})
             return
         try:

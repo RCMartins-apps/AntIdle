@@ -43,3 +43,19 @@ windows. The game stays open if saving or installing fails.
 The production build, packaging tests, and offline browser tests at 390px and
 1280px passed before syncing the interface preference reset from main. The
 browser tests covered offline installation, save failure, and multiple windows.
+
+## 2026-12-05 · Colony Base checkpoint
+
+Issue #254 is in progress on `feat/ready-254`. The catalog defines founding
+stock and initial storage and slots. Workshop edits use the shared save review,
+history and draft recovery. Simulator comparisons include the base catalog.
+Sixteen focused Scala tests, the simulator build and a mobile Workshop
+save/reload check passed.
+
+The next step is a versioned save migration. Translate the old Queen and Food
+Storage starter levels to purchased levels while preserving the prices of the
+next purchases. Recompute capacities from the editable base, purchased levels,
+research, repletes and outposts. Keep stock, occupants and queued construction
+when a new capacity is below the amount already held. The checkpoint still uses
+the existing save format and starter levels. Validate repeated loading of both
+formats before opening a PR.
