@@ -322,7 +322,7 @@ def check(page, width, url):
     summary.focus()
     page.keyboard.press('Enter')
     expect(details).to_have_attribute('open', '')
-    expect(details.locator('.action-result .resource-icon-colony')).to_be_visible()
+    expect(details.locator('.action-result .resource-icon-tunneling')).to_be_visible()
     if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
         rows.nth(1).screenshot(path=str(artifacts / 'queue-details.png'))
     page.clock.run_for(200)
