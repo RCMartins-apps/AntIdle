@@ -206,27 +206,29 @@ private[main] object SettingsView {
       statisticsDiv,
       settingsButton("Manual Save", manualSave),
       div(
-        className := "col-6 px-3 py-2 d-grid",
+        className := "col-12 px-3 py-2",
+        role := "group",
+        aria.labelledBy := "autosave-label",
+        div(idAttr := "autosave-label", className := "mb-1", "Autosave"),
         div(
-          className := "d-flex justify-content-between align-items-center",
-          "Auto-Save:",
-          children <--
-            autoSaveMode.signal.map { selectedSaveMode =>
-              allSaveModes.map { saveMode =>
-                button(
-                  className := "btn fs-4",
-                  className := (if (saveMode == selectedSaveMode) "btn-primary active"
-                                else "btn-secondary"),
-                  `type` := "button",
-                  saveMode match {
-                    case 0           => "Off"
-                    case t if t < 60 => s"${t}s"
-                    case t           => s"${t / 60}m"
-                  },
-                  onClick --> { _ => autoSaveMode.set(saveMode) }
-                )
-              }
-            },
+          className := "d-grid gap-1",
+          styleAttr := "grid-template-columns: repeat(4, minmax(0, 1fr))",
+          allSaveModes.map { saveMode =>
+            val selected = autoSaveMode.signal.map(_ == saveMode).distinct
+            button(
+              className := "btn px-1",
+              className <-- selected.map(if (_) "btn-primary active" else "btn-secondary"),
+              aria.pressed <-- selected.map(_.toString),
+              minHeight.px := 44,
+              typ := "button",
+              saveMode match {
+                case 0           => "Off"
+                case t if t < 60 => s"${t}s"
+                case t           => s"${t / 60}m"
+              },
+              onClick --> { _ => autoSaveMode.set(saveMode) }
+            )
+          }
         ),
       ),
       settingsButton("Load", load),
