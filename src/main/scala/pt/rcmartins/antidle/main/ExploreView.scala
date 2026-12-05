@@ -270,9 +270,14 @@ private[main] object ExploreView {
             .combineWith(scoutCrew.signal, explorationSignal, upgradesSignal)
             .map { case (available, count, data, upgrades) =>
               List(
-                ActionRequirement("scouts", available, count.toLong * u, isCost = true),
                 ActionRequirement(
-                  "mission slots",
+                  ActionBlockers.Kind.Scouts,
+                  available,
+                  count.toLong * u,
+                  isCost = true
+                ),
+                ActionRequirement(
+                  ActionBlockers.Kind.MissionSlots,
                   Math
                     .max(
                       0,
@@ -426,7 +431,7 @@ private[main] object ExploreView {
             val next = PheromoneTrails.nextTarget(data, route.id)
             List(
               ActionRequirement(
-                "scouts",
+                ActionBlockers.Kind.Scouts,
                 available,
                 PheromoneTrails.requiredScouts(next),
                 isCost = true
@@ -434,7 +439,7 @@ private[main] object ExploreView {
             ) ++
               Option.when(current < PheromoneTrails.Capacity)(
                 ActionRequirement(
-                  "workers",
+                  ActionBlockers.Kind.Workers,
                   ants.availableWorkersCount,
                   PheromoneTrails.Step,
                   isCost = true
@@ -665,7 +670,7 @@ private[main] object ExploreView {
                   .map { case (count, data, upgrades, scouts) =>
                     List(
                       ActionRequirement(
-                        "mission slots",
+                        ActionBlockers.Kind.MissionSlots,
                         Math
                           .max(
                             0,
@@ -676,10 +681,19 @@ private[main] object ExploreView {
                       )
                     ) ++
                       Option.when(count < route.minimumWorkers)(
-                        ActionRequirement("party workers", count, route.minimumWorkers)
+                        ActionRequirement(
+                          ActionBlockers.Kind.PartyWorkers,
+                          count,
+                          route.minimumWorkers
+                        )
                       ) ++
                       Option.when(route.scouts > 0L)(
-                        ActionRequirement("scout guide", scouts, route.scouts, isCost = true)
+                        ActionRequirement(
+                          ActionBlockers.Kind.ScoutGuide,
+                          scouts,
+                          route.scouts,
+                          isCost = true
+                        )
                       )
                   },
                 onClickAction = _ => useSignalValue[Long](workers, Actions.explore(_, route)),
@@ -718,19 +732,19 @@ private[main] object ExploreView {
         requirementsSignal = snapshotSignal.map { data =>
           List(
             ActionRequirement(
-              "scouts",
+              ActionBlockers.Kind.Scouts,
               ScoutProgression.available(data.ants, data.exploration),
               AphidRelocation.Scouts,
               isCost = true
             ),
             ActionRequirement(
-              "aphid places",
+              ActionBlockers.Kind.AphidPlaces,
               AphidRelocation.free(data.nestAttributes, data.exploration) * u,
               AphidRelocation.Batch * u,
               isCost = true
             ),
             ActionRequirement(
-              "mission slots",
+              ActionBlockers.Kind.MissionSlots,
               Math
                 .max(
                   0,
@@ -986,7 +1000,7 @@ private[main] object ExploreView {
                       .map { case (exploration, nest) =>
                         List(
                           ActionRequirement(
-                            "carcass slots",
+                            ActionBlockers.Kind.CarcassSlots,
                             Math.max(
                               0L,
                               nest.maxCarcasses.toLong - CarcassProgression.occupiedSlots(

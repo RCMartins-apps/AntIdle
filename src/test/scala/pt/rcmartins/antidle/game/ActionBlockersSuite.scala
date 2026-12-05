@@ -1,6 +1,7 @@
 package pt.rcmartins.antidle.game
 
 import munit.FunSuite
+import pt.rcmartins.antidle.game.ActionBlockers.Kind
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
 
@@ -12,14 +13,16 @@ class ActionBlockersSuite extends FunSuite {
       enabled: Boolean = false,
       specific: Option[String] = None
   ) =
-    ActionBlockers.reason(
-      enabled,
-      cost,
-      initial.basicResources,
-      initial.ants,
-      requirements,
-      specific
-    )
+    ActionBlockers
+      .reason(
+        enabled,
+        cost,
+        initial.basicResources,
+        initial.ants,
+        requirements,
+        specific
+      )
+      .map(_.message)
 
   test("queued and enabled actions never report missing resources") {
     assertEquals(
@@ -30,7 +33,7 @@ class ActionBlockersSuite extends FunSuite {
 
   test("egg orders explain reserved housing before their future sugar cost") {
     assertEquals(
-      reason(ActionCost(sugar = 10 * u), List(ActionBlockers.Requirement("colony slots", 0L))),
+      reason(ActionCost(sugar = 10 * u), List(ActionBlockers.Requirement(Kind.ColonySlots, 0L))),
       Some("No free colony slots")
     )
   }
@@ -46,47 +49,32 @@ class ActionBlockersSuite extends FunSuite {
 
   test("only a shown basic-resource shortfall duplicates the action blocker") {
     val resources = initial.basicResources
-    val protein = ActionBlockers.Requirement("protein", 0L, u)
-    assert(
-      ActionBlockers.duplicatesResourceCost(
-        "Needs protein",
-        ActionCost(protein = u),
-        resources,
-        Nil
-      )
+    val protein = ActionBlockers.Requirement(Kind.Protein, 0L, u)
+    def feedback(cost: ActionCost, requirements: List[ActionBlockers.Requirement]) =
+      ActionBlockers.reason(false, cost, resources, initial.ants, requirements)
+
+    assert(feedback(ActionCost(protein = u), Nil).exists(_.duplicatesCost))
+    assert(!feedback(ActionCost.empty, List(protein)).exists(_.duplicatesCost))
+    val relabeled = protein.copy(isCost = true, displayLabel = Some("food"))
+    assertEquals(relabeled.kind.icon, Some(ResourceIcons.Protein))
+    assertEquals(
+      feedback(ActionCost.empty, List(relabeled)),
+      Some(ActionBlockers.Feedback("Needs food", duplicatesCost = true))
     )
     assert(
-      !ActionBlockers.duplicatesResourceCost(
-        "Needs protein",
-        ActionCost.empty,
-        resources,
-        List(protein)
-      )
+      !feedback(ActionCost.empty, List(relabeled.copy(available = u))).exists(_.duplicatesCost)
     )
     assert(
-      ActionBlockers.duplicatesResourceCost(
-        "Needs protein",
-        ActionCost.empty,
-        resources,
-        List(protein.copy(isCost = true))
-      )
+      !feedback(ActionCost(protein = resources.protein.maxAmount + u), Nil).exists(_.duplicatesCost)
     )
-    assert(
-      !ActionBlockers.duplicatesResourceCost(
-        "Needs protein",
-        ActionCost.empty,
-        resources,
-        List(protein.copy(available = u, isCost = true))
-      )
-    )
-    assert(
-      !ActionBlockers.duplicatesResourceCost(
-        "Protein capacity too low",
-        ActionCost(protein = u),
-        resources,
-        Nil
-      )
-    )
+  }
+
+  test("finite knowledge capacity uses the same warning as other resources") {
+    val resources =
+      initial.basicResources.copy(knowledge = BasicResources.BasicResource(2 * u, 5 * u))
+    val reason =
+      ActionBlockers.reason(false, ActionCost(knowledge = 6 * u), resources, initial.ants, Nil)
+    assertEquals(reason, Some(ActionBlockers.Feedback("Knowledge capacity too low")))
   }
 
   test("retained water above a reduced capacity is still spendable") {
@@ -95,7 +83,8 @@ class ActionBlockersSuite extends FunSuite {
     )
     assertEquals(
       ActionBlockers
-        .reason(false, ActionCost(water = 150 * u, idleWorkers = u), resources, initial.ants, Nil),
+        .reason(false, ActionCost(water = 150 * u, idleWorkers = u), resources, initial.ants, Nil)
+        .map(_.message),
       Some("Needs idle workers")
     )
   }
@@ -107,7 +96,7 @@ class ActionBlockersSuite extends FunSuite {
     )
     assertEquals(
       reason(
-        requirements = List(ActionBlockers.Requirement("scouts", 0L)),
+        requirements = List(ActionBlockers.Requirement(Kind.Scouts, 0L)),
         specific = Some("Study in progress")
       ),
       Some("Study in progress")
@@ -115,7 +104,7 @@ class ActionBlockersSuite extends FunSuite {
   }
 
   test("resource and crew blockers clear when their displayed requirements are met") {
-    val req = ActionBlockers.Requirement("scouts", u, u)
+    val req = ActionBlockers.Requirement(Kind.Scouts, u, u)
     assertEquals(reason(requirements = List(req)), None)
     assertEquals(reason(requirements = List(req.copy(available = 0L))), Some("Needs scouts"))
     assertEquals(reason(ActionCost(idleWorkers = u)), Some("Needs idle workers"))
@@ -127,7 +116,8 @@ class ActionBlockersSuite extends FunSuite {
     )
     assertEquals(
       ActionBlockers
-        .reason(false, ActionCost(idleWorkers = 2 * u), initial.basicResources, pool, Nil),
+        .reason(false, ActionCost(idleWorkers = 2 * u), initial.basicResources, pool, Nil)
+        .map(_.message),
       Some("Needs Sugar Collector workers")
     )
   }

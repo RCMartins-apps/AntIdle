@@ -1421,7 +1421,7 @@ object MainForm {
               requirementsSignal = antsSignal.combineWith(nestSignal).map { case (ants, nest) =>
                 List(
                   ActionRequirement(
-                    "replete slots",
+                    ActionBlockers.Kind.RepleteSlots,
                     Math.max(0L, RepleteProgression.housing(nest) * u - ants.repletes)
                   )
                 )
@@ -1880,11 +1880,7 @@ object MainForm {
                   span(
                     "Reinforcements: ",
                     requirementLabel(
-                      ActionRequirement(
-                        ants.availableWorkersLabel,
-                        ants.availableWorkersCount,
-                        missing * u
-                      )
+                      ActionBlockers.availableWorkers(ants, missing * u)
                     )
                   )
                 )
@@ -2505,12 +2501,12 @@ object MainForm {
                   requirementsSignal = antsSignal.combineWith(nestSignal).map { case (ants, nest) =>
                     List(
                       ActionRequirement(
-                        "colony slots",
+                        ActionBlockers.Kind.ColonySlots,
                         BroodProgression.availableColonySlots(ants, nest),
                         isCost = true
                       ),
                       ActionRequirement(
-                        "royal brood places",
+                        ActionBlockers.Kind.RoyalBroodPlaces,
                         RoyalBroodProgression.freeSlots(ants, nest) * u
                       ),
                     )
@@ -2651,7 +2647,7 @@ object MainForm {
       requirement: ActionRequirement,
       compact: Boolean = false
   ): ReactiveHtmlElement[HTMLSpanElement] = {
-    val resource = ActionBlockers.isBasicResource(requirement.label)
+    val resource = requirement.isResource
     val available =
       if (resource) availableCostStr(requirement.available)
       else prettyNumberStr(requirement.available)
@@ -2663,7 +2659,7 @@ object MainForm {
       aria.label := s"${requirement.label}: ${preciseRateStr(requirement.available)} available, ${preciseRateStr(requirement.required)} required",
       title := s"$available / $required ${requirement.label}",
       role := "img",
-      ResourceIcons.forLabel(requirement.label).filter(_ => compact).map(ResourceIcons.icon),
+      requirement.kind.icon.filter(_ => compact).map(ResourceIcons.icon),
       span(
         className := (if (requirement.available < requirement.required) "text-danger"
                       else "text-success"),
@@ -2671,7 +2667,7 @@ object MainForm {
       ),
       "/",
       span(
-        className := (if (requirement.maximum.exists(_ < requirement.required)) "text-danger"
+        className := (if (requirement.capacityTooLow) "text-danger"
                       else ""),
         title := requirement.maximum
           .map(max => s"Storage capacity: ${prettyNumberStr(max)}")
@@ -2679,7 +2675,7 @@ object MainForm {
         required,
       ),
       span(
-        className := (if (compact && ResourceIcons.forLabel(requirement.label).nonEmpty)
+        className := (if (compact && requirement.kind.icon.nonEmpty)
                         "visually-hidden"
                       else ""),
         s" ${requirement.label}",
@@ -2696,17 +2692,13 @@ object MainForm {
       aria.label := "Action costs",
       children <-- costSignal.combineWith(resourcesSignal, antsSignal, requirementsSignal).map {
         case (cost, resources, ants, requirements) =>
-          val resourcesByLabel =
-            ActionBlockers.resourceCosts(cost, resources).map(r => r.label -> r).toMap
-          val basicCosts =
-            List("protein", "water", "resin", "sugar", "tunneling space", "knowledge")
-              .flatMap(resourcesByLabel.get)
+          import ActionBlockers.Kind._
+          val resourcesByKind =
+            ActionBlockers.resourceCosts(cost, resources).map(r => r.kind -> r).toMap
+          val basicCosts = List(Protein, Water, Resin, Sugar, Tunneling, Knowledge)
+            .flatMap(resourcesByKind.get)
           val workers = Option.when(cost.idleWorkers > 0L)(
-            ActionRequirement(
-              ants.availableWorkersLabel,
-              ants.availableWorkersCount,
-              cost.idleWorkers
-            )
+            ActionBlockers.availableWorkers(ants, cost.idleWorkers)
           )
           val costs = basicCosts ++ workers ++ requirements.filter(_.isCost)
           if (costs.isEmpty) Seq(span(className := "text-body-secondary", "Free"))
@@ -2741,10 +2733,7 @@ object MainForm {
     val blocker = enabledSignal
       .combineWith(costSignal, resourcesSignal, antsSignal, requirementsSignal, blockedReasonSignal)
       .map { case (enabled, cost, resources, ants, requirements, specific) =>
-        ActionBlockers.reason(enabled, cost, resources, ants, requirements, specific).map {
-          reason =>
-            (reason, ActionBlockers.duplicatesResourceCost(reason, cost, resources, requirements))
-        }
+        ActionBlockers.reason(enabled, cost, resources, ants, requirements, specific)
       }
       .distinct
     div(
@@ -2788,12 +2777,12 @@ object MainForm {
       ),
       actionCosts(costSignal, requirementsSignal),
       child.maybe <-- blocker.map(
-        _.map { case (reason, duplicate) =>
+        _.map { feedback =>
           div(
             idAttr := reasonId,
             className := "action-blocked-reason small text-danger text-center",
-            className("visually-hidden") := duplicate,
-            reason
+            className("visually-hidden") := feedback.duplicatesCost,
+            feedback.message
           )
         }
       ),

@@ -119,8 +119,14 @@ private[main] object BroodView {
       .combineWith(nestSignal)
       .map { case (ants, nest) =>
         List(
-          ActionRequirement("brood places", BroodProgression.openPlaces(ants, nest).toLong * u),
-          ActionRequirement("colony slots", BroodProgression.availableColonySlots(ants, nest)),
+          ActionRequirement(
+            ActionBlockers.Kind.BroodPlaces,
+            BroodProgression.openPlaces(ants, nest).toLong * u
+          ),
+          ActionRequirement(
+            ActionBlockers.Kind.ColonySlots,
+            BroodProgression.availableColonySlots(ants, nest)
+          ),
         )
       }
       .distinct
@@ -468,7 +474,7 @@ private[main] object BroodView {
             requirementsSignal =
               broodRequirementsSignal.map(_.filterNot(_.label == "brood places")),
             blockedReasonSignal = broodRequirementsSignal.map(
-              _.find(_.label == "colony slots").flatMap(ActionBlockers.missing)
+              _.find(_.kind == ActionBlockers.Kind.ColonySlots).flatMap(ActionBlockers.missing)
             ),
           )
         },
