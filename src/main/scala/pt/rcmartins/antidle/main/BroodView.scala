@@ -325,10 +325,16 @@ private[main] object BroodView {
               .combineWith(antsSignal, TickCalculator.larvalFeedingCost)
               .map { case (nest, ants, cost) =>
                 val current = Midden.stored(nest)
+                val carriers = Midden.carriers(ants)
+                val capacity = Midden.capacity(nest)
+                val nextCarrierRate = Option.when(
+                  carriers < Midden.Places && ants.availableWorkersCount >= u
+                )(Midden.netRefusePerTick(cost.sugar, carriers + 1L) * TicksPerSecond)
                 (
                   current,
-                  Midden.capacity(nest),
-                  (Midden.nextRefuse(ants, nest, cost.sugar) - current) * TicksPerSecond
+                  capacity,
+                  (Midden.nextRefuse(ants, nest, cost.sugar) - current) * TicksPerSecond,
+                  nextCarrierRate
                 )
               }
               .distinct
@@ -336,10 +342,13 @@ private[main] object BroodView {
               className := "refuse-meter small mb-2",
               className("text-danger") <-- blocked.map(_ > 0),
               child.text <-- flow.combineWith(blocked).map {
-                case (stored, capacity, rate, closed) =>
+                case (stored, capacity, rate, extraCarrierRate, closed) =>
                   val places = if (closed == 1) "place" else "places"
                   val crowded = if (closed > 0) s" · $closed $places blocked" else ""
-                  s"Waste ${prettyNumberStr(stored)}/${prettyNumberStr(capacity)} · ${signedRateStr(rate)}/s$crowded"
+                  val staffing = extraCarrierRate
+                    .filter(_ => closed > 0)
+                    .fold("")(net => s" · One more carrier: ${signedRateStr(net)}/s")
+                  s"Waste ${prettyNumberStr(stored)}/${prettyNumberStr(capacity)} · ${signedRateStr(rate)}/s$crowded$staffing"
               }
             )
           }
