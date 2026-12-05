@@ -97,23 +97,23 @@ for existing queue entries when loading the colony.
 Use **+ Add bonus** to choose a supported effect and **×** to remove it.
 Any chamber can use the shared storage, slot, laying speed, and production
 effects. Bonuses apply per purchased level and add across chamber types.
-Starter housing, brood places, and storage remain part of the colony base.
-Protein Storage research also activates the protein bonus on the starter
-Food Storage level.
+Starting housing, brood places, and storage come from Colony Base.
+Protein Storage research adds 100 capacity and activates the protein bonuses
+from purchased chamber levels.
 
 Protein bonuses require Protein Storage. Extra aphid housing requires Aphid
 Shelters. Waste storage becomes active when waste is unlocked. Knowledge
-storage is unlimited by default and can be set in Colony Base. Chamber production percentages add across chambers and
-apply after research bonuses. New laying orders use the updated speed;
-orders already laying keep their original timing.
+storage is unlimited by default and can be set in Colony Base. Chamber production
+percentages add across chambers and apply after research bonuses. New laying
+orders use the updated speed, and orders already laying keep their original timing.
 
 The game and simulator use the same catalog. Version 8 saves store purchased
 chamber levels and resource amounts. On load, capacity comes from the current
 Colony Base, chambers, research, repletes and outposts. Version 7 saves migrate
 Queen and Food Storage by subtracting their old starter level. Starting stock
-is applied only at founding. Excess resources stay
-spendable and lower housing limits block new commitments while existing
-animals remain. Existing waste follows the waste system’s capacity rules.
+is applied only at founding. Excess resources stay spendable and lower housing
+limits block new commitments while existing animals remain. Existing waste
+follows the waste system’s capacity rules.
 
 ## Where to edit
 
