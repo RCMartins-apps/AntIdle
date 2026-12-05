@@ -3,7 +3,6 @@ package pt.rcmartins.antidle.main
 import com.raquo.airstream.ownership.OneTimeOwner
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.codecs.StringAsIsCodec
-import com.raquo.laminar.modifiers.EventListener
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom
 import org.scalajs.dom.{svg => _, _}
@@ -59,11 +58,12 @@ object MainForm {
 
   private[main] def infoDetails(
       label: String,
-      content: ReactiveHtmlElement[HTMLDivElement]
+      content: ReactiveHtmlElement[HTMLDivElement],
+      remember: Boolean = true
   ): ReactiveHtmlElement[HTMLElement] =
     detailsTag(
       className := "info-details",
-      rememberDetails("info." + label),
+      Option.when(remember)(rememberDetails("info." + label)),
       summaryTag(
         className := "info-summary",
         aria.label := s"About $label",
@@ -705,6 +705,8 @@ object MainForm {
         )
       }
 
+      val bonus = Actions.getActionBonus(buildTask.chamberType)
+
       div(
         className := "queued-building border-bottom pb-2 mb-2",
         dataAttr("queue-index") := index.toString,
@@ -717,13 +719,6 @@ object MainForm {
               nest.buildQueue.take(index).count(_.chamberType == buildTask.chamberType)
             s"$from → ${from + 1}"
           }.distinct,
-        ).amendThis(elem =>
-          createTooltipForActionButton(
-            elem = elem,
-            descriptionSignal = Val(None),
-            costSignal = Val(buildTask.actionCost),
-            bonusSignal = Actions.getActionBonus(buildTask.chamberType),
-          )
         ),
         div(
           className := "build-controls",
@@ -764,6 +759,23 @@ object MainForm {
             }
         ),
         actionCosts(Val(buildTask.actionCost), Val(Nil)),
+        child.maybe <-- bonus
+          .map(_ != ActionBonus.empty)
+          .distinct
+          .map(hasBonus =>
+            Option.when(hasBonus)(
+              infoDetails(
+                s"${buildTask.chamberType.name}, queue entry ${index + 1}",
+                actionDetails(
+                  Val(None),
+                  Val(buildTask.actionCost),
+                  bonus,
+                  includeCosts = false
+                ),
+                remember = false
+              ).amend(className := "build-queue-details")
+            )
+          ),
       )
     }
 
@@ -2794,19 +2806,6 @@ object MainForm {
       ),
     )
   }
-
-  private def createTooltipForActionButton(
-      elem: ReactiveHtmlElement[HTMLElement],
-      descriptionSignal: Signal[Option[ReactiveHtmlElement[HTMLDivElement]]],
-      costSignal: Signal[ActionCost],
-      bonusSignal: Signal[ActionBonus],
-      requirementsSignal: Signal[List[ActionRequirement]] = Val(Nil),
-      includeCosts: Boolean = true,
-  ): EventListener[MouseEvent, MouseEvent] =
-    setTooltip(
-      elem,
-      actionDetails(descriptionSignal, costSignal, bonusSignal, requirementsSignal, includeCosts)
-    )
 
   private[main] def actionFact(label: String, text: String): ReactiveHtmlElement[HTMLDivElement] =
     div(className := "action-detail-row", b(s"$label: "), text)

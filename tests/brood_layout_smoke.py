@@ -317,6 +317,19 @@ def check(page, width, url):
     first = rows.nth(0)
     expect(first.locator('.build-estimate')).to_have_text('Needs resources')
     expect(rows.nth(1).locator('.build-estimate')).to_have_text('Needs resources')
+    details = rows.nth(1).locator('.build-queue-details')
+    summary = details.locator('summary')
+    summary.focus()
+    page.keyboard.press('Enter')
+    expect(details).to_have_attribute('open', '')
+    expect(details.locator('.action-result .resource-icon-colony')).to_be_visible()
+    if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
+        rows.nth(1).screenshot(path=str(artifacts / 'queue-details.png'))
+    page.clock.run_for(200)
+    expect(details).to_have_attribute('open', '')
+    summary.click()
+    expect(details).not_to_have_attribute('open', '')
+    assert_fits(page, width)
     capped = copy.deepcopy(queued)
     capped['basicResources']['sugar']['maxAmount'] = 1000 * UNIT
     if 'chamberCapacityBase' in capped:
