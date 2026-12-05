@@ -345,16 +345,27 @@ private[main] object ExploreView {
         className := "collection-trail mt-2",
         dataAttr("route") := route.id,
         div(
-          className := "trail-preview small",
-          child.text <-- snapshotSignal.map { data =>
+          className := "trail-preview small d-flex flex-wrap gap-2",
+          children <-- snapshotSignal.map { data =>
             val count = Math
               .max(PheromoneTrails.Step, PheromoneTrails.target(data.exploration, route.id))
             val (baseRate, cost) = PheromoneTrails.nominal(route, count, data.upgrades)
             val rate =
               if (route.sugarReward > 0L) ColonyMilestones.sugar(baseRate, data.statistics)
               else baseRate
-            s"${signedRateStr(rate * TicksPerSecond)} ${ExplorationHelper
-                .resource(route)}/s · ${signedRateStr(-cost * TicksPerSecond)} sugar/s supplies"
+            val resource = ExplorationHelper.resource(route)
+            Seq(
+              span(
+                className := "text-nowrap",
+                ResourceIcons.forLabel(resource).map(ResourceIcons.icon),
+                s"${signedRateStr(rate * TicksPerSecond)} $resource/s"
+              ),
+              span(
+                className := "text-nowrap",
+                ResourceIcons.icon(ResourceIcons.Sugar),
+                s"${signedRateStr(-cost * TicksPerSecond)} sugar/s supplies"
+              )
+            )
           }
         ),
         div(

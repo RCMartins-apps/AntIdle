@@ -3,7 +3,6 @@ package pt.rcmartins.antidle.main
 import com.raquo.airstream.ownership.OneTimeOwner
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.codecs.StringAsIsCodec
-import com.raquo.laminar.modifiers.EventListener
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom
 import org.scalajs.dom.{svg => _, _}
@@ -59,11 +58,12 @@ object MainForm {
 
   private[main] def infoDetails(
       label: String,
-      content: ReactiveHtmlElement[HTMLDivElement]
+      content: ReactiveHtmlElement[HTMLDivElement],
+      remember: Boolean = true
   ): ReactiveHtmlElement[HTMLElement] =
     detailsTag(
       className := "info-details",
-      rememberDetails("info." + label),
+      Option.when(remember)(rememberDetails("info." + label)),
       summaryTag(
         className := "info-summary",
         aria.label := s"About $label",
@@ -705,6 +705,8 @@ object MainForm {
         )
       }
 
+      val bonus = Actions.getActionBonus(buildTask.chamberType)
+
       div(
         className := "queued-building border-bottom pb-2 mb-2",
         dataAttr("queue-index") := index.toString,
@@ -717,13 +719,6 @@ object MainForm {
               nest.buildQueue.take(index).count(_.chamberType == buildTask.chamberType)
             s"$from → ${from + 1}"
           }.distinct,
-        ).amendThis(elem =>
-          createTooltipForActionButton(
-            elem = elem,
-            descriptionSignal = Val(None),
-            costSignal = Val(buildTask.actionCost),
-            bonusSignal = Actions.getActionBonus(buildTask.chamberType),
-          )
         ),
         div(
           className := "build-controls",
@@ -764,6 +759,23 @@ object MainForm {
             }
         ),
         actionCosts(Val(buildTask.actionCost), Val(Nil)),
+        child.maybe <-- bonus
+          .map(_ != ActionBonus.empty)
+          .distinct
+          .map(hasBonus =>
+            Option.when(hasBonus)(
+              infoDetails(
+                s"${buildTask.chamberType.name}, queue entry ${index + 1}",
+                actionDetails(
+                  Val(None),
+                  Val(buildTask.actionCost),
+                  bonus,
+                  includeCosts = false
+                ),
+                remember = false
+              ).amend(className := "build-queue-details")
+            )
+          ),
       )
     }
 
@@ -1459,18 +1471,32 @@ object MainForm {
                     .distinct
                 ),
                 div(
-                  child.text <-- antsSignal
+                  className := "d-flex flex-wrap gap-2",
+                  children <-- antsSignal
                     .combineWith(resourcesSignal, upgradesSignal, nestSignal)
                     .map { case (ants, resources, upgrades, currentNest) =>
                       val harvest =
                         OutpostProgression.harvestPerTick(ants, currentNest, upgrades, resources)
                       val state =
-                        if (ants.taskWorkers(AntTask.SeedForager) == 0L) "0 Seed Foragers"
+                        if (ants.taskWorkers(AntTask.SeedForager) == 0L)
+                          Seq(span("0 Seed Foragers"))
                         else if (resources.protein.atCapacity && harvest.protein == 0L)
-                          "Protein full · water use paused"
-                        else if (resources.water.amount == 0L) "Needs water · foraging paused"
+                          Seq(span("Protein full · water use paused"))
+                        else if (resources.water.amount == 0L)
+                          Seq(span("Needs water · foraging paused"))
                         else
-                          s"${signedRateStr(harvest.protein * TicksPerSecond, compact = false)} protein/s · ${signedRateStr(-harvest.water * TicksPerSecond, compact = false)} water/s"
+                          Seq(
+                            span(
+                              className := "text-nowrap",
+                              ResourceIcons.icon(ResourceIcons.Protein),
+                              s"${signedRateStr(harvest.protein * TicksPerSecond, compact = false)} protein/s"
+                            ),
+                            span(
+                              className := "text-nowrap",
+                              ResourceIcons.icon(ResourceIcons.Water),
+                              s"${signedRateStr(-harvest.water * TicksPerSecond, compact = false)} water/s"
+                            )
+                          )
                       state
                     }
                 ),
@@ -1726,6 +1752,7 @@ object MainForm {
             ),
             div(
               className := "territory-rate small mb-1",
+              ResourceIcons.icon(ResourceIcons.Protein),
               child.text <-- claimPlan.map { case (workers, guards) =>
                 s"+${resourceRateStr(TerritoryProgression.rate(workers.toLong, guards))} protein/s"
               }
@@ -1811,11 +1838,13 @@ object MainForm {
             ),
             div(
               className := "territory-pending",
+              ResourceIcons.icon(ResourceIcons.Protein),
               child.text <-- siteSignal
                 .map(site => s"Haul: ${prettyNumberStr(site.pendingProtein)} protein")
             ),
             div(
               className := "territory-rate small",
+              ResourceIcons.icon(ResourceIcons.Protein),
               child.text <-- activeCrew.map { case (workers, guards) =>
                 s"+${resourceRateStr(TerritoryProgression.rate(workers, guards))} protein/s"
               }
@@ -2794,19 +2823,6 @@ object MainForm {
       ),
     )
   }
-
-  private def createTooltipForActionButton(
-      elem: ReactiveHtmlElement[HTMLElement],
-      descriptionSignal: Signal[Option[ReactiveHtmlElement[HTMLDivElement]]],
-      costSignal: Signal[ActionCost],
-      bonusSignal: Signal[ActionBonus],
-      requirementsSignal: Signal[List[ActionRequirement]] = Val(Nil),
-      includeCosts: Boolean = true,
-  ): EventListener[MouseEvent, MouseEvent] =
-    setTooltip(
-      elem,
-      actionDetails(descriptionSignal, costSignal, bonusSignal, requirementsSignal, includeCosts)
-    )
 
   private[main] def actionFact(label: String, text: String): ReactiveHtmlElement[HTMLDivElement] =
     div(className := "action-detail-row", b(s"$label: "), text)
