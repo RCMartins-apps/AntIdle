@@ -1,7 +1,7 @@
 # Changing balance and unlock timing
 
 The game and the balance runner share upgrade and exploration definitions.
-Save version 7 uses a handcrafted finite map. Older XP pacing baselines are historical.
+The game uses a handcrafted finite map. Older XP pacing baselines are historical.
 
 ## Colony Workshop
 
@@ -97,20 +97,23 @@ for existing queue entries when loading the colony.
 Use **+ Add bonus** to choose a supported effect and **×** to remove it.
 Any chamber can use the shared storage, slot, laying speed, and production
 effects. Bonuses apply per purchased level and add across chamber types.
-Starter housing, brood places, and storage remain part of the colony base.
-Protein Storage research also activates the protein bonus on the starter
-Food Storage level.
+Starting housing, brood places, and storage come from Colony Base.
+Protein Storage research adds 100 capacity and activates the protein bonuses
+from purchased chamber levels.
 
 Protein bonuses require Protein Storage. Extra aphid housing requires Aphid
 Shelters. Waste storage becomes active when waste is unlocked. Knowledge
-remains unlimited. Chamber production percentages add across chambers and
-apply after research bonuses. New laying orders use the updated speed;
-orders already laying keep their original timing.
+storage is unlimited by default and can be set in Colony Base. Chamber production
+percentages add across chambers and apply after research bonuses. New laying
+orders use the updated speed, and orders already laying keep their original timing.
 
-The game and simulator use the same catalog. Loaded colonies recalculate
-capacities using their saved or migrated base. Excess resources stay
-spendable and lower housing limits block new commitments while existing
-animals remain. Existing waste follows the waste system’s capacity rules.
+The game and simulator use the same catalog. Version 8 saves store purchased
+chamber levels and resource amounts. On load, capacity comes from the current
+Colony Base, chambers, research, repletes and outposts. Version 7 saves migrate
+Queen and Food Storage by subtracting their old starter level. Starting stock
+is applied only at founding. Excess resources stay spendable and lower housing
+limits block new commitments while existing animals remain. Existing waste
+follows the waste system’s capacity rules.
 
 ## Where to edit
 
@@ -208,3 +211,12 @@ mechanic and extract further tuning points when working on that mechanic.
 See [Balance lab](../tools/balance/README.md) for CLI details. Ask players whether
 goals were clear, choices meaningful and waits satisfying. The ≥80% enjoyment
 aspiration needs real feedback; faster simulated progress alone isn't success.
+
+### Colony Base
+
+The **Colony Base** tab edits the starting stock, base storage and starting slot
+counts in [colony-base.json](../src/main/balance/colony-base.json). The Workshop
+shows resource quantities in game units. The file stores fixed-point amounts
+and whole slot counts. Empty Knowledge storage means unlimited capacity.
+Starting stock is granted at founding. Draft comparisons use the same catalog
+as the game and include the Colony Base draft in their balance fingerprint.

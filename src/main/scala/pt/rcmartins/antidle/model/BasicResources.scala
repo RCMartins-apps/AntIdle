@@ -1,6 +1,7 @@
 package pt.rcmartins.antidle.model
 
 import pt.rcmartins.antidle.game.Constants.u
+import pt.rcmartins.antidle.game.balance.ColonyBase
 import pt.rcmartins.antidle.model.BasicResources.BasicResource
 import zio.json._
 
@@ -40,13 +41,19 @@ object BasicResources {
   implicit val decoder: JsonDecoder[BasicResources] = DeriveJsonDecoder.gen[BasicResources]
   implicit val encoder: JsonEncoder[BasicResources] = DeriveJsonEncoder.gen[BasicResources]
 
-  val initial: BasicResources = BasicResources(
-    sugar = BasicResource(0L, 1000 * u),
-    tunnelingSpace = BasicResource(0L, 1000 * u),
-    knowledge = BasicResource(0L, Long.MaxValue),
-  )
+  lazy val initial: BasicResources = {
+    val capacity = ColonyBase.current.storage
+    BasicResources(
+      sugar = BasicResource(0L, capacity.sugar),
+      tunnelingSpace = BasicResource(0L, capacity.tunnelingSpace),
+      protein = BasicResource(0L, capacity.protein),
+      water = BasicResource(0L, capacity.water),
+      knowledge = BasicResource(0L, capacity.knowledge.getOrElse(Long.MaxValue)),
+      resin = BasicResource(0L, capacity.resin),
+    )
+  }
 
-  case class BasicResource(amount: Long, maxAmount: Long) {
+  case class BasicResource(amount: Long, maxAmount: Long = 0L) {
 
     def >(amount: Long): Boolean = this.amount > amount
 

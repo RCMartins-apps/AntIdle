@@ -2,6 +2,7 @@ package pt.rcmartins.antidle.model
 
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.game.ChamberBonuses
+import pt.rcmartins.antidle.game.balance.ColonyBase
 import zio.json._
 
 case class NestAttributes(
@@ -50,6 +51,10 @@ object NestAttributes {
 
   implicit val encoder: JsonEncoder[NestAttributes] = DeriveJsonEncoder.gen[NestAttributes]
 
-  val initial: NestAttributes = NestAttributes(aphidsInitialized = true)
+  lazy val initial: NestAttributes = NestAttributes(
+    maxEggs = ColonyBase.current.broodPlaces.toLong * u,
+    maxAnts = ColonyBase.current.colonyPlaces.toLong * u,
+    aphidsInitialized = true
+  )
 
 }

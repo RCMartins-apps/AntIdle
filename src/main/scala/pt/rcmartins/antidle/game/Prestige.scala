@@ -57,7 +57,6 @@ object Prestige {
     _.beyondWoodland
   )
 
-  private val StartingSugar: Long = 2L * BroodProgression.eggCost(AntsData.initial)
   val ProvisionSugar: Long = 3L * BroodProgression.eggCost(AntsData.initial)
   val FoundingProvisions = Understanding(
     "founding-provisions",
@@ -76,7 +75,15 @@ object Prestige {
   def startingResources(lineage: Lineage): BasicResources = {
     val initial = BasicResources.initial
     val bonus = if (lineage.foundingProvisions) ProvisionSugar else 0L
-    initial.copy(sugar = initial.sugar + (StartingSugar + bonus))
+    val stock = pt.rcmartins.antidle.game.balance.ColonyBase.current.startingStock
+    initial.copy(
+      sugar = (initial.sugar + stock.sugar) + bonus,
+      tunnelingSpace = initial.tunnelingSpace + stock.tunnelingSpace,
+      protein = initial.protein + stock.protein,
+      water = initial.water + stock.water,
+      knowledge = initial.knowledge + stock.knowledge.getOrElse(0L),
+      resin = initial.resin + stock.resin
+    )
   }
 
   def projectedPrerequisites(lineage: Lineage, selected: Set[String]): Lineage =

@@ -133,7 +133,8 @@ class RoyalNurserySuite extends FunSuite {
   }
 
   test("royal construction waits for resin then spends all costs once without creating brood") {
-    val queued = Construction.enqueue(researched, ChamberType.RoyalNursery)
+    val ready = ChamberBonuses.reconcileCapacities(researched)
+    val queued = Construction.enqueue(ready, ChamberType.RoyalNursery)
     assertEquals(queued.nestAttributes.buildQueue.head.actionCost.resin, 80L * u)
     assertEquals(Construction.tick(queued), queued)
     val funded = queued.giveResources(resin = 80 * u)

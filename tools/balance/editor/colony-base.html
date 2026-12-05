@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Colony Base · Colony Workshop</title>
+  <link rel="stylesheet" href="/editor.css">
+  <script src="/draft-storage.js" defer></script>
+  <script src="/draft-history.js" defer></script>
+  <script src="/draft-review.js" defer></script>
+  <script src="/validation.js" defer></script>
+  <script src="/comparison.js" defer></script>
+  <script src="/resource-icons.js" defer></script>
+  <script src="/colony-base.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="brand"><div><p>Colony Workshop</p><h1>Colony Base</h1></div></div>
+    <div class="header-actions">
+      <a href="/">Upgrades</a>
+      <a href="/chambers">Chambers</a>
+      <a href="/colony-base">Colony Base</a>
+      <div class="history-actions" role="group" aria-label="Draft history">
+        <button id="undo" type="button" disabled>Undo</button>
+        <button id="redo" type="button" disabled>Redo</button>
+      </div>
+      <button id="revert" type="button" disabled>Revert edits</button>
+      <button id="save" class="primary" type="submit" form="colony-base-editor" disabled>Save changes</button>
+    </div>
+  </header>
+  <p id="draft-summary" hidden></p>
+  <p id="status" role="status" aria-live="polite">Loading colony base…</p>
+  <main class="chamber-workspace">
+    <form id="colony-base-editor" class="inspector chamber-editor" hidden>
+      <section>
+        <h2>Starting stock</h2>
+        <div id="starting-stock" class="chamber-bonus-list"></div>
+      </section>
+      <section>
+        <h2>Base bonuses</h2>
+        <div id="base-bonuses" class="chamber-bonus-list"></div>
+      </section>
+    </form>
+    <section class="comparison" aria-label="Balance comparison">
+      <button type="button" id="compare" disabled>Compare draft</button>
+      <button type="button" id="cancel-comparison" hidden>Cancel comparison</button>
+      <p id="comparison-status" aria-live="polite"></p>
+      <div id="comparison-result"></div>
+    </section>
+  </main>
+  <dialog class="draft-review" aria-labelledby="draft-review-title">
+    <h2 id="draft-review-title">Review changes before saving</h2>
+    <div class="draft-review-results"></div>
+    <div class="draft-review-actions">
+      <button type="button" class="draft-review-cancel" autofocus>Cancel</button>
+      <button type="button" class="primary draft-review-confirm">Confirm save</button>
+    </div>
+  </dialog>
+</body>
+</html>

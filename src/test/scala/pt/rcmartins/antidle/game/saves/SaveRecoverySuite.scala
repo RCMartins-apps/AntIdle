@@ -11,7 +11,7 @@ class SaveRecoverySuite extends FunSuite {
   test("decode distinguishes invalid Base64, malformed JSON and incompatible versions") {
     assertEquals(SaveLoad.decode("%%%"), Left(SaveLoad.Malformed))
     assertEquals(SaveLoad.decode("""{"version":"""), Left(SaveLoad.Malformed))
-    val old = AllDataForSave.fromAllData(initial).copy(version = AllData.CurrentVersion - 1)
+    val old = AllDataForSave.fromAllData(initial).copy(version = 6)
     assertEquals(SaveLoad.decode(old.toJson), Left(SaveLoad.Incompatible))
     assert(SaveLoad.decode(SaveLoad.saveString(initial)).isRight)
   }

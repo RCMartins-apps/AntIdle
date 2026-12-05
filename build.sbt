@@ -52,6 +52,7 @@ lazy val root =
              |    new String(java.util.Base64.getDecoder.decode(chunks.mkString), "UTF-8")
              |  lazy val json: String = decode(${chunks("upgrades.json")})
              |  lazy val chambersJson: String = decode(${chunks("chambers.json")})
+             |  lazy val colonyBaseJson: String = decode(${chunks("colony-base.json")})
              |}
              |""".stripMargin
         if (!output.exists || IO.read(output) != source) IO.write(output, source)

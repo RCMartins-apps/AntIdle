@@ -11,16 +11,19 @@ object BalanceIdentity {
       UpgradeBalance.definitions.map { case (upgrade, definition) =>
         upgrade.name -> definition
       },
-      ChamberPricing.prices
+      ChamberPricing.prices,
+      ColonyBase.current
     )
 
   private[balance] def fingerprint(
       upgrades: Map[String, UpgradeDefinition],
-      chambers: Map[String, ChamberPricing.Definition]
+      chambers: Map[String, ChamberPricing.Definition],
+      colonyBase: ColonyBase.Definition
   ): String = {
     val catalog = Json.Obj(
       "upgrades" -> upgrades.toJsonAST.toOption.get,
-      "chambers" -> chambers.toJsonAST.toOption.get
+      "chambers" -> chambers.toJsonAST.toOption.get,
+      "colonyBase" -> colonyBase.toJsonAST.toOption.get
     )
     val bytes = canonical(catalog).toJson.getBytes(UTF_8)
     // FNV-1a uses the same fixed-width arithmetic in the browser and Node.
