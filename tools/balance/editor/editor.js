@@ -70,7 +70,7 @@ function parseUnits(text) {
 }
 
 function updateButtons(message) {
-  draftHistory.update(saving);
+  draftHistory.update(saving || staleDraft);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
   el('review-stale').hidden = !staleDraft;
   el('save').disabled = saving || staleDraft || changed === 0 || Boolean(layout?.error);

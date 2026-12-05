@@ -19,15 +19,17 @@ private[main] object ResourceCapacityView {
       }
       val chambers = if (bonuses) {
         ChamberBonuses.storageByChamber(data.nestAttributes, resource).map { case (kind, amount) =>
-          val label = if (resource == "protein") s"${kind.name} (Protein Storage)" else kind.name
-          label -> amount
+          kind.name -> amount
         }
       } else Nil
       val repletes = Option.when(resource == "water" && data.ants.repletes > 0L)(
         "Repletes" -> RepleteProgression.storedWaterCapacity(data.ants)
       )
+      val research = Option.when(resource == "protein" && bonuses)(
+        "Protein Storage research" -> ChamberBonuses.ProteinStorageResearchCapacity
+      )
       var remaining = limit
-      val sources = (chambers ++ repletes).flatMap { case (label, amount) =>
+      val sources = (research.toList ++ chambers ++ repletes).flatMap { case (label, amount) =>
         val share = Math.min(remaining, amount)
         remaining -= share
         Option.when(share > 0L)(label -> share)

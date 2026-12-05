@@ -229,7 +229,8 @@ def check(page, width, url):
         panel.screenshot(path=str(path/'brood-options-closed.png'))
 
     crowded=copy.deepcopy(game)
-    crowded['basicResources']['sugar'].update(amount=1500*UNIT,maxAmount=2000*UNIT)
+    crowded['nestAttributes']['chambers']['foodStorageChamber']['level'] = 1
+    crowded['basicResources']['sugar']['amount'] = 1500 * UNIT
     crowded['basicResources']['tunnelingSpace'].update(amount=1000*UNIT,maxAmount=1500*UNIT)
     nursery_level = 2
     nursery = json.loads((ROOT / 'src/main/balance/chambers.json').read_text(encoding='utf-8'))['Nursery']
@@ -298,7 +299,9 @@ def check(page, width, url):
             'RepleteStorage', 'RoyalNurseryPlanning', 'ConstructionPlanning',
         }:
             upgrade['unlocked'] = True
-    late['basicResources']['sugar'].update(amount=0, maxAmount=4000 * UNIT)
+    late['nestAttributes']['chambers']['foodStorageChamber']['level'] = 3
+    late['nestAttributes']['chambers']['nestChamber']['level'] = 1
+    late['basicResources']['sugar']['amount'] = 0
     chamber_order(late, [
         'Expand Nest', "Queen's Chamber", 'Food Storage Chamber', 'Nursery Chamber',
         'Waste Chamber', 'Aphid Chamber', 'Replete Chamber', 'Royal Nursery',
@@ -331,9 +334,7 @@ def check(page, width, url):
     expect(details).not_to_have_attribute('open', '')
     assert_fits(page, width)
     capped = copy.deepcopy(queued)
-    capped['basicResources']['sugar']['maxAmount'] = 1000 * UNIT
-    if 'chamberCapacityBase' in capped:
-        capped['chamberCapacityBase']['sugar'] -= 3000 * UNIT
+    capped['nestAttributes']['chambers']['foodStorageChamber']['level'] = 0
     load_game(page, capped)
     select_tab(page, 'Chambers')
     expect(first.locator('.build-estimate')).to_have_text('Sugar capacity too low')
