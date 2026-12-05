@@ -9,6 +9,7 @@
   <script src="/draft-storage.js" defer></script>
   <script src="/draft-history.js" defer></script>
   <script src="/draft-review.js" defer></script>
+  <script src="/stale-draft.js" defer></script>
   <script src="/validation.js" defer></script>
   <script src="/comparison.js" defer></script>
   <script src="/resource-icons.js" defer></script>
@@ -25,6 +26,7 @@
         <button id="undo" type="button" disabled>Undo</button>
         <button id="redo" type="button" disabled>Redo</button>
       </div>
+      <button id="review-stale" type="button" hidden>Review stale draft</button>
       <button id="revert" type="button" disabled>Revert edits</button>
       <button id="save" class="primary" type="submit" form="colony-base-editor" disabled>Save changes</button>
     </div>
@@ -57,5 +59,15 @@
       <button type="button" class="primary draft-review-confirm">Confirm save</button>
     </div>
   </dialog>
+  <dialog id="stale-review" class="draft-review" aria-labelledby="stale-review-title">
+    <h2 id="stale-review-title">Review stale draft</h2>
+    <div class="draft-review-results stale-review-results"></div>
+    <div class="draft-review-actions">
+      <button type="button" class="stale-review-cancel" autofocus>Cancel</button>
+      <button type="button" class="primary stale-review-apply">Reapply selected edits</button>
+    </div>
+  </dialog>
 </body>
+</html>
+
 </html>

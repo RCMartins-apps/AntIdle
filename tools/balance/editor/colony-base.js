@@ -31,13 +31,14 @@ async function request(options) {
 
 function refresh(persist = true) {
   dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
-  if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog} : null);
+  if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog, base: saved} : null);
+  document.getElementById('review-stale').hidden = !stale;
   form.inert = stale || saving;
   save.disabled = stale || saving || !dirty;
   revert.disabled = saving || (!stale && !dirty);
   draftHistory.update(stale || saving);
   status.classList.toggle('error', stale);
-  status.textContent = stale ? 'The saved colony base changed. Revert edits to discard the older draft.' :
+  status.textContent = stale ? 'The saved colony base changed. Review the older draft or revert edits.' :
     dirty ? 'Unsaved colony base edits.' : 'No unsaved changes.';
 }
 
@@ -142,6 +143,20 @@ request().then(data => {
   render();
   refresh(false);
   form.hidden = false;
+  workshopStaleDraft({
+    entry: () => stale ? drafts.recover() : null,
+    latest: () => saved,
+    format: (value, path) => value === null && path[0] === 'storage' ? 'Unlimited' :
+      typeof value === 'number' && ['startingStock', 'storage'].includes(path[0]) ?
+        reviewAmount(value, unit) : JSON.stringify(value),
+    apply(merged) {
+      catalog = merged;
+      stale = false;
+      draftHistory.reset(catalog);
+      render();
+      refresh();
+    },
+  });
   const review = workshopDraftReview(reviewChanges, field => document.getElementById(fieldId(field)).focus(), saveBase);
   form.addEventListener('submit', event => {
     event.preventDefault();
