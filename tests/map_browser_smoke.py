@@ -307,6 +307,12 @@ def check_trails(page, width, base):
     expect(page.get_by_role('button', name='Collect Nectar', exact=True)).to_have_count(0)
     expect(page.locator('.site-haul .map-action-title')).to_have_text('Collect Trail', use_inner_text=True)
     trail = page.locator('.collection-trail[data-route="nectar-meadow"]')
+    preview = trail.locator('.trail-preview')
+    expect(preview.locator('.resource-icon-sugar')).to_have_count(2)
+    expect(preview).to_contain_text('sugar/s supplies')
+    if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
+        Path(os.environ['ANTIDLE_ARTIFACTS']).mkdir(parents=True, exist_ok=True)
+        preview.screenshot(path=str(Path(os.environ['ANTIDLE_ARTIFACTS']) / 'trail-rates.png'))
     add = page.get_by_role('button', name='Assign 5 trail workers to Nectar Meadow', exact=True)
     for _ in range(3):
         add.click()
@@ -466,6 +472,8 @@ def check_territory_guards(page, width, base):
     expect(plan.locator('.territory-guard-count')).to_have_text('1')
     expect(page.locator('.territory-active-guards')).to_have_text('2 guarding this round')
     expect(page.locator('.territory-rate')).to_have_text('+2.4 protein/s')
+    expect(page.locator('.territory-rate .resource-icon-protein')).to_be_visible()
+    expect(page.locator('.territory-pending .resource-icon-protein')).to_be_visible()
     assert_fits(page, width)
     if width == 390:
         page.locator('.territory-card').screenshot(path=str(artifacts / 'territory-guard-rotation.png'))
