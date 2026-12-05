@@ -27,7 +27,10 @@ object Midden {
     Math.max(0L, Math.min(Places.toLong, ants.taskWorkers(AntTask.RefuseCarrier) / u))
 
   def netRefusePerTick(larvalSugar: Long, carrierCount: Long): Long =
-    Math.max(0L, larvalSugar) * RefusePerLarvalSugar - carrierCount * ClearPerSecond / TicksPerSecond
+    Math.max(
+      0L,
+      larvalSugar
+    ) * RefusePerLarvalSugar - carrierCount * ClearPerSecond / TicksPerSecond
 
   def nextRefuse(ants: AntsData, nest: NestAttributes, larvalSugar: Long): Long = {
     val max = capacity(nest)
