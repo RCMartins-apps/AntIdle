@@ -263,7 +263,7 @@ def check_trails(page, width, base):
     game = copy.deepcopy(base)
     game['ants'].update(workers=100 * UNIT, scouts=5 * UNIT, smallWorkers=0,
         tasks=[[{'SugarCollector': {}}, 100 * UNIT]], defaultTask={'SugarCollector': {}},
-        lineage={'foundings': 1, 'dna': 0, 'sharedPaths': True})
+        lineage={'foundings': 1, 'dna': 0, 'sharedPaths': False})
     game['basicResources']['sugar'].update(amount=10000 * UNIT, maxAmount=100000 * UNIT)
     for key in ['protein', 'water', 'resin']:
         game['basicResources'][key].update(amount=0, maxAmount=100000 * UNIT)
@@ -271,7 +271,7 @@ def check_trails(page, width, base):
     load_game(page, game)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="nectar-meadow"]').click()
-    expect(page.locator('.pheromone-trails')).to_have_count(0)
+    expect(page.locator('.collection-trail')).to_have_count(0)
     crew = page.locator('#map-worker-count')
     expect(crew).to_have_attribute('min', '5')
     expect(crew).to_have_attribute('max', '50')
@@ -296,6 +296,16 @@ def check_trails(page, width, base):
     expect(crew).to_have_value('50')
     crew.fill('5')
     crew.press('Tab')
+    page.get_by_role('button', name='Collect Nectar', exact=True).click()
+    unlocked = save_game(page)
+    assert len(unlocked['exploration']['explorationParties']) == 1
+    unlocked['ants']['lineage']['sharedPaths'] = True
+    load_game(page, unlocked)
+    select_tab(page, 'Explore')
+    page.locator('.map-hex[data-site="nectar-meadow"]').click()
+    expect(crew).to_have_count(0)
+    expect(page.get_by_role('button', name='Collect Nectar', exact=True)).to_have_count(0)
+    expect(page.locator('.site-haul .map-action-title')).to_have_text('Collect Trail', use_inner_text=True)
     trail = page.locator('.collection-trail[data-route="nectar-meadow"]')
     add = page.get_by_role('button', name='Assign 5 trail workers to Nectar Meadow', exact=True)
     for _ in range(3):
@@ -304,16 +314,16 @@ def check_trails(page, width, base):
     trail.get_by_role('button', name='Maximize trail workers at Nectar Meadow').click()
     expect(trail.locator('.trail-staffing')).to_have_text('50/50 workers')
     expect(add).to_be_disabled()
-    trail.get_by_label('About Collection trail', exact=True).click()
+    trail_help = page.locator('.site-haul .info-details')
+    trail_help.get_by_label('About Collect Trail', exact=True).click()
     page.clock.run_for(1000)
-    expect(trail.locator('.info-details')).to_have_attribute('open', '')
+    expect(trail_help).to_have_attribute('open', '')
     active = save_game(page)
     assert active['exploration']['collectionTrails'] == [{'destination': 'nectar-meadow', 'workers': 50 * UNIT}]
     assert active['exploration']['depleted']['nectar-meadow'] > 0
-    assert active['exploration']['explorationParties'] == []
+    assert len(active['exploration']['explorationParties']) == 1
     select_tab(page, 'Explore')
-    # Manual collection remains available alongside a trail, using the same deposit.
-    page.get_by_role('button', name='Collect Nectar', exact=True).click()
+    expect(page.get_by_role('button', name='Collect Nectar', exact=True)).to_have_count(0)
     trail.get_by_role('button', name='Recall trail', exact=True).click()
     page.locator('.map-hex[data-site="woodland-edge"]').click()
     page.get_by_role('button', name='Assign 5 trail workers to Woodland Edge', exact=True).click()
@@ -344,6 +354,7 @@ def check_trails(page, width, base):
         page.locator('.standard-worker-tasks .staffing-breakdown').screenshot(path=str(artifacts / 'worker-staffing-390.png'))
     one_scout = copy.deepcopy(game)
     one_scout['ants']['scouts'] = UNIT
+    one_scout['ants']['lineage']['sharedPaths'] = True
     load_game(page, one_scout)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="nectar-meadow"]').click()
@@ -370,7 +381,7 @@ def check_trails(page, width, base):
     artifacts.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(artifacts / f'trails-{width}.png'), full_page=True)
     page.locator('.map-site-card').screenshot(path=str(artifacts / f'trails-panel-{width}.png'))
-    print(f'PASS trails {width}px: 5-worker controls, guide reservations, collection, manual coexistence, reload and pauses', flush=True)
+    print(f'PASS trails {width}px: 5-worker controls, guide reservations, collection, single collection control, reload and pauses', flush=True)
 
 
 
