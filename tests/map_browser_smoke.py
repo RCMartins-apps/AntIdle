@@ -264,9 +264,10 @@ def check_trails(page, width, base):
     game['ants'].update(workers=100 * UNIT, scouts=5 * UNIT, smallWorkers=0,
         tasks=[[{'SugarCollector': {}}, 100 * UNIT]], defaultTask={'SugarCollector': {}},
         lineage={'foundings': 1, 'dna': 0, 'sharedPaths': False})
-    game['basicResources']['sugar'].update(amount=10000 * UNIT, maxAmount=100000 * UNIT)
+    game['nestAttributes']['chambers']['foodStorageChamber']['level'] = 99
+    game['basicResources']['sugar']['amount'] = 10000 * UNIT
     for key in ['protein', 'water', 'resin']:
-        game['basicResources'][key].update(amount=0, maxAmount=100000 * UNIT)
+        game['basicResources'][key]['amount'] = 0
     game['exploration'].update(collectionTrails=[], depleted={}, explorationParties=[])
     load_game(page, game)
     select_tab(page, 'Explore')
