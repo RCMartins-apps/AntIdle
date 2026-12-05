@@ -36,7 +36,6 @@ private[main] object BroodView {
       )
     div(
       className := "queen-routine mb-3",
-      h6("Queen's Routine"),
       child.maybe <-- antsSignal.map(_.agingJobVacancies).distinct.map { vacancies =>
         Option.when(vacancies.nonEmpty) {
           div(
@@ -363,11 +362,16 @@ private[main] object BroodView {
             className := "activity-status",
             dataAttr("state") <-- status.map(ActivityStatus.kind).distinct,
             child <-- status
-              .combineWith(antsSignal.map { a =>
-                a.layingBrood
-                  .map(b => (b.kind == "scout", !b.small))
-                  .getOrElse((a.scoutEggOrders.headOption.contains(0), a.standardWorkersUnlocked))
-              }.distinct)
+              .combineWith(
+                antsSignal
+                  .combineWith(nestSignal)
+                  .map { case (a, nest) =>
+                    a.layingBrood
+                      .map(b => (b.kind == "scout", !b.small))
+                      .getOrElse((BroodProgression.nextIsScout(a, nest), a.standardWorkersUnlocked))
+                  }
+                  .distinct
+              )
               .map {
                 case (label, scout, standard) if label.startsWith("Laying egg · ") =>
                   span(
@@ -511,7 +515,7 @@ private[main] object BroodView {
             Option.when(available)(
               div(
                 className := "d-flex align-items-center justify-content-between gap-2 mb-2",
-                label(forId := "brood-priority", "Brood priority"),
+                label(forId := "brood-priority", "Brood/Egg priority"),
                 select(
                   idAttr := "brood-priority",
                   className := "form-select w-auto",
