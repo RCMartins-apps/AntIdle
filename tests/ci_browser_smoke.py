@@ -38,6 +38,24 @@ def check_build_version(page, width):
 
 
 
+def check_autosave_controls(page):
+    select_tab(page, 'Settings')
+    group = page.get_by_role('group', name='Autosave')
+    buttons = group.get_by_role('button')
+    expect(buttons).to_have_text(['Off', '30s', '1m', '3m'])
+    assert len({button.bounding_box()['y'] for button in buttons.all()}) == 1
+    expect(group.get_by_role('button', name='30s', pressed=True)).to_be_visible()
+    choice = group.get_by_role('button', name='3m')
+    choice.focus()
+    page.keyboard.press('Enter')
+    expect(choice).to_be_focused()
+    expect(choice).to_have_attribute('aria-pressed', 'true')
+    expect(group.get_by_role('button', pressed=True)).to_have_count(1)
+    page.reload(wait_until='networkidle')
+    select_tab(page, 'Settings')
+    expect(group.get_by_role('button', name='30s', pressed=True)).to_be_visible()
+
+
 def check_milestones(page, width, base):
     game = progressed_game(base)
     game['ants'].update(workers=20 * UNIT, smallWorkers=0, scouts=3 * UNIT, daughterQueens=0,
@@ -489,6 +507,7 @@ def check_game(page, width, url):
     assert_fits(page, width)
     check_brood_icons(page, width, save_game(page))
     check_build_version(page, width)
+    check_autosave_controls(page)
     check_dialog_keyboard(page, width)
     check_milestones(page, width, save_game(page))
     check_permanent_milestones(page, width, save_game(page))
