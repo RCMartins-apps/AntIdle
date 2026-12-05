@@ -150,9 +150,11 @@ def check_prestige(page, width, url):
     assert_fits(page, width)
     page.locator('.hex-map').screenshot(path=str(artifacts / f'outer-map-{width}.png'))
     upgraded = save_game(page)
-    assert upgraded['nestAttributes']['aphidPlacesPerLevel'] == 20
     assert upgraded['nestAttributes']['aphids'] == 10
     assert upgraded['exploration']['revealedSites'] == 9
+    load_game(page, upgraded)
+    select_tab(page, 'Jobs')
+    expect(page.locator('.job-rate').get_by_text('10/20 aphids', exact=True)).to_be_visible()
     assert not errors, errors
     print(f'PASS prestige {width}px: staged founding, no preview charges, permanent selection, second ring and all three research purchases', flush=True)
 

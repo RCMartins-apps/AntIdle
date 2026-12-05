@@ -19,7 +19,11 @@ class OutpostProgressionSuite extends FunSuite {
           defaultTask = Some(AntTask.SugarCollector),
           ages = ColonyAges(active = true, workers = List(AgeCohort(18000L, 30L)))
         ),
-        nestAttributes = initial.nestAttributes.copy(dryClearingOutpost = true, maxAnts = 100 * u),
+        nestAttributes = initial.nestAttributes.copy(
+          dryClearingOutpost = true,
+          maxAnts = 100 * u,
+          chambers = initial.nestAttributes.chambers.copy(nestChamber = Chamber.NestChamber(4))
+        ),
         basicResources = initial.basicResources.copy(
           sugar = BasicResource(30000 * u, 40000 * u),
           protein = BasicResource(500 * u, 1000 * u),

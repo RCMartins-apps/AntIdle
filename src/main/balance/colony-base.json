@@ -1,0 +1,20 @@
+{
+  "startingStock": {
+    "sugar": 100000,
+    "tunnelingSpace": 0,
+    "protein": 0,
+    "water": 0,
+    "knowledge": 0,
+    "resin": 0
+  },
+  "storage": {
+    "sugar": 10000000,
+    "tunnelingSpace": 10000000,
+    "protein": 1000000,
+    "water": 1000000,
+    "knowledge": null,
+    "resin": 2000000
+  },
+  "broodPlaces": 2,
+  "colonyPlaces": 10
+}

@@ -24,7 +24,7 @@ class ProteinStorageSuite extends FunSuite {
       val researched = UpgradeVisibility.reconcile(
         original.copy(upgrades = original.upgrades.unlock(ProteinStorage))
       )
-      assertEquals(researched.basicResources.protein.maxAmount, (100L + level * 100L) * u)
+      assertEquals(researched.basicResources.protein.maxAmount, (200L + level * 100L) * u)
       assertEquals(researched.basicResources.protein.amount, original.basicResources.protein.amount)
       assertEquals(UpgradeVisibility.reconcile(researched), researched)
     }
@@ -33,7 +33,7 @@ class ProteinStorageSuite extends FunSuite {
   test(
     "future food storage levels add both advertised capacities without duplicating existing bonuses"
   ) {
-    val original = colony(3)
+    val original = ChamberBonuses.reconcileCapacities(colony(3))
     val researched = UpgradeVisibility.reconcile(
       original.copy(upgrades = original.upgrades.unlock(ProteinStorage))
     )

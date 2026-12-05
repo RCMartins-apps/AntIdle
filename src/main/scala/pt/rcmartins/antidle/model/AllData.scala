@@ -103,7 +103,7 @@ case class AllData(
 
 object AllData {
 
-  val CurrentVersion = 7
+  val CurrentVersion = 8
 
   val initial: AllData =
     AllData(

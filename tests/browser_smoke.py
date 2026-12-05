@@ -165,8 +165,6 @@ def progressed_game(initial):
             game["unlocks"][group][key] = True
     for resource in game["basicResources"].values():
         resource["amount"] = 100000 * UNIT
-        if resource["maxAmount"] != 9223372036854775807:
-            resource["maxAmount"] = 100000 * UNIT
     game["ants"]["standardWorkersUnlocked"] = True
     game["ants"]["workers"] = 300 * UNIT
     game["ants"]["tasks"] = [
@@ -174,8 +172,8 @@ def progressed_game(initial):
         [{"Tunneler": {}}, 0],
         [{"Explorer": {}}, 0],
     ]
-    game["nestAttributes"]["maxAnts"] = 1000 * UNIT
-    game["nestAttributes"]["maxEggs"] = 500 * UNIT
+    game["nestAttributes"]["chambers"]["nestChamber"]["level"] = 32
+    game["nestAttributes"]["chambers"]["foodStorageChamber"]["level"] = 10
     for upgrade in game["upgrades"]["upgrades"]:
         upgrade["show"] = True
     return game
