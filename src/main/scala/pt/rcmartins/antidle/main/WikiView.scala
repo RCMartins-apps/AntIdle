@@ -27,7 +27,7 @@ private[main] object WikiView {
     val orders = matches("Egg orders", "queue laying", Val(true))
     val care = matches("Larval care", "food feeding brood larvae", Val(true))
     val priority = matches(
-      "Brood priority",
+      "Brood/Egg priority",
       "care allocation",
       nestSignal.map(BroodProgression.priorityAvailable)
     )
@@ -50,6 +50,14 @@ private[main] object WikiView {
         a || b || c || d || e
       }
       .distinct
+
+    val royal = matches(
+      "Royal Brood",
+      "daughter queen royal nurses rearing care lineage founding",
+      nestSignal.combineWith(antsSignal).map { case (nest, ants) =>
+        nest.royalBroodSlots > 0 || ants.royalBrood.nonEmpty || ants.daughterQueens > 0L
+      }
+    )
 
     val search = input(
       typ := "text",
@@ -109,9 +117,9 @@ private[main] object WikiView {
           ),
           child.maybe <-- ifUnlockedOpt(priority)(
             div(
-              h6("Brood priority"),
+              h6("Brood/Egg priority"),
               p(
-                "When care is limited, the chosen brood gets a larger share. Other brood still gets care. Egg orders keep their place."
+                "Workers first and Scouts first give that caste priority for care and the next egg. The queen waits if the preferred order lacks supplies. Balanced lays eggs in order."
               )
             )
           ),
@@ -132,6 +140,15 @@ private[main] object WikiView {
               )
             )
           )
+        )
+      ),
+      child.maybe <-- ifUnlockedOpt(royal)(
+        sectionTag(
+          h5("Royal Brood"),
+          p(
+            "Up to five Royal Nurses tend one daughter queen. Full staffing takes about 10 minutes. Care pauses when supplies run out and keeps its progress."
+          ),
+          p("Once the daughter queen matures, open Lineage to review founding the next colony.")
         )
       ),
       child.maybe <-- ifUnlockedOpt(aging)(
@@ -159,9 +176,9 @@ private[main] object WikiView {
         role := "status",
         className := "small text-body-secondary",
         child.text <-- brood
-          .combineWith(aging, waste)
-          .map { case (showBrood, showAging, showWaste) =>
-            if (showBrood || showAging || showWaste) "" else "No matching Wiki topics."
+          .combineWith(aging, waste, royal)
+          .map { case (showBrood, showAging, showWaste, showRoyal) =>
+            if (showBrood || showAging || showWaste || showRoyal) "" else "No matching Wiki topics."
           }
           .distinct
       )
