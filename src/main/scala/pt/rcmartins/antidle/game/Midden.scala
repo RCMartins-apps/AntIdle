@@ -26,14 +26,18 @@ object Midden {
   def carriers(ants: AntsData): Long =
     Math.max(0L, Math.min(Places.toLong, ants.taskWorkers(AntTask.RefuseCarrier) / u))
 
+  def netRefusePerTick(larvalSugar: Long, carrierCount: Long): Long =
+    Math.max(
+      0L,
+      larvalSugar
+    ) * RefusePerLarvalSugar - carrierCount * ClearPerSecond / TicksPerSecond
+
   def nextRefuse(ants: AntsData, nest: NestAttributes, larvalSugar: Long): Long = {
     val max = capacity(nest)
     if (max == 0L) 0L
     else {
-      val made = Math.max(0L, larvalSugar) * RefusePerLarvalSugar
-      val carried = carriers(ants) * ClearPerSecond / TicksPerSecond
       val stock = stored(nest)
-      val delta = made - carried
+      val delta = netRefusePerTick(larvalSugar, carriers(ants))
       if (delta > 0L && delta >= max - stock) max
       else Math.max(0L, stock + delta)
     }
