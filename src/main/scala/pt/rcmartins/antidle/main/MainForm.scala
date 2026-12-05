@@ -1363,10 +1363,26 @@ object MainForm {
       ) {
         div(
           className := "col-12 nest-royal-nursery border-top my-2 py-2",
-          infoHeading(
-            "Royal brood",
-            div(
-              "Up to five Royal Nurses tend one daughter queen. Full staffing takes about 10 minutes. Care pauses when supplies run out; progress is kept."
+          div(
+            className := "d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2",
+            h5(className := "mb-0", "Royal Brood"),
+            child.maybe <-- ifUnlockedOpt(lineageVisibleSignal)(
+              button(
+                typ := "button",
+                className := "btn btn-sm btn-outline-primary",
+                minHeight.px := 44,
+                "Lineage →",
+                onClick --> { _ =>
+                  Option(document.getElementById("lineage-tab"))
+                    .collect { case tab: HTMLAnchorElement =>
+                      tab
+                    }
+                    .foreach { tab =>
+                      tab.click()
+                      tab.focus()
+                    }
+                }
+              )
             )
           ),
           royalRearingDiv,
