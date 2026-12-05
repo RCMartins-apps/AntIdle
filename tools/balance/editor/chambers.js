@@ -22,7 +22,8 @@ const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
 });
 
 function updateButtons() {
-  draftHistory.update(saving);
+  draftHistory.update(saving || staleDraft);
+  document.getElementById('review-stale').hidden = !staleDraft;
   save.disabled = saving || staleDraft || !dirty;
   revert.disabled = saving || (!staleDraft && !dirty);
 }
@@ -34,8 +35,8 @@ function recordEdit(event) {
 
 function refreshDraft(persist = true) {
   dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
-  if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog} : null);
-  status.textContent = staleDraft ? 'Saved chambers changed since this draft began. Revert edits to discard the older draft.' :
+  if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog, base: saved} : null);
+  status.textContent = staleDraft ? 'Saved chambers changed since this draft began. Review the older draft or revert edits.' :
     (dirty ? 'Unsaved chamber edits.' : 'No unsaved changes.');
   status.classList.toggle('error', staleDraft);
   updateButtons();
@@ -327,6 +328,20 @@ request().then(data => {
   }
   render();
   form.hidden = false;
+  workshopStaleDraft({
+    entry: () => staleDraft ? drafts.recover() : null,
+    latest: () => saved,
+    format: (value, path) => typeof value === 'number' && path[1] === 'costs' &&
+      ['base', 'perLevel'].includes(path.at(-1)) ? reviewAmount(value, unit) : JSON.stringify(value),
+    apply(merged) {
+      catalog = merged;
+      staleDraft = false;
+      form.inert = false;
+      draftHistory.reset(catalog);
+      render();
+      refreshDraft();
+    },
+  });
   const review = workshopDraftReview(chamberReviewChanges, ({id, field}) => openChamberField(id, field), saveChambers);
   form.addEventListener('submit', event => {
     event.preventDefault();

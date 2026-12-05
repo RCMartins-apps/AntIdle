@@ -266,3 +266,12 @@ main {
 .history-actions { display: inline-flex; gap: .35rem; }
 
 #draft-summary { margin: 8px clamp(14px, 2.6vw, 36px) 0; font-size: .86rem; }
+
+.stale-review-results label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .75rem;
+  padding-block: .5rem;
+  border-bottom: 1px solid var(--border);
+}

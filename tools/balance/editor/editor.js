@@ -72,11 +72,12 @@ function parseUnits(text) {
 function updateButtons(message) {
   draftHistory.update(saving);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
+  el('review-stale').hidden = !staleDraft;
   el('save').disabled = saving || staleDraft || changed === 0 || Boolean(layout?.error);
   el('revert').disabled = saving || (!staleDraft && changed === 0);
   el('rearrange').disabled = Boolean(layout?.error);
   columns.disabled = Boolean(layout?.error);
-  if (staleDraft) status('Saved upgrades changed since this draft began. Revert edits to discard the older draft.', true);
+  if (staleDraft) status('Saved upgrades changed since this draft began. Review the older draft or revert edits.', true);
   else if (layout?.error) showUpgradeProblem(layout.error);
   else status(message ?? (changed ? changed + (changed === 1 ? ' upgrade' : ' upgrades') + ' with unsaved changes' : 'No unsaved changes'));
 }
@@ -294,7 +295,7 @@ function touch(event) {
 }
 
 function persistDraft() {
-  recoveryFailed = !drafts.store(equal(saved, draft) ? null : {revision: savedRevision, catalog: draft});
+  recoveryFailed = !drafts.store(equal(saved, draft) ? null : {revision: savedRevision, catalog: draft, base: saved});
 }
 
 function refreshDraft() {
@@ -703,6 +704,21 @@ window.addEventListener('beforeunload', event => {
 api().then(data => {
   drafts = workshopDrafts(data.workspace, '/api/catalog');
   loadCatalog(data, true);
+  workshopStaleDraft({
+    entry: () => staleDraft ? drafts.recover() : null,
+    latest: () => saved,
+    format: (value, path) => typeof value === 'number' && path[1] === 'cost' ?
+      reviewAmount(value, unit) : JSON.stringify(value),
+    apply(merged) {
+      draft = merged;
+      staleDraft = false;
+      form.inert = false;
+      draftHistory.reset(draft);
+      renderGraph(true);
+      renderForm();
+      refreshDraft();
+    },
+  });
   const review = workshopDraftReview(upgradeReviewChanges, ({id, field}) => openUpgradeField(id, field), saveUpgrades);
   el('save').addEventListener('click', () => {
     if (form.reportValidity() && !layout.error && !saving && !staleDraft) review();

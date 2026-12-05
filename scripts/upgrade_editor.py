@@ -28,6 +28,7 @@ FILES = {
     '/draft-storage.js': ('draft-storage.js', 'text/javascript'),
     '/draft-history.js': ('draft-history.js', 'text/javascript'),
     '/draft-review.js': ('draft-review.js', 'text/javascript'),
+    '/stale-draft.js': ('stale-draft.js', 'text/javascript'),
     '/validation.js': ('validation.js', 'text/javascript'),
     '/comparison.js': ('comparison.js', 'text/javascript'),
     '/resource-icons.js': ('resource-icons.js', 'text/javascript'),
