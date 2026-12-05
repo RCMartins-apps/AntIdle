@@ -51,6 +51,14 @@ private[main] object WikiView {
       }
       .distinct
 
+    val royal = matches(
+      "Royal Brood",
+      "daughter queen royal nurses rearing care lineage founding",
+      nestSignal.combineWith(antsSignal).map { case (nest, ants) =>
+        nest.royalBroodSlots > 0 || ants.royalBrood.nonEmpty || ants.daughterQueens > 0L
+      }
+    )
+
     val search = input(
       typ := "text",
       role := "searchbox",
@@ -134,6 +142,15 @@ private[main] object WikiView {
           )
         )
       ),
+      child.maybe <-- ifUnlockedOpt(royal)(
+        sectionTag(
+          h5("Royal Brood"),
+          p(
+            "Up to five Royal Nurses tend one daughter queen. Full staffing takes about 10 minutes. Care pauses when supplies run out and keeps its progress."
+          ),
+          p("Once the daughter queen matures, open Lineage to review founding the next colony.")
+        )
+      ),
       child.maybe <-- ifUnlockedOpt(aging)(
         sectionTag(
           h5("Aging"),
@@ -159,9 +176,9 @@ private[main] object WikiView {
         role := "status",
         className := "small text-body-secondary",
         child.text <-- brood
-          .combineWith(aging, waste)
-          .map { case (showBrood, showAging, showWaste) =>
-            if (showBrood || showAging || showWaste) "" else "No matching Wiki topics."
+          .combineWith(aging, waste, royal)
+          .map { case (showBrood, showAging, showWaste, showRoyal) =>
+            if (showBrood || showAging || showWaste || showRoyal) "" else "No matching Wiki topics."
           }
           .distinct
       )
