@@ -677,6 +677,13 @@ object MainForm {
   )
 
   private def messagesDiv: ReactiveHtmlElement[HTMLDivElement] = {
+    val historyCategory = Var("")
+    val historyCategories = List(
+      "" -> "All",
+      EventLog.Category.Loss.cssName -> "Losses",
+      EventLog.Category.Important.cssName -> "Important",
+      EventLog.Category.Notice.cssName -> "Notices"
+    )
     val highlights = eventsSignal.map(_.filter(_.category != EventLog.Category.Routine)).distinct
     val routine = eventsSignal.map(EventLog.routine).distinct
     def timestamp(
@@ -710,7 +717,29 @@ object MainForm {
             minHeight.px := 44,
             child.text <-- highlights.map(m => s"Earlier events (${Math.max(0, m.size - 4)})")
           ),
-          children <-- highlights.map(_.drop(4).map(row))
+          label(
+            className := "small d-block mb-2",
+            "Category",
+            select(
+              className := "form-select form-select-sm",
+              historyCategories.map { case (key, title) => option(value := key, title) },
+              onChange.mapToValue --> historyCategory.writer
+            )
+          ),
+          children <-- highlights.combineWith(historyCategory.signal).map {
+            case (events, category) =>
+              val earlier = events.drop(4)
+              val matching =
+                if (category.isEmpty) earlier else earlier.filter(_.category.cssName == category)
+              if (matching.isEmpty)
+                Seq(
+                  div(
+                    className := "small text-body-secondary",
+                    "No earlier events in this category."
+                  )
+                )
+              else matching.map(row)
+          }
         ),
         detailsTag(
           rememberDetails("log.routine"),
