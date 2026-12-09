@@ -705,21 +705,21 @@ private[main] object ExploreView {
     def relocateAphids: ReactiveHtmlElement[HTMLDivElement] = div(
       className := "aphid-relocation explore-action-card",
       div(
-        className := "explore-control-row justify-content-between",
+        className := "info-heading mb-0",
         div(
-          className := "map-action-title",
-          MapIcons("collect"),
-          b("Relocate Aphids"),
-          infoDetails(
-            "Relocate Aphids",
-            div(
-              "One tender per 10 aphids. The first chamber receives 10; further groups are relocated from Woodland Edge."
-            )
+          className := "explore-control-row justify-content-between",
+          minHeight.px := 44,
+          b(className := "map-action-title", MapIcons("collect"), "Relocate Aphids"),
+          span(
+            className := "explore-duration",
+            s"${prettyTimeFromTicks(AphidRelocation.Duration)} · +${AphidRelocation.Batch} aphids"
           )
         ),
-        span(
-          className := "explore-duration",
-          s"${prettyTimeFromTicks(AphidRelocation.Duration)} · +${AphidRelocation.Batch} aphids"
+        infoDetails(
+          "Relocate Aphids",
+          div(
+            "One tender per 10 aphids. The first chamber receives 10; further groups are relocated from Woodland Edge."
+          )
         )
       ),
       div(
