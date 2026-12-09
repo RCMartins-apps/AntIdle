@@ -703,7 +703,25 @@ private[main] object ExploreView {
       )
     }
     def relocateAphids: ReactiveHtmlElement[HTMLDivElement] = div(
-      className := "aphid-relocation",
+      className := "aphid-relocation explore-action-card",
+      div(
+        className := "explore-control-row justify-content-between",
+        div(
+          className := "map-action-title",
+          MapIcons("collect"),
+          b("Relocate Aphids"),
+          infoDetails(
+            "Relocate Aphids",
+            div(
+              "One tender per 10 aphids. The first chamber receives 10; further groups are relocated from Woodland Edge."
+            )
+          )
+        ),
+        span(
+          className := "explore-duration",
+          s"${prettyTimeFromTicks(AphidRelocation.Duration)} · +${AphidRelocation.Batch} aphids"
+        )
+      ),
       div(
         className := "aphid-housing small mb-1",
         child.text <-- nestSignal.combineWith(explorationSignal).map { case (nest, data) =>
@@ -713,20 +731,11 @@ private[main] object ExploreView {
                                                                       else "")
         }
       ),
-      div(
-        className := "small",
-        s"${prettyTimeFromTicks(AphidRelocation.Duration)} · +${AphidRelocation.Batch} aphids"
-      ),
       actionButton(
         name = "Relocate Aphids",
         enabledSignal = snapshotSignal.map(AphidRelocation.canStart),
-        descriptionSignal = Val(
-          Some(
-            div(
-              "One tender per 10 aphids. The first chamber receives 10; further groups are relocated from Woodland Edge."
-            )
-          )
-        ),
+        descriptionSignal = Val(None),
+        showDetails = false,
         costSignal = Val(AphidRelocation.Cost),
         bonusSignal = Val(ActionBonus.empty),
         requirementsSignal = snapshotSignal.map { data =>
