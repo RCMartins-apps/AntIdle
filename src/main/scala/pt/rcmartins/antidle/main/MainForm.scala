@@ -192,24 +192,31 @@ object MainForm {
       )
       element.dispatchEvent(event)
     }
+    val settingsBackup = Var(Option.empty[String])
+    def exportBackup(failedBackup: Var[Option[String]]): Unit = {
+      failedBackup.set(None)
+      SettingsActions.exportColony(showSettingsAlert, data => failedBackup.set(Some(data)))
+    }
     val application = Var(Option.empty[HTMLDivElement])
     var currentTabs = Set("nest", "settings", "wiki", "milestones")
     div(
       className := "antidle-app",
       dataAttr("nest-icon-path") := ResourceIcons.Colony.path,
       child.maybe <-- SaveLoad.conflict.signal.map(_.map { _ =>
+        val conflictBackup = Var(Option.empty[String])
         div(
           className := "mx-2 my-2 p-2 rounded border bg-body-tertiary",
           role := "alert",
           b("A newer colony save exists"),
           div("Another tab saved this slot. This tab’s progress is still in memory."),
+          SettingsView.clipboardFallback(conflictBackup.signal),
           div(
             className := "d-flex flex-wrap gap-2 mt-2",
             button(
               typ := "button",
               className := "btn btn-outline-primary",
               "Export this colony",
-              onClick --> (_ => SettingsActions.exportColony(showSettingsAlert))
+              onClick --> (_ => exportBackup(conflictBackup))
             ),
             button(
               typ := "button",
@@ -571,7 +578,8 @@ object MainForm {
             SettingsView.render(
               manualSave = () => SettingsActions.manualSave(showSettingsAlert),
               load = () => SettingsActions.load(),
-              exportColony = () => SettingsActions.exportColony(showSettingsAlert),
+              exportColony = () => exportBackup(settingsBackup),
+              failedBackup = settingsBackup.signal,
               downloadBackup = () => SettingsActions.downloadColonyBackup(),
               resetInterface = () => {
                 UiPreferences.reset()
