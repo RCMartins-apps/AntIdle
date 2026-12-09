@@ -12,7 +12,7 @@ import pt.rcmartins.antidle.game._
 import pt.rcmartins.antidle.model._
 
 private[main] object ExploreView {
-  import MainForm.{actionButton, actionCosts, activityStatus, infoDetails, infoHeading}
+  import MainForm.{actionButton, actionCosts, activityStatus, infoHeading}
 
   private def mapHexWidth(expanded: Boolean): Double = if (expanded) 27.0 else 36.0
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
@@ -591,18 +591,6 @@ private[main] object ExploreView {
                 if (raid) "Raid" else if (trail) "Collect Trail" else "Collect"
               )
             ),
-            child.maybe <-- useTrail.map(trail =>
-              Option.when(trail)(
-                infoDetails(
-                  "Collect Trail",
-                  div(
-                    child.text <-- upgradesSignal.map(upgrades =>
-                      s"${PheromoneTrails.efficiency(upgrades)}% of manual haul rate. One scout per ten workers, rounded up. Supplies and normal upkeep apply."
-                    )
-                  )
-                )
-              )
-            )
           ),
           span(
             className := "explore-remaining",
@@ -705,21 +693,11 @@ private[main] object ExploreView {
     def relocateAphids: ReactiveHtmlElement[HTMLDivElement] = div(
       className := "aphid-relocation explore-action-card",
       div(
-        className := "info-heading mb-0",
-        div(
-          className := "explore-control-row justify-content-between",
-          minHeight.px := 44,
-          b(className := "map-action-title", MapIcons("collect"), "Relocate Aphids"),
-          span(
-            className := "explore-duration",
-            s"${prettyTimeFromTicks(AphidRelocation.Duration)} · +${AphidRelocation.Batch} aphids"
-          )
-        ),
-        infoDetails(
-          "Relocate Aphids",
-          div(
-            "One tender per 10 aphids. The first chamber receives 10; further groups are relocated from Woodland Edge."
-          )
+        className := "explore-control-row justify-content-between",
+        b(className := "map-action-title", MapIcons("collect"), "Relocate Aphids"),
+        span(
+          className := "explore-duration",
+          s"${prettyTimeFromTicks(AphidRelocation.Duration)} · +${AphidRelocation.Batch} aphids"
         )
       ),
       div(
