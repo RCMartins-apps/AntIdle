@@ -90,6 +90,11 @@ object MainForm {
 
   val currentGlobalAlert: Var[Option[String]] = Var(None)
 
+  private def exportBackup(failedBackup: Var[Option[String]]): Unit = {
+    failedBackup.set(None)
+    SettingsActions.exportColony(showSettingsAlert, data => failedBackup.set(Some(data)))
+  }
+
   private def showSettingsAlert(message: String): Unit = currentGlobalAlert.set(Some(message))
 
   private val tooltipX: Var[Int] = Var(0)
@@ -193,10 +198,6 @@ object MainForm {
       element.dispatchEvent(event)
     }
     val settingsBackup = Var(Option.empty[String])
-    def exportBackup(failedBackup: Var[Option[String]]): Unit = {
-      failedBackup.set(None)
-      SettingsActions.exportColony(showSettingsAlert, data => failedBackup.set(Some(data)))
-    }
     val application = Var(Option.empty[HTMLDivElement])
     var currentTabs = Set("nest", "settings", "wiki", "milestones")
     div(
@@ -286,7 +287,7 @@ object MainForm {
           className := "resources-column",
           resourcesDiv(viewChanged.events),
         ),
-        mainTabsDiv,
+        mainTabsDiv(settingsBackup),
         div(
           className := "activity-column",
           child.maybe <-- ifUnlockedOpt(buildQueueUnlockedSignal)(
@@ -368,7 +369,9 @@ object MainForm {
     )
   }
 
-  private def mainTabsDiv(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] =
+  private def mainTabsDiv(settingsBackup: Var[Option[String]])(implicit
+      owner: Owner
+  ): ReactiveHtmlElement[HTMLDivElement] =
     div(
       className := "card m-1 game-main",
       width.px := NestWidth,
