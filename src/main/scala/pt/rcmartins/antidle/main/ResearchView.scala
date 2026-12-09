@@ -13,6 +13,12 @@ private[main] object ResearchView {
   import MainForm.{actionButton, detailsTag, infoDetails, rememberDetails, summaryTag}
 
   def render(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] = {
+    val affordableOnly = Var(false)
+    val search = Var("")
+    val available = upgradesSignal
+      .map(upgrades => UpgradeType.all.filter(t => upgrades(t).show && !upgrades(t).unlocked))
+      .distinct
+
     def createUpgrade(upgradeType: UpgradeType): ReactiveHtmlElement[HTMLDivElement] = {
       val costSignal: Signal[ActionCost] = Val(upgradeType.cost)
       val wait = resourcesSignal
@@ -81,19 +87,45 @@ private[main] object ResearchView {
               )
           }
       ),
-      children <-- upgradesSignal.map { upgrades =>
-        val available = UpgradeType.all.filter(t => upgrades(t).show && !upgrades(t).unlocked)
-        if (available.isEmpty)
-          Seq(
-            div(
-              className := "col-12 py-3 upgrades-empty text-body-secondary text-center",
-              if (UpgradeType.all.forall(t => upgrades(t).unlocked))
-                p(className := "mb-0", "All current upgrades researched.")
-              else p(className := "mb-0", "No upgrades available.")
-            )
+      div(
+        className := "col-12 d-flex flex-wrap gap-2 mb-2",
+        role := "group",
+        aria.label := "Available research filter",
+        display <-- available.map(upgrades => if (upgrades.nonEmpty) "" else "none"),
+        List(false -> "All", true -> "Affordable now").map { case (filter, label) =>
+          button(
+            typ := "button",
+            className := "btn btn-sm",
+            className <-- affordableOnly.signal.map(selected =>
+              if (selected == filter) "btn-primary" else "btn-outline-secondary"
+            ),
+            aria.pressed <-- affordableOnly.signal.map(selected => (selected == filter).toString),
+            onClick --> (_ => affordableOnly.set(filter)),
+            label
           )
-        else available.map(t => createUpgrade(t))
-      },
+        }
+      ),
+      children <-- available
+        .combineWith(affordableOnly.signal, snapshotSignal)
+        .map { case (shown, filtered, data) =>
+          val visible = if (filtered) shown.filter(UpgradeResearch.canPurchase(data, _)) else shown
+          (visible, filtered && shown.nonEmpty, UpgradeType.all.forall(data.upgrades(_).unlocked))
+        }
+        .distinct
+        .map { case (visible, filtered, completed) =>
+          if (visible.isEmpty)
+            Seq(
+              div(
+                className := "col-12 py-3 upgrades-empty text-body-secondary text-center",
+                if (filtered)
+                  p(className := "mb-0", "No research is affordable now.")
+                else if (completed)
+                  p(className := "mb-0", "All current upgrades researched.")
+                else p(className := "mb-0", "No upgrades available.")
+              )
+            )
+          else visible.map(createUpgrade)
+        },
       detailsTag(
         className := "col-12 purchased-upgrades border-top mt-3 pt-2",
         rememberDetails("upgrades.purchased"),
@@ -103,14 +135,34 @@ private[main] object ResearchView {
             .map(upgrades => s"Purchased upgrades (${UpgradeType.all.count(upgrades(_).unlocked)})")
             .distinct
         ),
+        div(
+          className := "mb-2",
+          display <-- upgradesSignal
+            .map(upgrades => if (UpgradeType.all.exists(upgrades(_).unlocked)) "" else "none")
+            .distinct,
+          input(
+            typ := "search",
+            className := "form-control",
+            aria.label := "Search purchased research",
+            placeholder := "Search by name or effect",
+            onInput.mapToValue --> search.writer
+          )
+        ),
         children <-- upgradesSignal
           .map(upgrades => UpgradeType.all.filter(upgrades(_).unlocked))
           .distinct
-          .map { purchased =>
+          .combineWith(search.signal.map(_.trim.toLowerCase(java.util.Locale.ROOT)).distinct)
+          .map { case (purchased, query) =>
+            val matches = purchased.filter(upgrade =>
+              upgrade.title.toLowerCase(java.util.Locale.ROOT).contains(query) ||
+                upgrade.description.toLowerCase(java.util.Locale.ROOT).contains(query)
+            )
             if (purchased.isEmpty)
               Seq(p(className := "small text-body-secondary", "No upgrades purchased yet."))
+            else if (matches.isEmpty)
+              Seq(p(className := "small text-body-secondary", "No purchased research matches."))
             else
-              purchased.map(upgrade =>
+              matches.map(upgrade =>
                 div(
                   className := "purchased-upgrade d-flex align-items-center justify-content-between gap-2 border-bottom py-1",
                   span(upgrade.title),
