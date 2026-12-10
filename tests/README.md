@@ -11,6 +11,8 @@ python3 scripts/check.py browser colony-ui
 python3 scripts/check.py browser map
 python3 scripts/check.py browser prestige
 python3 scripts/check.py browser offline
+python3 -m playwright install webkit
+python3 scripts/check.py browser webkit
 ```
 
 Install browser dependencies from requirements-browser.txt and install Playwright

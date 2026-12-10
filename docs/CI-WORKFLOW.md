@@ -78,11 +78,11 @@ pending PR was used to exercise a merge during this read-only settings check.
 
 ## Parallel browser checks
 
-Validation builds and uploads one production bundle. Four browser jobs use that
+Validation builds and uploads one production bundle. Five browser jobs use that
 bundle with the same checkout revision. Colony UI covers production UI, mobile,
-brood, tasks, and blocked actions. Map, prestige, and offline each run separately.
+brood, tasks, and blocked actions. Map, prestige, offline, and the focused phone WebKit smoke each run separately.
 The matrix and local group commands come from `scripts/check.py`. Each group
-uploads its own failure screenshots. The required `test` check requires all four
+uploads its own failure screenshots. The required `test` check requires all five
 groups to pass, and eligible preview deployment waits for them.
 
 The sequential baseline from [PR #168](https://github.com/RCMartins-apps/AntIdle/actions/runs/45954092960/job/140356495986)
