@@ -245,30 +245,16 @@ private[main] object SettingsView {
           ),
         ),
         div(
-          className := "row g-2",
-          div(
-            className := "col-6 d-grid",
-            settingsButton("Save now", "btn-primary")(onClick --> (_ => manualSave()))
-          ),
-          div(
-            className := "col-6 d-grid",
-            settingsButton("Reload saved colony")(onClick --> (_ => load()))
-          ),
-          div(
-            className := "col-6 d-grid",
-            settingsButton(CopySaveLabel)(onClick --> (_ => exportColony()))
-          ),
-          div(
-            className := "col-6 d-grid",
-            settingsButton("Download backup")(onClick --> (_ => downloadBackup()))
-          ),
-          clipboardFallback(failedBackup),
-          div(
-            className := "col-6 d-grid",
-            settingsButton("Import backup")(
-              dataAttr("bs-toggle") := "modal",
-              dataAttr("bs-target") := s"#${Constants.ImportModalId}"
-            )
+          className := "d-grid gap-2",
+          styleAttr := "grid-template-columns: repeat(2, minmax(0, 1fr))",
+          settingsButton("Save now", "btn-primary")(onClick --> (_ => manualSave())),
+          settingsButton("Reload saved colony")(onClick --> (_ => load())),
+          settingsButton(CopySaveLabel)(onClick --> (_ => exportColony())),
+          settingsButton("Download backup")(onClick --> (_ => downloadBackup())),
+          clipboardFallback(failedBackup).amend(styleAttr := "grid-column: 1 / -1"),
+          settingsButton("Import backup")(
+            dataAttr("bs-toggle") := "modal",
+            dataAttr("bs-target") := s"#${Constants.ImportModalId}"
           )
         )
       ),
