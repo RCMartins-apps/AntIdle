@@ -153,6 +153,10 @@ preview after validation. Closing or merging removes the hosted files. Fork and
 docs-only PRs publish no preview. Follow the first-line link and status convention
 in [AGENTS.md](../AGENTS.md).
 
+Preview publishing holds the shared Pages queue until the public page and exact
+PR revision marker are served, with a six-minute verification window. Each probe
+uses a fresh query string to avoid reusing a cached 404 during propagation.
+
 Each preview has its own browser save, UI preferences, and offline caches.
 Production uses the `save` key and bypasses preview requests in its service
 worker. Preview URLs with or without `index.html` share a save. Republishing or
