@@ -7,11 +7,13 @@ A browser-based incremental game about growing an ant colony. [Play Ant Idle](ht
 Install Java, sbt, and Python 3. The sbt version is pinned in [project/build.properties](project/build.properties).
 
 ```sh
-sbt fastOptJS
-python3 -m http.server 8000
+python3 scripts/dev.py game --watch
 ```
 
-Open [localhost:8000](http://localhost:8000). Use `sbt '~fastOptJS'` to rebuild as you edit.
+Open the URL printed by the launcher. Omit `--watch` for a one-time build.
+Use `--port 8766` if the default port is busy. On Windows, use `python` if
+`python3` is unavailable. Run `python scripts/dev.py doctor` to check the local
+toolchain.
 
 ## Main commands
 
@@ -22,8 +24,8 @@ Open [localhost:8000](http://localhost:8000). Use `sbt '~fastOptJS'` to rebuild 
 | Open Colony Workshop | `python3 scripts/upgrade_editor.py` |
 | Run a seeded balance simulation | `python3 scripts/balance.py --out /tmp/antidle-balance --policy balanced --seed 42 --hours 1` |
 | Package a release after `fullOptJS` | `python3 scripts/package_site.py --out /tmp/antidle-site` |
-| Check production browser flows after `fullOptJS` | `python3 tests/ci_browser_smoke.py` |
-| Check packaged offline play after `fullOptJS` | `python3 tests/offline_browser_smoke.py` |
+| Check production browser flows after `fullOptJS` | `python3 scripts/check.py browser colony-ui` |
+| Check packaged offline play after `fullOptJS` | `python3 scripts/check.py browser offline` |
 
 Workshop and the balance simulator also require Node.js. Workshop runs at [localhost:8765](http://localhost:8765).
 

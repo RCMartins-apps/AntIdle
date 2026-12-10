@@ -8,7 +8,7 @@ import os
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game
 
 
 def check_brood(page, width, url):

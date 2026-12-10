@@ -7,7 +7,7 @@ import os
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_expedition
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game
 
 
 def check_lineage(page, width, url):

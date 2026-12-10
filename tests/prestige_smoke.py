@@ -8,8 +8,7 @@ from pathlib import Path
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import assert_touching_hexes, expand_resources, select_tab, ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game
-from ci_browser_smoke import ProductionHandler
+from browser_helpers import assert_touching_hexes, expand_resources, select_tab, ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game, ProductionHandler
 
 
 def check_prestige(page, width, url):

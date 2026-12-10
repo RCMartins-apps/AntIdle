@@ -12,7 +12,7 @@ import tempfile
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import read_saved_slot, ROOT, UNIT, assert_fits, save_game, select_tab
+from browser_helpers import read_saved_slot, ROOT, UNIT, assert_fits, save_game, select_tab
 
 spec = importlib.util.spec_from_file_location('package_site', ROOT / 'scripts/package_site.py')
 site = importlib.util.module_from_spec(spec)

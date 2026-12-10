@@ -78,12 +78,12 @@ pending PR was used to exercise a merge during this read-only settings check.
 
 ## Parallel browser checks
 
-Validation builds and uploads one production bundle. Three browser jobs use that
-bundle with the same checkout revision. Colony UI covers the production, mobile,
-brood, task, and blocked-action checks. Progression covers map and prestige.
-Offline covers release updates and preview isolation. Each group uploads its own
-failure screenshots. The required `test` check requires all three groups to pass,
-and eligible preview deployment waits for them.
+Validation builds and uploads one production bundle. Five browser jobs use that
+bundle with the same checkout revision. Colony UI covers production UI, mobile,
+brood, tasks, and blocked actions. Map, prestige, offline, and the focused phone WebKit smoke each run separately.
+The matrix and local group commands come from `scripts/check.py`. Each group
+uploads its own failure screenshots. The required `test` check requires all five
+groups to pass, and eligible preview deployment waits for them.
 
 The sequential baseline from [PR #168](https://github.com/RCMartins-apps/AntIdle/actions/runs/45954092960/job/140356495986)
 was 11m 16s for validation, including 7m 44s from browser setup to preview packaging.
@@ -98,9 +98,8 @@ the runner job inside game-changes.yml enforces the classifier budget instead.
 Job limits cover the entire running job, not its time waiting for a runner.
 
 Individual steps have tighter bounds: Scala builds and engine tests 10 minutes,
-browser suites 5 each, browser installation 8, and deployment 5. Setup, checkout,
-packaging and artifact upload also have explicit limits in YAML. Browser suites
-remain the same commands but now run in separate steps for clearer timeouts.
+browser scenarios 3–5 minutes each, browser installation 8, and deployment 5. Setup, checkout,
+packaging and artifact upload also have explicit limits in YAML. The browser runner retains the scenario deadlines within each parallel job.
 A timeout fails the check; it never waives required validation or proceeds to
 publish after a failed build. Recent successful runs were roughly six minutes for
 PR validation and three for deployment, leaving room for cold setup.
@@ -153,6 +152,10 @@ Use the environment link or the workflow summary. Updated commits replace the
 preview after validation. Closing or merging removes the hosted files. Fork and
 docs-only PRs publish no preview. Follow the first-line link and status convention
 in [AGENTS.md](../AGENTS.md).
+
+Preview publishing holds the shared Pages queue until the public page and exact
+PR revision marker are served, with a six-minute verification window. Each probe
+uses a fresh query string to avoid reusing a cached 404 during propagation.
 
 Each preview has its own browser save, UI preferences, and offline caches.
 Production uses the `save` key and bypasses preview requests in its service

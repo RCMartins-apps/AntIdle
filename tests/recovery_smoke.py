@@ -7,8 +7,7 @@ import os
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from ci_browser_smoke import ProductionHandler
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_tab, open_brood_options
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_tab, open_brood_options, ProductionHandler
 
 
 def check_recovery(page, width, url):

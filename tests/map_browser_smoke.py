@@ -13,8 +13,7 @@ import shutil
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import assert_hex_selection, assert_touching_hexes, select_tab, ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game
-from ci_browser_smoke import ProductionHandler
+from browser_helpers import assert_hex_selection, assert_touching_hexes, select_tab, ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game, ProductionHandler
 
 
 def check_map(page, width, url):
@@ -321,10 +320,8 @@ def check_trails(page, width, base):
     trail.get_by_role('button', name='Maximize trail workers at Nectar Meadow').click()
     expect(trail.locator('.trail-staffing')).to_have_text('50/50 workers')
     expect(add).to_be_disabled()
-    trail_help = page.locator('.site-haul .info-details')
-    trail_help.get_by_label('About Collect Trail', exact=True).click()
+    expect(page.locator('.site-haul .info-details')).to_have_count(0)
     page.clock.run_for(1000)
-    expect(trail_help).to_have_attribute('open', '')
     active = save_game(page)
     assert active['exploration']['collectionTrails'] == [{'destination': 'nectar-meadow', 'workers': 50 * UNIT}]
     assert active['exploration']['depleted']['nectar-meadow'] > 0
@@ -410,6 +407,7 @@ def check_aphids(page, width, base):
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()
     panel = page.locator('.aphid-relocation')
+    expect(panel.locator('.info-details')).to_have_count(0)
     expect(panel.locator('.aphid-housing')).to_have_text('10/20 aphids')
     expect(panel.get_by_role('img', name='scouts: 2 available, 1 required', exact=True)).to_be_visible()
     expect(panel.get_by_role('img', name='aphid places: 10 available, 10 required', exact=True)).to_be_visible()

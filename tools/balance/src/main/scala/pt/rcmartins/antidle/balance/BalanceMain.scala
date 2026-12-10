@@ -11,7 +11,7 @@ import pt.rcmartins.antidle.game.balance.{
   UpgradeBalance,
   UpgradeTuning
 }
-import pt.rcmartins.antidle.game.saves.AllDataForSave
+import pt.rcmartins.antidle.game.saves.{AllDataForSave, SaveLoad}
 import pt.rcmartins.antidle.model.AllData
 
 object BalanceMain {
@@ -74,6 +74,29 @@ object BalanceMain {
     val argv = js.Dynamic.global.process.argv.asInstanceOf[js.Array[String]]
     val args = argv.slice(2, argv.length).toArray
     val fs = js.Dynamic.global.require("fs")
+    if (args.sameElements(Array("--inspect-save"))) {
+      val input = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      val inspection = SaveLoad.inspect(input)
+      println(s"Save version: ${inspection.version.getOrElse("unknown")}")
+      inspection.result match {
+        case Right(data) =>
+          println(s"Compatible with save version ${data.version}.")
+          if (inspection.version.contains("7")) {
+            println(
+              "Migration 7 → 8: convert starting Queen and Food Storage levels to purchased levels."
+            )
+            println("Recalculate capacities from Colony Base and purchased chamber levels.")
+          }
+          println(s"Queen chamber level: ${data.nestAttributes.chambers.queenChamber.level}")
+          println(
+            s"Food Storage chamber level: ${data.nestAttributes.chambers.foodStorageChamber.level}"
+          )
+        case Left(error) =>
+          println(error.message)
+          js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
     if (args.sameElements(Array("--preview-chamber-prices"))) {
       val input = fs.readFileSync(0, "utf8").asInstanceOf[String]
       previewPrices(input) match {
