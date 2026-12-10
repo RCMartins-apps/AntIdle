@@ -170,10 +170,31 @@ private[main] object SettingsView {
         ),
     )
 
+  def clipboardFallback(backup: Signal[Option[String]]): ReactiveHtmlElement[HTMLDivElement] =
+    div(
+      className := "clipboard-fallback col-12 px-3 py-2",
+      role := "status",
+      display <-- backup.map(data => if (data.isDefined) "" else "none"),
+      child.maybe <-- backup.map(
+        _.map(data =>
+          div(
+            p(className := "mb-2", "Couldn’t copy the colony backup."),
+            button(
+              typ := "button",
+              className := "btn btn-outline-primary",
+              "Download backup",
+              onClick --> (_ => SettingsActions.downloadBackup(data))
+            )
+          )
+        )
+      )
+    )
+
   def render(
       manualSave: () => Unit,
       load: () => Unit,
       exportColony: () => Unit,
+      failedBackup: Signal[Option[String]],
       downloadBackup: () => Unit,
       resetInterface: () => Unit
   ): ReactiveHtmlElement[HTMLDivElement] = {
@@ -233,6 +254,7 @@ private[main] object SettingsView {
       ),
       settingsButton("Load", load),
       settingsButton("Export", exportColony),
+      clipboardFallback(failedBackup),
       settingsButton("Download backup", downloadBackup),
       settingsButton(
         "Reset interface preferences",
