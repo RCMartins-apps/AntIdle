@@ -232,6 +232,14 @@ def check_mission_roster(page, width, ring, artifacts):
     collection = missions.filter(has_text='Collecting Ring 1 · (0, -1)')
     expect(roster).not_to_contain_text('Woodland Edge')
     expect(collection.locator('.resource-icon-protein')).to_be_visible()
+    for mission in (search, collection):
+        page.locator('.map-hex.nest-hex').click()
+        select_tab(page, 'Discoveries')
+        mission.get_by_role('button', name='View on map', exact=True).press('Enter')
+        destination = page.locator('.map-hex[data-site="woodland-edge"]')
+        expect(destination).to_have_attribute('aria-pressed', 'true')
+        page.clock.run_for(100)
+        expect(destination).to_be_focused()
     for tab in ('Discoveries', 'Territory', 'Explore'):
         select_tab(page, tab)
         expect(search).to_be_visible()

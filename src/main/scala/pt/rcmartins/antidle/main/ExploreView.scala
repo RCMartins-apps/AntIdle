@@ -20,6 +20,18 @@ private[main] object ExploreView {
   private def hexLabel(site: ExplorationMap.Site): String =
     s"Ring ${site.distance} · (${site.q}, ${site.r})"
 
+  private def viewMissionOnMap(siteId: String): Unit = {
+    Option(document.getElementById("explore-tab")).collect { case tab: HTMLElement =>
+      tab.click()
+    }
+    Option(document.querySelector(s"#exploreContent .map-hex[data-site='$siteId']")).collect {
+      case hex: HTMLButtonElement if !hex.disabled =>
+        hex.click()
+        window.requestAnimationFrame(_ => hex.focus())
+    }
+    ()
+  }
+
   def missionRoster(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] =
     div(
       className := "explore-mission-roster mb-3",
@@ -46,6 +58,12 @@ private[main] object ExploreView {
               val scouts = party.scouts / u
               val workers = party.amountWorkers / u
               val raid = party.mission == "haul" && RaidProgression.isRaid(route)
+              val destination =
+                if (party.mission == "reveal") None
+                else
+                  ExplorationMap
+                    .siteForRoute(party.destination)
+                    .orElse(ExplorationMap.allSites.find(_.id == party.destination))
               val cargo = List(
                 ("sugar", party.cargo.sugar),
                 ("protein", party.cargo.protein),
@@ -70,10 +88,7 @@ private[main] object ExploreView {
                         s"Searching ${hexLabel(ExplorationMap.site(party.destination))}"
                       case _ =>
                         val action = if (raid) "Raiding" else "Collecting"
-                        val site = ExplorationMap
-                          .siteForRoute(party.destination)
-                          .orElse(ExplorationMap.allSites.find(_.id == party.destination))
-                        site.fold(s"$action near the nest")(s => s"$action ${hexLabel(s)}")
+                        destination.fold(s"$action near the nest")(s => s"$action ${hexLabel(s)}")
                     }
                   ),
                   span(
@@ -104,6 +119,14 @@ private[main] object ExploreView {
                   Option.when(party.mission == "haul" && cargo.nonEmpty)(
                     div(className := "d-flex flex-wrap gap-2", "Up to", cargo)
                   ),
+                destination.map(site =>
+                  button(
+                    typ := "button",
+                    className := "btn btn-sm btn-outline-secondary mt-1",
+                    "View on map",
+                    onClick --> (_ => viewMissionOnMap(site.id))
+                  )
+                ),
               )
             }
         }
