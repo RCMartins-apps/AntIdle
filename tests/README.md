@@ -42,9 +42,11 @@ the production bundle and prints the artifact directory on failure. Use
 focused development checks where documented.
 
 Shared fixtures and browser helpers live in `browser_helpers.py`. The
-[superseded standalone suites](historical/) are archived. Other feature-specific
-scripts can still contain legacy fixtures and selectors. Verify them against
-the current game before using them as regression checks.
+[historical scenario index](historical/) lists retired XP, carousel, and
+old-save checks and points to their current coverage. For a focused check of
+numeric Chamber descriptions after `fastOptJS`, run
+`python3 tests/chamber_details_smoke.py`. Use `python3 tests/outpost_info_smoke.py`
+to check that Outpost details stay open as the colony updates and expands.
 
 Offline checks exercise real service workers in regular temporary profiles and
 the actual deployment package, including multi-window updates and failed releases.
