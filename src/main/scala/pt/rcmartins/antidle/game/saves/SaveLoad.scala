@@ -162,28 +162,32 @@ object SaveLoad {
 
   def loadString(str: String): Option[AllData] = decode(str).toOption
 
-  def decode(str: String): Either[SaveError, AllData] = {
+  final case class Inspection(version: Option[String], result: Either[SaveError, AllData])
+
+  def decode(str: String): Either[SaveError, AllData] = inspect(str).result
+
+  def inspect(str: String): Inspection = {
+    import zio.json.ast.Json
     val trimmed = str.trim
     val json = Try {
       if (trimmed.startsWith("{")) trimmed
       else new String(java.util.Base64.getDecoder.decode(trimmed.getBytes))
-    }.toEither.left.map(_ => Malformed)
-
-    json.flatMap { raw =>
-      import zio.json.ast.Json
-      raw.fromJson[Json.Obj].left.map(_ => Malformed).flatMap { obj =>
-        obj.get("version") match {
-          case Some(Json.Num(version))
-              if version
-                .compareTo(java.math.BigDecimal.valueOf(AllData.CurrentVersion.toLong)) == 0 ||
-                version.compareTo(java.math.BigDecimal.valueOf(7L)) == 0 =>
+    }.toOption
+    val header = json.flatMap(_.fromJson[Json.Obj].toOption)
+    (json, header.flatMap(_.get("version"))) match {
+      case (Some(raw), Some(Json.Num(version))) =>
+        val detected = Some(version.stripTrailingZeros.toString)
+        val current =
+          version.compareTo(java.math.BigDecimal.valueOf(AllData.CurrentVersion.toLong)) == 0
+        val legacy = version.compareTo(java.math.BigDecimal.valueOf(7L)) == 0
+        val result =
+          if (current || legacy)
             Try(raw.fromJson[AllDataForSave].map(_.toAllData)).toEither.left
               .map(_ => Malformed)
               .flatMap(_.left.map(_ => Malformed))
-          case Some(Json.Num(_)) => Left(Incompatible)
-          case _                 => Left(Malformed)
-        }
-      }
+          else Left(Incompatible)
+        Inspection(detected, result)
+      case _ => Inspection(None, Left(Malformed))
     }
   }
 
