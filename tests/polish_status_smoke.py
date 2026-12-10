@@ -1,5 +1,5 @@
 """Activity status phone/desktop check. Run after sbt fastOptJS."""
-from browser_smoke import *
+from browser_helpers import *
 
 
 def check(page, width, url):

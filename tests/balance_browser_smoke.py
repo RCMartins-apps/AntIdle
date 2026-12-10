@@ -13,8 +13,7 @@ import shutil
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, QuietHandler, load_game, save_game
-from ci_browser_smoke import ProductionHandler
+from browser_helpers import ROOT, QuietHandler, load_game, save_game, ProductionHandler
 
 
 def main():

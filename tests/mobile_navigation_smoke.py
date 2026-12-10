@@ -5,8 +5,7 @@ from threading import Thread
 import shutil
 import os
 from playwright.sync_api import expect, sync_playwright
-from ci_browser_smoke import ProductionHandler
-from browser_smoke import ROOT, QuietHandler, assert_fits, load_game, progressed_game, save_game, select_tab
+from browser_helpers import ROOT, QuietHandler, assert_fits, load_game, progressed_game, save_game, select_tab, ProductionHandler
 
 
 def check(page, width, url):

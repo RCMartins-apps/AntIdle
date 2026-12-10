@@ -1,5 +1,5 @@
 """Persistent UI choices and safe fallback, after fastOptJS."""
-from browser_smoke import *
+from browser_helpers import *
 
 
 def check(page, width, url):
