@@ -40,6 +40,8 @@ def run_browser(group, artifacts):
     return 0
 
 
+WEBKIT_GROUP = "webkit"
+
 BROWSER_GROUPS = {
     "colony-ui": (
         ("production UI", 5, ("ci_browser_smoke.py",)),
@@ -50,6 +52,7 @@ BROWSER_GROUPS = {
     ),
     "map": (("exploration and trails", 5, ("map_browser_smoke.py",)),),
     "prestige": (("prestige and outer-map progression", 5, ("prestige_smoke.py",)),),
+    WEBKIT_GROUP: (("WebKit phone smoke", 3, ("webkit_smoke.py",)),),
     "offline": (
         ("offline play and updates", 5, ("offline_browser_smoke.py",)),
         ("preview save and worker isolation", 3, ("preview_browser_smoke.py",)),
@@ -66,7 +69,10 @@ def main():
     commands.add_parser("browser-matrix", help="Print the GitHub Actions browser matrix")
     args = parser.parse_args()
     if args.command == "browser-matrix":
-        print(json.dumps({"suite": list(BROWSER_GROUPS)}))
+        print(json.dumps({"include": [
+            {"suite": group, "engine": "webkit" if group == WEBKIT_GROUP else "chromium"}
+            for group in BROWSER_GROUPS
+        ]}))
         return 0
     return run_browser(BROWSER_GROUPS[args.group], args.artifacts)
 
