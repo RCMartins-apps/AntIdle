@@ -3,41 +3,43 @@ from browser_helpers import *
 
 
 def check(page, width, url):
-    now = datetime(2026, 11, 15, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 10, tzinfo=timezone.utc)
     page.clock.install(time=now)
     page.clock.pause_at(now + timedelta(seconds=1))
     page.goto(url, wait_until='networkidle')
     game = progressed_game(save_game(page))
-    game['exploration'].update(revealedSites=2, surveys={}, explorationParties=[])
+    page.evaluate("""() => {
+        localStorage.setItem('antidle.ui.details.action.Raise Worker Egg', 'open');
+        localStorage.setItem('antidle.ui.details.action.research.ImproveSugarCollectorTask1', 'open');
+    }""")
     load_game(page, game)
-    brood = page.locator('.brood-options-details')
-    expect(brood).not_to_have_attribute('open', '')
-    brood.locator(':scope > summary').click()
-    expect(brood).to_have_attribute('open', '')
-    page.get_by_role('tab', name='Explore', exact=True).click()
-    page.locator('.map-hex[data-site="nectar-meadow"]').click()
-    page.clock.run_for(400)
-    save_game(page)
+    select_tab(page, 'Nest')
+    worker = page.get_by_label('Details for Raise Worker Egg', exact=True)
+    expect(worker.locator('..')).to_have_attribute('open', '')
+    assert page.evaluate("localStorage.getItem('antidle.ui.details.action.Raise Worker Egg')") is None
+    assert page.evaluate("localStorage.getItem('antidle.ui.details.action.brood.raise-worker-egg')") == 'open'
+
+    select_tab(page, 'Upgrades')
+    first = page.get_by_label('Details for Foraging Techniques 1', exact=True)
+    second = page.get_by_label('Details for Foraging Techniques 2', exact=True)
+    expect(first.locator('..')).to_have_attribute('open', '')
+    expect(second.locator('..')).not_to_have_attribute('open', '')
+    second.click()
+    first.click()
     page.reload(wait_until='networkidle')
-    expect(brood).to_have_attribute('open', '')
-    page.get_by_role('tab', name='Explore', exact=True).click()
-    expect(page.locator('.map-hex[data-site="nectar-meadow"]')).to_have_attribute('aria-pressed', 'true')
-    page.get_by_label('About Local map', exact=True).click()
-    page.clock.run_for(400)
-    page.reload(wait_until='networkidle')
-    page.get_by_role('tab', name='Explore', exact=True).click()
-    expect(page.locator('.info-details[open]')).to_have_count(1)
+    select_tab(page, 'Upgrades')
+    expect(first.locator('..')).not_to_have_attribute('open', '')
+    expect(second.locator('..')).to_have_attribute('open', '')
+
+    select_tab(page, 'Settings')
+    page.get_by_role('button', name='Reset interface preferences', exact=True).click()
+    assert page.evaluate("Object.keys(localStorage).filter(key => key.startsWith('antidle.ui.details.action.'))") == []
+    select_tab(page, 'Nest')
+    expect(worker.locator('..')).not_to_have_attribute('open', '')
+    select_tab(page, 'Upgrades')
+    expect(second.locator('..')).not_to_have_attribute('open', '')
     assert_fits(page, width)
-    reset = save_game(page)
-    reset['exploration']['revealedSites'] = 0
-    load_game(page, reset)
-    page.get_by_role('tab', name='Explore', exact=True).click()
-    expect(page.locator('.nest-hex')).to_have_attribute('aria-pressed', 'true')
-    page.evaluate("localStorage.setItem('antidle.ui.explore.site', 'invalid-site')")
-    page.reload(wait_until='networkidle')
-    page.get_by_role('tab', name='Explore', exact=True).click()
-    expect(page.locator('.nest-hex')).to_have_attribute('aria-pressed', 'true')
-    print(f'PASS UI memory {width}px: brood collapse, map selection, info details, new-colony and invalid-key fallback', flush=True)
+    print(f'PASS {width}px: legacy migration, independent stable IDs, reload and reset', flush=True)
 
 
 def run(check):
