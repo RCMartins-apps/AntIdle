@@ -7,7 +7,7 @@ import os
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_expedition
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game
 
 
 def check_polish(page, width, url):
@@ -19,7 +19,7 @@ def check_polish(page, width, url):
     page.goto(url, wait_until="networkidle")
     game = progressed_game(save_game(page))
     game["ants"].update(scouts=2 * UNIT, eggsAndLarvae=[])
-    game["exploration"].update(experience=6000, surveys={"dry-clearing": 3})
+    game["exploration"].update(revealedSites=6, surveys={"dry-clearing": 3})
     for key in ("royalNurseryChamber", "repleteChamber", "nurseryChamber", "queenChamber"):
         game["nestAttributes"]["chambers"][key]["level"] = 1
     for upgrade in game["upgrades"]["upgrades"]:

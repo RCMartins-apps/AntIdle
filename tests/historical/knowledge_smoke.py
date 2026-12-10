@@ -8,7 +8,7 @@ import shutil
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game
 from progression_smoke import explore_tab
 
 

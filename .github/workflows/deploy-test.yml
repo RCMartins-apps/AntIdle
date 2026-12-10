@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    outputs:
+      browser-matrix: ${{ steps.browser-matrix.outputs.matrix }}
+
     steps:
       - name: Checkout code
         timeout-minutes: 3
@@ -57,6 +60,11 @@ jobs:
         if: needs.changes.outputs.run_balance_tests != 'false'
         timeout-minutes: 2
         run: python3 -m unittest discover -s tests -p "balance*_test.py"
+
+      - name: Select browser groups
+        id: browser-matrix
+        timeout-minutes: 1
+        run: echo "matrix=$(python3 scripts/check.py browser-matrix)" >> "$GITHUB_OUTPUT"
 
       - name: Check offline release packaging
         timeout-minutes: 2
@@ -94,12 +102,12 @@ jobs:
   browser:
     name: Browser · ${{ matrix.suite }}
     needs: validate
+    if: needs.validate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        suite: [colony-ui, map, prestige, offline]
+      matrix: ${{ fromJSON(needs.validate.outputs.browser-matrix) }}
 
     steps:
       - name: Checkout code
@@ -125,68 +133,11 @@ jobs:
         timeout-minutes: 8
         run: |
           python -m pip install -r tests/requirements-browser.txt
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps "${{ matrix.engine }}"
 
-      - name: Check production UI on phone and desktop
-        if: matrix.suite == 'colony-ui'
-        timeout-minutes: 5
-        env:
-          ANTIDLE_ARTIFACTS: test-results
-        run: python3 tests/ci_browser_smoke.py
-
-      - name: Check mobile navigation and resources
-        if: matrix.suite == 'colony-ui'
-        timeout-minutes: 3
-        env:
-          ANTIDLE_PRODUCTION: "1"
-        run: |
-          python3 tests/mobile_navigation_smoke.py
-          python3 tests/mobile_resources_smoke.py
-
-      - name: Check stable brood layout
-        if: matrix.suite == 'colony-ui'
-        timeout-minutes: 3
-        env:
-          ANTIDLE_PRODUCTION: "1"
-        run: python3 tests/brood_layout_smoke.py
-
-      - name: Check task controls
-        if: matrix.suite == 'colony-ui'
-        timeout-minutes: 3
-        run: python3 tests/task_controls_smoke.py
-
-      - name: Check blocked-action feedback
-        if: matrix.suite == 'colony-ui'
-        timeout-minutes: 3
-        run: python3 tests/blocked_actions_smoke.py
-
-      - name: Check exploration and trails on phone and desktop
-        if: matrix.suite == 'map'
-        timeout-minutes: 5
-        env:
-          ANTIDLE_ARTIFACTS: test-results
-          ANTIDLE_PRODUCTION: "1"
-        run: python3 tests/map_browser_smoke.py
-
-      - name: Check prestige and outer-map progression
-        if: matrix.suite == 'prestige'
-        timeout-minutes: 5
-        env:
-          ANTIDLE_ARTIFACTS: test-results
-          ANTIDLE_PRODUCTION: "1"
-        run: python3 tests/prestige_smoke.py
-
-      - name: Check offline play and updates
-        if: matrix.suite == 'offline'
-        timeout-minutes: 5
-        env:
-          ANTIDLE_ARTIFACTS: test-results
-        run: python3 tests/offline_browser_smoke.py
-
-      - name: Check preview save and worker isolation
-        if: matrix.suite == 'offline'
-        timeout-minutes: 3
-        run: python3 tests/preview_browser_smoke.py
+      - name: Run browser group
+        timeout-minutes: 18
+        run: python3 scripts/check.py browser "${{ matrix.suite }}" --artifacts test-results
 
       - name: Upload browser failure screenshots
         timeout-minutes: 2
@@ -201,7 +152,7 @@ jobs:
     needs: [validate, browser]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 17
     permissions:
       contents: write
       pull-requests: read
@@ -244,19 +195,24 @@ jobs:
           target-folder: pr-preview/pr-${{ github.event.number }}
       - name: Verify published preview
         if: steps.pr.outputs.deploy == 'true'
-        timeout-minutes: 4
+        timeout-minutes: 7
         env:
           PREVIEW_URL: https://rcmartins-apps.github.io/AntIdle/pr-preview/pr-${{ github.event.number }}/
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          for attempt in $(seq 1 18); do
-            revision=$(curl -fsS --max-time 5 "${PREVIEW_URL}preview-revision.txt?revision=${PR_HEAD_SHA}" || true)
-            if [ "$revision" = "$PR_HEAD_SHA" ] && curl -fsS --max-time 5 -o /dev/null "${PREVIEW_URL}"; then
+          # Keep the publish slot until Pages serves this revision. Later pushes
+          # can supersede an in-flight Pages build.
+          deadline=$((SECONDS + 360))
+          while (( SECONDS < deadline )); do
+            probe="${PR_HEAD_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${SECONDS}"
+            revision=$(curl -fsS --max-time 5 "${PREVIEW_URL}preview-revision.txt?probe=${probe}" || true)
+            if [ "$revision" = "$PR_HEAD_SHA" ] &&
+              curl -fsS --max-time 5 -o /dev/null "${PREVIEW_URL}?probe=${probe}"; then
               exit 0
             fi
             sleep 5
           done
-          echo "Preview did not become available on GitHub Pages in time." >&2
+          echo "::error::GitHub Pages did not serve preview revision ${PR_HEAD_SHA} within six minutes."
           exit 1
       - name: Preview link
         if: steps.pr.outputs.deploy == 'true'

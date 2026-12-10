@@ -113,8 +113,7 @@ private[main] object ConstructionView {
                   Val(buildTask.actionCost),
                   bonus,
                   includeCosts = false
-                ),
-                remember = false
+                )
               ).amend(className := "build-queue-details")
             )
           ),
@@ -175,6 +174,7 @@ private[main] object ConstructionView {
         val actionCost = Actions.buildChamberCost(chamberType)
         actionButton(
           name = name,
+          detailsId = Some(s"chambers.$chamberType"),
           topRightBadgeSignal =
             chamberSignal.map(_.level).distinct.map(Some(_).filter(_ > 0).map(span(_))),
           enabledSignal = constructionBlockedSignal(chamberType).map(_.isEmpty),

@@ -29,11 +29,12 @@ object MainForm {
 
   private[main] def rememberDetails(
       key: String,
-      defaultOpen: Boolean = false
+      defaultOpen: Boolean = false,
+      legacyKey: Option[String] = None
   ): Modifier[ReactiveHtmlElement[HTMLElement]] = {
     var disconnect: () => Unit = () => ()
     onMountUnmountCallback(
-      ctx => disconnect = UiPreferences.bindDetails(ctx.thisNode.ref, key, defaultOpen),
+      ctx => disconnect = UiPreferences.bindDetails(ctx.thisNode.ref, key, defaultOpen, legacyKey),
       _ => disconnect(),
     )
   }
@@ -59,11 +60,11 @@ object MainForm {
   private[main] def infoDetails(
       label: String,
       content: ReactiveHtmlElement[HTMLDivElement],
-      remember: Boolean = true
+      preferenceId: Option[String] = None
   ): ReactiveHtmlElement[HTMLElement] =
     detailsTag(
       className := "info-details",
-      Option.when(remember)(rememberDetails("info." + label)),
+      preferenceId.map(id => rememberDetails(s"info.$id", legacyKey = Some("info." + label))),
       summaryTag(
         className := "info-summary",
         aria.label := s"About $label",
@@ -80,12 +81,13 @@ object MainForm {
   private[main] def infoHeading(
       label: String,
       content: ReactiveHtmlElement[HTMLDivElement],
+      preferenceId: String,
       minor: Boolean = false
   ): ReactiveHtmlElement[HTMLDivElement] =
     div(
       className := "info-heading",
       if (minor) h6(label) else h5(label),
-      infoDetails(label, content)
+      infoDetails(label, content, Some(preferenceId))
     )
 
   val currentGlobalAlert: Var[Option[String]] = Var(None)
@@ -861,6 +863,7 @@ object MainForm {
         onMountCallback(ctx => details.set(Some(ctx.thisNode.ref))),
         child.maybe <-- createResourceDiv(
           name = "Sugar",
+          resourceId = "sugar",
           netRateSignal = Some(TickCalculator.displayedSugarRate),
           resourceSignal = sugarSignal,
           resourceEstimationSignal = Val(
@@ -877,6 +880,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Tunneling Space",
+          resourceId = "tunneling-space",
           netRateSignal = Some(TickCalculator.tunnelingSpaceTickGain.sum),
           resourceSignal = tunnelingSpaceSignal,
           resourceEstimationSignal =
@@ -885,6 +889,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Protein",
+          resourceId = "protein",
           netRateSignal = Some(TickCalculator.displayedProteinRate),
           resourceSignal = proteinSignal,
           resourceEstimationSignal = Val(
@@ -899,6 +904,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Water",
+          resourceId = "water",
           netRateSignal = Some(TickCalculator.waterTickGain.sum),
           resourceSignal = waterSignal,
           resourceEstimationSignal = Val(
@@ -920,6 +926,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Resin",
+          resourceId = "resin",
           netRateSignal = Some(TickCalculator.resinTickGain.sum),
           resourceSignal = resinSignal,
           resourceEstimationSignal =
@@ -930,12 +937,14 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Knowledge",
+          resourceId = "knowledge",
           resourceSignal = knowledgeSignal,
           resourceEstimationSignal = Val(div()),
           showSignal = unlocksSignal.map(_.resources.showKnowledge),
         ),
         child.maybe <-- createResourceDiv(
           name = "Brood",
+          resourceId = "brood",
           resourceSignal = eggResourceSignal,
           resourceEstimationSignal = Val(div()),
           showSignal = unlocksSignal.map(_.resources.showEggs),
@@ -982,6 +991,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Ants",
+          resourceId = "ants",
           resourceSignal = populationResourceSignal,
           resourceEstimationSignal = Val(div()),
           showSignal = unlocksSignal.map(_.resources.showWorkers),
@@ -989,6 +999,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Small workers",
+          resourceId = "small-workers",
           resourceSignal = antsSignal.map(a => BasicResource(a.smallWorkers, 0L)),
           resourceEstimationSignal = Val(div()),
           showSignal = antsSignal.map(_.smallWorkers > 0L),
@@ -998,12 +1009,14 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Workers",
+          resourceId = "workers",
           resourceSignal = workersResourceSignal,
           resourceEstimationSignal = Val(div()),
           showSignal = unlocksSignal.map(_.resources.showWorkers)
         ),
         child.maybe <-- createResourceDiv(
           name = "Repletes",
+          resourceId = "repletes",
           resourceSignal = antsSignal.combineWith(nestSignal).map { case (ants, nest) =>
             BasicResource(ants.repletes, RepleteProgression.housing(nest) * u)
           },
@@ -1015,6 +1028,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Daughter queens",
+          resourceId = "daughter-queens",
           resourceSignal = antsSignal.combineWith(nestSignal).map { case (ants, nest) =>
             BasicResource(ants.daughterQueens, nest.royalBroodSlots.toLong * u)
           },
@@ -1026,6 +1040,7 @@ object MainForm {
         ),
         child.maybe <-- createResourceDiv(
           name = "Scouts",
+          resourceId = "scouts",
           resourceSignal = scoutResourceSignal,
           resourceEstimationSignal = Val(div()),
           showSignal = unlocksSignal.map(_.resources.showScouts),
@@ -1085,6 +1100,7 @@ object MainForm {
 
   private def createResourceDiv(
       name: String,
+      resourceId: String,
       resourceSignal: Signal[BasicResource],
       resourceEstimationSignal: Signal[ReactiveHtmlElement[HTMLElement]],
       showSignal: Signal[Boolean],
@@ -1124,7 +1140,7 @@ object MainForm {
             child <-- windowWidthVar.signal.map(_ <= 767).distinct.map {
               case true =>
                 detailsTag(
-                  rememberDetails("resource." + name),
+                  rememberDetails(s"resource.$resourceId", legacyKey = Some("resource." + name)),
                   summaryTag(resourceName),
                   content
                 )
@@ -1250,6 +1266,7 @@ object MainForm {
             className := "row",
             actionButton(
               name = "Promote Replete",
+              detailsId = Some("brood.promote-replete"),
               enabledSignal = antsSignal.combineWith(nestSignal, resourcesSignal).map {
                 case (ants, nest, resources) =>
                   ants.availableWorkersCount >= u && ants.repletes / u < RepleteProgression
@@ -1381,6 +1398,7 @@ object MainForm {
                     className := "row mt-2",
                     actionButton(
                       name = "Expand Dry Clearing Outpost",
+                      detailsId = Some("nest.expand-outpost"),
                       enabledSignal =
                         nestSignal.combineWith(explorationSignal, resourcesSignal).map {
                           case (n, e, r) => OutpostProgression.canExpand(n, e, r)
@@ -1403,6 +1421,7 @@ object MainForm {
                 className := "row",
                 actionButton(
                   name = "Establish Dry Clearing Outpost",
+                  detailsId = Some("nest.establish-outpost"),
                   enabledSignal = snapshotSignal.map(OutpostProgression.canEstablish),
                   costSignal =
                     antsSignal.map(a => OutpostProgression.establishmentCost(a.lineage)).distinct,
@@ -1492,7 +1511,8 @@ object MainForm {
               )
             )
           ),
-        )
+        ),
+        preferenceId = "territory.foraging-ground"
       ),
       child <-- siteSignal.map(_.held).distinct.map {
         case false =>
@@ -1561,6 +1581,7 @@ object MainForm {
               className := "row",
               actionButton(
                 name = "Hold Foraging Ground",
+                detailsId = Some("territory.hold"),
                 enabledSignal = chosen.signal
                   .combineWith(antsSignal, resourcesSignal, explorationSignal, unlocksSignal)
                   .map { case (n, ants, resources, exploration, unlocks) =>
@@ -2039,7 +2060,8 @@ object MainForm {
         "Queen's lineage",
         div(
           "Understandings are permanent. Colony research resets when the daughter queen founds her colony."
-        )
+        ),
+        preferenceId = "lineage.queen"
       ),
       div(
         className := "lineage-overview border rounded p-2 mb-2",
@@ -2278,6 +2300,7 @@ object MainForm {
                 className := "row",
                 actionButton(
                   name = "Raise Royal Egg",
+                  detailsId = Some("brood.raise-royal-egg"),
                   enabledSignal = antsSignal.combineWith(nestSignal, resourcesSignal).map {
                     case (ants, nest, resources) =>
                       RoyalBroodProgression.canStart(ants, nest, resources)
@@ -2513,6 +2536,7 @@ object MainForm {
       showDetails: Boolean = true,
       buttonContent: Option[ReactiveHtmlElement[HTMLSpanElement]] = None,
       accessibleName: Option[String] = None,
+      detailsId: Option[String] = None,
   )(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] = {
     nextActionId += 1L
     val reasonId = s"action-blocker-$nextActionId"
@@ -2575,7 +2599,7 @@ object MainForm {
       Option.when(showDetails)(
         detailsTag(
           className := "action-details",
-          rememberDetails("action." + name),
+          detailsId.map(id => rememberDetails(s"action.$id", legacyKey = Some("action." + name))),
           summaryTag(
             aria.label <-- displayNameSignal.getOrElse(Val(name)).map(n => s"Details for $n"),
             title <-- displayNameSignal.getOrElse(Val(name)).map(n => s"Details for $n"),
@@ -3167,7 +3191,12 @@ object MainForm {
                   found.map(discovery =>
                     div(
                       className := "card p-2 my-2 discovery-entry",
-                      infoHeading(discovery.title, div(discovery.description), minor = true)
+                      infoHeading(
+                        discovery.title,
+                        div(discovery.description),
+                        s"discovery.${discovery.id}",
+                        minor = true
+                      )
                     )
                   )
                 ),

@@ -7,9 +7,12 @@ sbt fullOptJS test balance/test
 python3 -m unittest discover -s tests -p 'balance*_test.py'
 python3 tests/ci_changes_test.py
 python3 -m unittest discover -s tests -p 'package_site_test.py'
-python3 tests/ci_browser_smoke.py
-ANTIDLE_PRODUCTION=1 python3 tests/map_browser_smoke.py
-python3 tests/offline_browser_smoke.py
+python3 scripts/check.py browser colony-ui
+python3 scripts/check.py browser map
+python3 scripts/check.py browser prestige
+python3 scripts/check.py browser offline
+python3 -m playwright install webkit
+python3 scripts/check.py browser webkit
 ```
 
 Install browser dependencies from requirements-browser.txt and install Playwright
@@ -33,14 +36,17 @@ To check generated balance-report controls and importable milestone saves:
 python3 tests/balance_browser_smoke.py /tmp/balance-output
 ```
 
-Scala suites cover current gameplay and finite-map rules. The older optional
-browser scripts in this directory capture previous prototype flows. In particular,
-XP, old destination cards/carousel and version-6 fixtures have been superseded;
-those scripts are historical references, not supported regression commands.
-Port their fixtures/selectors before using them for a new feature. browser_smoke.py
-also supplies common server/save/layout helpers imported by the maintained gates;
-its old standalone scenario list is historical. Do not claim every old browser
-script passes simply because the current CI and Scala suites do.
+Run `python3 scripts/check.py browser --help` to list groups. The runner uses
+the production bundle and prints the artifact directory on failure. Use
+`--artifacts PATH` to change it. The individual smoke scripts also support
+focused development checks where documented.
+
+Shared fixtures and browser helpers live in `browser_helpers.py`. The
+[historical scenario index](historical/) lists retired XP, carousel, and
+old-save checks and points to their current coverage. For a focused check of
+numeric Chamber descriptions after `fastOptJS`, run
+`python3 tests/chamber_details_smoke.py`. Use `python3 tests/outpost_info_smoke.py`
+to check that Outpost details stay open as the colony updates and expands.
 
 Offline checks exercise real service workers in regular temporary profiles and
 the actual deployment package, including multi-window updates and failed releases.

@@ -152,3 +152,11 @@ The policy can research outer upgrades and its aphid target still counts tenders
 
 Default policies include the new milestone research priorities. They still pay
 normal costs and meet this-run goals through actual mission returns and births.
+
+## Inspect a colony backup
+
+Run `sbt balance/fastOptJS` once, then run
+`python3 scripts/inspect_save.py path/to/colony.save.txt` from the repository root.
+This works offline with Node and the built runner. It reports the source save
+version, migration steps, and the resulting chamber levels. Malformed or
+unsupported backups return a nonzero exit code. The input file is opened read-only.

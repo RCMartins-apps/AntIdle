@@ -7,7 +7,7 @@ import os
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_expedition
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_tab
 
 
 def check_stability(page, width, url):
@@ -25,9 +25,9 @@ def check_stability(page, width, url):
         water={"amount": 1000 * UNIT, "maxAmount": 2000 * UNIT},
         tunnelingSpace={"amount": 2000 * UNIT, "maxAmount": 5000 * UNIT},
         knowledge={"amount": 1000 * UNIT, "maxAmount": 9223372036854775807})
-    game["exploration"].update(experience=6000, surveys={"dry-clearing": 3})
+    game["exploration"].update(revealedSites=6, surveys={"dry-clearing": 3})
     load_game(page, game)
-    page.get_by_role("tab", name="Nest", exact=True).click()
+    select_tab(page, "Chambers")
 
     def action(name):
         return page.locator(".nest-outposts .action-cell").filter(has=page.get_by_role("button", name=name, exact=True))
@@ -53,7 +53,7 @@ def check_stability(page, width, url):
     expansion.get_by_role("button").click()
     expect(page.locator(".dry-clearing-outpost")).to_contain_text("Level 2")
     expect(expansion.locator("details")).to_have_attribute("open", "")
-    expect(expansion.locator(".action-costs")).to_contain_text("/8000 sugar")
+    expect(expansion.locator('.action-cost[aria-label^="sugar:"][aria-label$="8000 required"]')).to_be_visible()
     expansion.locator("summary").click()
     page.clock.run_for(1000)
     expect(expansion.locator("details")).not_to_have_attribute("open", "")
