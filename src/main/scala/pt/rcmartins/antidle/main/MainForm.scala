@@ -90,6 +90,11 @@ object MainForm {
 
   val currentGlobalAlert: Var[Option[String]] = Var(None)
 
+  private def exportBackup(failedBackup: Var[Option[String]]): Unit = {
+    failedBackup.set(None)
+    SettingsActions.exportColony(showSettingsAlert, data => failedBackup.set(Some(data)))
+  }
+
   private def showSettingsAlert(message: String): Unit = currentGlobalAlert.set(Some(message))
 
   private val tooltipX: Var[Int] = Var(0)
@@ -192,24 +197,27 @@ object MainForm {
       )
       element.dispatchEvent(event)
     }
+    val settingsBackup = Var(Option.empty[String])
     val application = Var(Option.empty[HTMLDivElement])
     var currentTabs = Set("nest", "settings", "wiki", "milestones")
     div(
       className := "antidle-app",
       dataAttr("nest-icon-path") := ResourceIcons.Colony.path,
       child.maybe <-- SaveLoad.conflict.signal.map(_.map { _ =>
+        val conflictBackup = Var(Option.empty[String])
         div(
           className := "mx-2 my-2 p-2 rounded border bg-body-tertiary",
           role := "alert",
           b("A newer colony save exists"),
           div("Another tab saved this slot. This tab’s progress is still in memory."),
+          SettingsView.clipboardFallback(conflictBackup.signal),
           div(
             className := "d-flex flex-wrap gap-2 mt-2",
             button(
               typ := "button",
               className := "btn btn-outline-primary",
               "Export this colony",
-              onClick --> (_ => SettingsActions.exportColony(showSettingsAlert))
+              onClick --> (_ => exportBackup(conflictBackup))
             ),
             button(
               typ := "button",
@@ -279,7 +287,7 @@ object MainForm {
           className := "resources-column",
           resourcesDiv(viewChanged.events),
         ),
-        mainTabsDiv,
+        mainTabsDiv(settingsBackup),
         div(
           className := "activity-column",
           child.maybe <-- ifUnlockedOpt(buildQueueUnlockedSignal)(
@@ -361,7 +369,9 @@ object MainForm {
     )
   }
 
-  private def mainTabsDiv(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] =
+  private def mainTabsDiv(settingsBackup: Var[Option[String]])(implicit
+      owner: Owner
+  ): ReactiveHtmlElement[HTMLDivElement] =
     div(
       className := "card m-1 game-main",
       width.px := NestWidth,
@@ -571,7 +581,8 @@ object MainForm {
             SettingsView.render(
               manualSave = () => SettingsActions.manualSave(showSettingsAlert),
               load = () => SettingsActions.load(),
-              exportColony = () => SettingsActions.exportColony(showSettingsAlert),
+              exportColony = () => exportBackup(settingsBackup),
+              failedBackup = settingsBackup.signal,
               downloadBackup = () => SettingsActions.downloadColonyBackup(),
               resetInterface = () => {
                 UiPreferences.reset()

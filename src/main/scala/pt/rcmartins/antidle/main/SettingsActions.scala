@@ -7,6 +7,7 @@ import pt.rcmartins.antidle.game.saves.SaveLoad
 
 import scala.scalajs.concurrent.JSExecutionContext.queue
 import scala.scalajs.js
+import scala.util.{Failure, Success, Try}
 import scala.util.chaining.scalaUtilChainingOps
 
 private[main] object SettingsActions {
@@ -20,29 +21,38 @@ private[main] object SettingsActions {
   def load(): Unit =
     SaveLoad.loadFromLocalStorage().fold(SaveLoad.showError, SaveLoad.restore(_, manual = true))
 
-  def exportColony(notify: String => Unit): Unit =
+  def exportColony(notify: String => Unit, failed: String => Unit): Unit =
     actionUpdater.writer.onNext {
       _.tap { allData =>
         val dataStr = SaveLoad.saveString(allData)
-        Option(dom.window.navigator.clipboard).foreach(
-          _.writeText(dataStr).toFuture.map(_ => notify("Exported to clipboard!"))(queue)
-        )
+        Try(Option(dom.window.navigator.clipboard).map(_.writeText(dataStr).toFuture)) match {
+          case Success(Some(write)) =>
+            write.onComplete {
+              case Success(_) => notify("Exported to clipboard!")
+              case Failure(_) => failed(dataStr)
+            }(queue)
+          case _ => failed(dataStr)
+        }
       }
     }
 
   def downloadColonyBackup(): Unit =
     actionUpdater.writer.onNext {
       _.tap { allData =>
-        val blob = new dom.Blob(js.Array(SaveLoad.saveString(allData)))
-        val url = dom.URL.createObjectURL(blob)
-        val link = dom.document.createElement("a").asInstanceOf[HTMLAnchorElement]
-        link.href = url
-        link.download = "antidle-colony.save.txt"
-        dom.document.body.appendChild(link)
-        link.click()
-        link.remove()
-        scala.scalajs.js.timers.setTimeout(1000)(dom.URL.revokeObjectURL(url))
+        downloadBackup(SaveLoad.saveString(allData))
       }
     }
+
+  def downloadBackup(dataStr: String): Unit = {
+    val blob = new dom.Blob(js.Array(dataStr))
+    val url = dom.URL.createObjectURL(blob)
+    val link = dom.document.createElement("a").asInstanceOf[HTMLAnchorElement]
+    link.href = url
+    link.download = "antidle-colony.save.txt"
+    dom.document.body.appendChild(link)
+    link.click()
+    link.remove()
+    scala.scalajs.js.timers.setTimeout(1000)(dom.URL.revokeObjectURL(url))
+  }
 
 }
