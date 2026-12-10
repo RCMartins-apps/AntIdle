@@ -152,7 +152,7 @@ jobs:
     needs: [validate, browser]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 17
     permissions:
       contents: write
       pull-requests: read
@@ -195,19 +195,24 @@ jobs:
           target-folder: pr-preview/pr-${{ github.event.number }}
       - name: Verify published preview
         if: steps.pr.outputs.deploy == 'true'
-        timeout-minutes: 4
+        timeout-minutes: 7
         env:
           PREVIEW_URL: https://rcmartins-apps.github.io/AntIdle/pr-preview/pr-${{ github.event.number }}/
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          for attempt in $(seq 1 18); do
-            revision=$(curl -fsS --max-time 5 "${PREVIEW_URL}preview-revision.txt?revision=${PR_HEAD_SHA}" || true)
-            if [ "$revision" = "$PR_HEAD_SHA" ] && curl -fsS --max-time 5 -o /dev/null "${PREVIEW_URL}"; then
+          # Keep the publish slot until Pages serves this revision. Later pushes
+          # can supersede an in-flight Pages build.
+          deadline=$((SECONDS + 360))
+          while (( SECONDS < deadline )); do
+            probe="${PR_HEAD_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${SECONDS}"
+            revision=$(curl -fsS --max-time 5 "${PREVIEW_URL}preview-revision.txt?probe=${probe}" || true)
+            if [ "$revision" = "$PR_HEAD_SHA" ] &&
+              curl -fsS --max-time 5 -o /dev/null "${PREVIEW_URL}?probe=${probe}"; then
               exit 0
             fi
             sleep 5
           done
-          echo "Preview did not become available on GitHub Pages in time." >&2
+          echo "::error::GitHub Pages did not serve preview revision ${PR_HEAD_SHA} within six minutes."
           exit 1
       - name: Preview link
         if: steps.pr.outputs.deploy == 'true'
