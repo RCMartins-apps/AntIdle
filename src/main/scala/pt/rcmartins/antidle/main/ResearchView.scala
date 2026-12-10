@@ -23,6 +23,7 @@ private[main] object ResearchView {
         .distinct
       actionButton(
         name = upgradeType.title,
+        detailsId = Some(s"research.${upgradeType.name}"),
         enabledSignal = canPurchaseUpgradeSignal(upgradeType),
         descriptionSignal = Val(Some(div(upgradeType.description))),
         costSignal = costSignal,
@@ -114,7 +115,11 @@ private[main] object ResearchView {
                 div(
                   className := "purchased-upgrade d-flex align-items-center justify-content-between gap-2 border-bottom py-1",
                   span(upgrade.title),
-                  infoDetails(upgrade.title, div(upgrade.description))
+                  infoDetails(
+                    upgrade.title,
+                    div(upgrade.description),
+                    Some(s"research.${upgrade.name}")
+                  )
                 )
               )
           },
