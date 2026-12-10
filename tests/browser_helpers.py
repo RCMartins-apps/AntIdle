@@ -73,7 +73,7 @@ def read_saved_slot(page, key='save'):
 
 def save_game(page):
     select_tab(page, "Settings")
-    page.get_by_role("button", name="Manual Save", exact=True).click()
+    page.get_by_role("button", name="Save now", exact=True).click()
     return json.loads(base64.b64decode(read_saved_slot(page)))
 
 

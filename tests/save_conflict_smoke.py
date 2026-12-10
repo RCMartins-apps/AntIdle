@@ -32,8 +32,8 @@ def check(context, url):
             acquired();
         }));
     })""")
-    first.get_by_role("button", name="Manual Save", exact=True).click()
-    stale.get_by_role("button", name="Manual Save", exact=True).click()
+    first.get_by_role("button", name="Save now", exact=True).click()
+    stale.get_by_role("button", name="Save now", exact=True).click()
     first.evaluate("window.releaseTestSaveLock()")
     expect(first.get_by_text("Game Saved!", exact=True)).to_be_visible()
     original = storage(first)
@@ -65,7 +65,7 @@ def check(context, url):
     playtest = context.new_page()
     playtest.goto(url + "/?playtest=1", wait_until="networkidle")
     select_tab(playtest, "Settings")
-    playtest.get_by_role("button", name="Manual Save", exact=True).click()
+    playtest.get_by_role("button", name="Save now", exact=True).click()
     expect(playtest.get_by_text("Game Saved!", exact=True)).to_be_visible()
     assert playtest.evaluate("localStorage.getItem('save:playtest')")
     assert storage(first) == reset
@@ -126,7 +126,7 @@ def check_autosave(context, url):
     assert page.evaluate("window.autosaveWrites") == [600]
     assert page.evaluate("JSON.parse(atob(localStorage.getItem('save'))).world.currentTick") == 600
     select_tab(page, "Settings")
-    page.get_by_role("button", name="Manual Save", exact=True).click()
+    page.get_by_role("button", name="Save now", exact=True).click()
     flush_writes()
     assert page.evaluate("window.autosaveWrites") == [600, 601]
     print("PASS autosave deadline, failed write and retry, and catch-up snapshot")

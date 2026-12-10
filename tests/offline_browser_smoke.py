@@ -64,7 +64,7 @@ def check_backup_file(page, width, regular):
     assert downloaded['basicResources']['sugar']['amount'] == regular['basicResources']['sugar']['amount']
 
     def open_import():
-        page.locator('#settingsContent').get_by_role('button', name='Import', exact=True).click()
+        page.locator('#settingsContent').get_by_role('button', name='Import backup', exact=True).click()
         modal = page.get_by_role('dialog')
         expect(modal).to_be_visible()
         assert page.evaluate('document.documentElement.scrollWidth') <= width
@@ -123,7 +123,7 @@ def check_playtest_slot(page, width, regular):
     checkpoint['ants'].update(eggOrders=0, eggsAndLarvae=[])
     # Both slot switches and the reload must work through the release cache.
     select_tab(page, 'Settings')
-    page.get_by_role('button', name='Import', exact=True).click()
+    page.get_by_role('button', name='Import backup', exact=True).click()
     page.get_by_label('Import file', exact=True).set_input_files(
         {'name': 'checkpoint.json', 'mimeType': 'application/json', 'buffer': json.dumps(checkpoint).encode()}
     )
@@ -142,7 +142,7 @@ def check_playtest_slot(page, width, regular):
     assert 'playtest=' not in regular_page.url
     def save_playtest():
         select_tab(page, 'Settings')
-        page.get_by_role('button', name='Manual Save', exact=True).click()
+        page.get_by_role('button', name='Save now', exact=True).click()
         return json.loads(base64.b64decode(read_saved_slot(page, "save:playtest")))
 
     playtest = save_playtest()
