@@ -7,11 +7,13 @@ A browser-based incremental game about growing an ant colony. [Play Ant Idle](ht
 Install Java, sbt, and Python 3. The sbt version is pinned in [project/build.properties](project/build.properties).
 
 ```sh
-sbt fastOptJS
-python3 -m http.server 8000
+python3 scripts/dev.py game --watch
 ```
 
-Open [localhost:8000](http://localhost:8000). Use `sbt '~fastOptJS'` to rebuild as you edit.
+Open the URL printed by the launcher. Omit `--watch` for a one-time build.
+Use `--port 8766` if the default port is busy. On Windows, use `python` if
+`python3` is unavailable. Run `python scripts/dev.py doctor` to check the local
+toolchain.
 
 ## Main commands
 
