@@ -7,7 +7,8 @@ import os
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
-from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game, select_expedition
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, save_game, progressed_game
+from legacy_expeditions import select_expedition
 
 
 def check_badges(page, width, url):
