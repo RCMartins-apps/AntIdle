@@ -11,14 +11,7 @@ import subprocess
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import expand_resources, select_tab, ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game, select_expedition
-
-
-class ProductionHandler(QuietHandler):
-    def translate_path(self, path):
-        return super().translate_path(path.replace('/antidle-fastopt/', '/antidle-opt/'))
-
-
+from browser_helpers import expand_resources, select_tab, ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game, ProductionHandler
 
 
 def check_build_version(page, width):

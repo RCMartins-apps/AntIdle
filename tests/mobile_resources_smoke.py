@@ -8,8 +8,7 @@ from pathlib import Path
 import os
 import shutil
 from playwright.sync_api import expect, sync_playwright
-from browser_smoke import ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game, select_tab
-from ci_browser_smoke import ProductionHandler
+from browser_helpers import ROOT, UNIT, QuietHandler, assert_fits, load_game, progressed_game, save_game, select_tab, ProductionHandler
 
 
 def check(page, width, url):

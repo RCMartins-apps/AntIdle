@@ -1,6 +1,6 @@
 """Visual consistency at phone/desktop widths; run after fastOptJS."""
 import re
-from browser_smoke import *
+from browser_helpers import *
 
 
 def check(page, width, url):
