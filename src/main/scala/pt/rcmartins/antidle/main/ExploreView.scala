@@ -1030,7 +1030,8 @@ private[main] object ExploreView {
           }),
           infoHeading(
             "Carcass storage",
-            div("Returning parties reserve a slot. Carcass sugar is consumed before stored sugar.")
+            div("Returning parties reserve a slot. Carcass sugar is consumed before stored sugar."),
+            preferenceId = "explore.carcass-storage"
           ),
           small(
             className := "text-body-secondary carcass-capacity",

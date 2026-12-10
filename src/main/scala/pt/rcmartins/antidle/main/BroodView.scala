@@ -426,6 +426,7 @@ private[main] object BroodView {
               className := "emergency-recovery row mb-2",
               actionButton(
                 name = "Raise Emergency Worker",
+                detailsId = Some("brood.raise-emergency-worker"),
                 enabledSignal = antsSignal.combineWith(sugarSignal).map { case (ants, sugar) =>
                   EmergencyRecovery.canRaise(ants, sugar.amount)
                 },
@@ -450,6 +451,7 @@ private[main] object BroodView {
             .distinct
           actionButton(
             name = LayEggAction,
+            detailsId = Some("brood.raise-worker-egg"),
             progressBadge = Some(eggCounts(scout = false)),
             displayNameSignal = Some(
               antsSignal
@@ -487,6 +489,7 @@ private[main] object BroodView {
             .distinct
           actionButton(
             name = "Raise Scout Egg",
+            detailsId = Some("brood.raise-scout-egg"),
             progressBadge = Some(eggCounts(scout = true)),
             topLeftBadgeSignal =
               displayedBatch.map(amount => Option.when(amount > 1)(span(s"x$amount"))),

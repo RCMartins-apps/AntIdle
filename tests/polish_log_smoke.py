@@ -1,5 +1,5 @@
 """Grouped colony log at phone/desktop widths, after fastOptJS."""
-from browser_smoke import *
+from browser_helpers import *
 
 expect.set_options(timeout=15000)
 

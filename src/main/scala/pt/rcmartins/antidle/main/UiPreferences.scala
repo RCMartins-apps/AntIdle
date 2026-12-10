@@ -40,12 +40,26 @@ object UiPreferences {
   def bindDetails(
       element: dom.HTMLElement,
       key: String,
-      defaultOpen: Boolean = false
+      defaultOpen: Boolean = false,
+      legacyKey: Option[String] = None
   ): () => Unit = {
     def restoreDefault(): Unit =
       if (defaultOpen) element.setAttribute("open", "") else element.removeAttribute("open")
     restoreDefault()
-    get("details." + key).foreach {
+    val storageKey = "details." + key
+    val existing = get(storageKey)
+    val migrated = legacyKey
+      .map("details." + _)
+      .filterNot(_ == storageKey)
+      .flatMap { old =>
+        get(old).filter(value => value == "open" || value == "closed").map(old -> _)
+      }
+      .filter(_ => existing.isEmpty)
+    migrated.foreach { case (old, value) =>
+      set(storageKey, value)
+      if (get(storageKey).contains(value)) remove(old)
+    }
+    existing.orElse(migrated.map(_._2)).foreach {
       case "open"   => element.setAttribute("open", "")
       case "closed" => element.removeAttribute("open")
       case _        => ()
@@ -54,7 +68,7 @@ object UiPreferences {
     // actual attribute instead so persistence finishes at the microtask checkpoint,
     // including while test/simulation clocks are paused.
     val observer = new dom.MutationObserver((_, _) =>
-      set("details." + key, if (element.hasAttribute("open")) "open" else "closed")
+      set(storageKey, if (element.hasAttribute("open")) "open" else "closed")
     )
     observer.observe(
       element,

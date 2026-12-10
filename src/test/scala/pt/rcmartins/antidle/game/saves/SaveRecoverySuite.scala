@@ -16,6 +16,40 @@ class SaveRecoverySuite extends FunSuite {
     assert(SaveLoad.decode(SaveLoad.saveString(initial)).isRight)
   }
 
+  test("inspection reports the source version while applying the supported migration") {
+    val current = SaveLoad.inspect(SaveLoad.saveString(initial))
+    assertEquals(current.version, Some(AllData.CurrentVersion.toString))
+    assert(current.result.isRight)
+
+    val chambers = initial.nestAttributes.chambers
+    val old = AllDataForSave
+      .fromAllData(
+        initial.copy(nestAttributes =
+          initial.nestAttributes.copy(chambers =
+            chambers.copy(
+              foodStorageChamber = pt.rcmartins.antidle.model.Chamber.FoodStorageChamber(3)
+            )
+          )
+        )
+      )
+      .copy(version = 7)
+    val migrated = SaveLoad.inspect(old.toJson)
+    assertEquals(migrated.version, Some("7"))
+    val data = migrated.result.toOption.get
+    assertEquals(data.version, AllData.CurrentVersion)
+    assertEquals(data.nestAttributes.chambers.foodStorageChamber.level, 2)
+
+    assertEquals(
+      SaveLoad.inspect("""{"version":6}"""),
+      SaveLoad.Inspection(Some("6"), Left(SaveLoad.Incompatible))
+    )
+    assertEquals(
+      SaveLoad.inspect("""{"version":8}"""),
+      SaveLoad.Inspection(Some("8"), Left(SaveLoad.Malformed))
+    )
+    assertEquals(SaveLoad.inspect("%%%"), SaveLoad.Inspection(None, Left(SaveLoad.Malformed)))
+  }
+
   test("recover from malformed primary without overwriting the backup") {
     val data = scala.collection.mutable.Map.empty[String, String]
     def read(key: String): String = data.getOrElse(key, null)
