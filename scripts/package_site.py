@@ -24,7 +24,7 @@ def package(output: Path, root: Path = ROOT):
     files = {'index.html': html.encode(), filename: bundle,
              'pwa.js': (root / 'pwa.js').read_bytes(),
              'manifest.webmanifest': (root / 'manifest.webmanifest').read_bytes()}
-    files.update({str(path.relative_to(root)): path.read_bytes() for path in sorted((root / 'assets').rglob('*')) if path.is_file()})
+    files.update({path.relative_to(root).as_posix(): path.read_bytes() for path in sorted((root / 'assets').rglob('*')) if path.is_file()})
     class AssetLinks(HTMLParser):
         def handle_starttag(self, tag, attrs):
             attributes = dict(attrs)

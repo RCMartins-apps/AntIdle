@@ -49,7 +49,14 @@ class ExecutableCommand(unittest.TestCase):
             "sbt", "balance/fastOptJS", platform="posix",
             finder=lambda _: "/usr/local/bin/sbt",
         )
-        self.assertEqual(command, ["/usr/local/bin/sbt", "balance/fastOptJS"])
+        self.assertEqual(command, [os.path.abspath("/usr/local/bin/sbt"), "balance/fastOptJS"])
+
+    def test_relative_launcher_is_resolved_before_changing_directory(self):
+        command = balance.executable_command(
+            "./tools/sbt", "fastOptJS", platform="posix",
+            finder=lambda executable: executable,
+        )
+        self.assertEqual(command, [str(Path("tools/sbt").absolute()), "fastOptJS"])
 
     def test_missing_launcher_has_actionable_error(self):
         with self.assertRaisesRegex(FileNotFoundError, "add it to PATH"):

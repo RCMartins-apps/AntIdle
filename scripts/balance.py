@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import os
+import ntpath
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,6 +25,8 @@ def executable_command(executable, *arguments, platform=None, finder=shutil.whic
             f"Could not find '{executable}'. Install it and add it to PATH, "
             "or pass its path with --sbt."
         )
+    if not ((platform or os.name) == "nt" and ntpath.isabs(resolved)):
+        resolved = os.path.abspath(resolved)
     if (platform or os.name) == 'nt' and Path(resolved).suffix.lower() in {'.bat', '.cmd'}:
         processor = command_processor or os.environ.get('COMSPEC') or finder('cmd.exe')
         if not processor:
@@ -67,8 +70,8 @@ def package_report(output, baseline=None):
                                  milestone['tick'] / report['ticksPerSecond'], milestone['colonyTicks'] / report['ticksPerSecond']])
     # Escape embedded script terminators; report labels are rendered with textContent.
     payload = json.dumps(report, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
-    template = (ROOT / 'tools/balance/report.html').read_text()
-    (output / 'index.html').write_text(template.replace('/*REPORT_DATA*/null', payload))
+    template = (ROOT / 'tools/balance/report.html').read_text(encoding='utf-8')
+    (output / 'index.html').write_text(template.replace('/*REPORT_DATA*/null', payload), encoding='utf-8')
     return report
 
 
