@@ -49,7 +49,7 @@ function comparisonControls(getDraft, scenarios, showProblem) {
       ['Standard workers unlocked', 'standard-workers-unlocked'],
       ['Local Exploration', 'exploration'],
       ['First hex revealed', 'first-hexagon'],
-      ['Dry Clearing Outpost', 'outpost'],
+      ['Satellite Outpost', 'outpost'],
       ['First founding', 'founded'],
     ].map(([label, id]) => [label, duration(data.saved.milestones[id]), duration(data.draft.milestones[id])]);
     values.push(['Time without sugar', duration(data.saved.sugarEmpty), duration(data.draft.sugarEmpty)]);

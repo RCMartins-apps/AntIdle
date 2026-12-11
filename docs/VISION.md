@@ -52,7 +52,7 @@ Voluntary dangerous actions may cause substantial ant losses when the risk is
 clear before committing. Players should decide whether the reward is worth
 replacing workers; existing automatic egg production supports recovery. Build
 meaningful population pressure before further brood-care progression. This
-danger is introduced through the optional Rival Food Cache raid. Oldest home
+danger is introduced through the optional raid on a rival colony’s cache. Oldest home
 workers depart first, but combat casualties are random within their party.
 Exact balance remains adjustable; safe expeditions remain available. Optional
 territorial contests extend this pressure into holding a productive location
@@ -64,7 +64,7 @@ not sustain an established colony for free. See D17 in DECISIONS.
 
 Outposts should eventually have distinct environmental requirements and/or
 resources. The agreed first direction is a dry area with water scavenging and
-living water storage. Dry Clearing exploration, water, repletes and a satellite
+living water storage. Exploration of the dry site, water, repletes and a satellite
 outpost are built. The outpost extends shared colony housing and supports a
 team gathering protein-rich seeds with a water cost. The outpost now has a
 small expansion and research path; additional locations remain future work.
@@ -110,7 +110,7 @@ The owner wants two forms of prestige:
 - **Challenge progression:** the daughter colony is founded in a less suitable,
   more challenging location. Completing that challenge unlocks something new.
   Dry Season is the first challenge. It asks players to secure water storage
-  and establish Dry Clearing with reduced dew production.
+  and establish the Satellite Outpost with reduced dew production.
 
 Raising a daughter queen is an approved direction for connecting generations.
 The owner likes the opportunities this creates for new chambers and worker
@@ -125,7 +125,7 @@ The first roughly three or four prestiges should introduce mechanics in a
 mostly linear sequence so players learn colony management gradually. Afterwards,
 shorter and longer runs should offer meaningful choices in DNA accumulation.
 Satellite Nests is the third introductory Understanding. It reduces the cost of
-reestablishing Dry Clearing and opens a per-colony choice between Seed Station
+reestablishing the Satellite Outpost and opens a per-colony choice between Seed Station
 and Scout Station. Founding Provisions is the fourth and final introductory Understanding.
 It gives the founding queen sugar for three small-worker eggs. Later DNA
 scaling remains undecided.

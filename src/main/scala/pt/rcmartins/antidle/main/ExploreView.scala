@@ -18,9 +18,6 @@ private[main] object ExploreView {
   private def mapHexWidth(expanded: Boolean): Double = if (expanded) 27.0 else 36.0
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
 
-  private def hexLabel(site: ExplorationMap.Site): String =
-    s"Ring ${site.distance} · (${site.q}, ${site.r})"
-
   private var missionHighlight: Option[(HTMLButtonElement, SetTimeoutHandle)] = None
 
   private def viewMissionOnMap(siteId: String): Unit = {
@@ -104,17 +101,17 @@ private[main] object ExploreView {
                         case "aphids" => s"Relocating ${party.aphids} aphids"
                         case "reveal" => "Exploring surroundings"
                         case "study" =>
-                          s"Searching ${hexLabel(ExplorationMap.site(party.destination))}"
+                          s"Searching ${ExplorationMap.site(party.destination).label}"
                         case _ =>
                           val action = if (raid) "Raiding" else "Collecting"
-                          destination.fold(s"$action near the nest")(s => s"$action ${hexLabel(s)}")
+                          destination.fold(s"$action near the nest")(s => s"$action ${s.label}")
                       }
                     ),
                     destination.map(site =>
                       button(
                         typ := "button",
                         className := "mission-map-link",
-                        aria.label := s"View on map · ${hexLabel(site)}",
+                        aria.label := s"View on map · ${site.label}",
                         title := "View on map",
                         span(aria.hidden := true, "↗"),
                         onClick --> (_ => viewMissionOnMap(site.id))
@@ -824,7 +821,7 @@ private[main] object ExploreView {
           .getOrElse("")
         div(
           className := "map-site-card",
-          h5(hexLabel(site)),
+          h5(site.label),
           if (ExplorationMap.outerSites.exists(_.id == id))
             div(className := "site-unlock small mb-2", unlockLabel)
           else emptyNode,
@@ -952,7 +949,7 @@ private[main] object ExploreView {
                         val status = Option.when(state.percent.isDefined || state.kind == "trail")(
                           state.label
                         )
-                        (hexLabel(site) :: (items.map(_.label) ++ status)).mkString(", ")
+                        (site.label :: (items.map(_.label) ++ status)).mkString(", ")
                     }
                     .distinct,
                   dataAttr("activity") <-- feedback(site.id).map(_.kind),
@@ -1004,7 +1001,7 @@ private[main] object ExploreView {
           role := "status",
           child.text <-- selected.signal.distinct.changes.map(id =>
             if (id == "surroundings") "Surroundings selected"
-            else s"${hexLabel(ExplorationMap.site(id))} selected"
+            else s"${ExplorationMap.site(id).label} selected"
           )
         ),
         child <-- selected.signal.map(sitePanel),

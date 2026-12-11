@@ -221,7 +221,7 @@ object Strategy {
       first(
         () =>
           study.map(site =>
-            done(Choice(s"Study ${site.name}", "scouting", ExplorationMap.scout(_, site.id, crew)))
+            done(Choice(s"Study ${site.label}", "scouting", ExplorationMap.scout(_, site.id, crew)))
           ),
         () =>
           when(ExplorationMap.canScout(d, "surroundings", crew))(
@@ -340,7 +340,11 @@ object Strategy {
         )(Choice("Promote Replete", "promotion", RepleteProgression.promote)),
       () =>
         when(OutpostProgression.canEstablish(d))(
-          Choice("Establish Dry Clearing Outpost", "construction", OutpostProgression.establish)
+          Choice(
+            s"Establish ${OutpostProgression.name}",
+            "construction",
+            OutpostProgression.establish
+          )
         ),
       () =>
         when(
