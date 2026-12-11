@@ -156,7 +156,13 @@ object UpgradeBalance {
       .flatMap(id => catalog(id).bonuses)
 
   def proteinCapacity(upgrades: UpgradesData): Long =
-    ownedBonuses(upgrades, definitions)
+    proteinCapacity(upgrades, definitions)
+
+  private[balance] def proteinCapacity(
+      upgrades: UpgradesData,
+      catalog: Map[UpgradeType, UpgradeDefinition]
+  ): Long =
+    ownedBonuses(upgrades, catalog)
       .collect { case UpgradeBonus.StorageCapacity("protein", amount) =>
         BigInt(amount)
       }
