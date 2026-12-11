@@ -208,3 +208,12 @@
 
 #colony-backup-file {min-height:44px;color:transparent}
 #colony-backup-file::file-selector-button {color:var(--bs-body-color)}
+
+/* Touch browsers can retain :hover after a tap. Keep real press and toggle states. */
+@media (hover: none) {
+  .settings-panel .btn:hover:not(:active, .active, :disabled) {
+    color: var(--bs-btn-color);
+    background-color: var(--bs-btn-bg);
+    border-color: var(--bs-btn-border-color);
+  }
+}
