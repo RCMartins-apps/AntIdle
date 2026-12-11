@@ -220,3 +220,12 @@ shows resource quantities in game units. The file stores fixed-point amounts
 and whole slot counts. Empty Knowledge storage means unlimited capacity.
 Starting stock is granted at founding. Draft comparisons use the same catalog
 as the game and include the Colony Base draft in their balance fingerprint.
+
+The **Jobs** section of Colony Base edits Sugar Collector output and its
+per-worker diminishing return, Water Collector output, and Aphid Tender sugar
+output, protein consumption and staffing ratio. Rates are per second in the
+Workshop and use increments of 0.0005 to represent a whole fixed-point unit per
+tick. Setting the sugar penalty to zero makes base forage output linear.
+Aphid starter stock and relocation batches remain ten aphids each. A new
+tending ratio changes how many workers the currently housed aphids support.
+The game, estimates, and draft comparison simulator use the same catalog.
