@@ -284,3 +284,12 @@ main {
 .settings-index input {display: block; width: 100%; margin-block: .4rem;}
 .settings-index summary {padding-block: .55rem; cursor: pointer;}
 .settings-index li {margin-block: .45rem;}
+
+.header-controls {display: grid; gap: .55rem; min-width: 0;}
+.workshop-tabs a[aria-current="page"] {text-decoration-thickness: 2px; text-underline-offset: .3em;}
+.header .header-actions {flex-wrap: wrap;}
+@media (max-width: 760px) {
+  .header {flex-wrap: wrap;}
+  .header-controls {width: 100%;}
+  .header .header-actions {margin-left: 0; justify-content: flex-start;}
+}

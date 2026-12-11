@@ -32,7 +32,7 @@ async function request(options) {
 function refresh(persist = true) {
   dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
   if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog, base: saved} : null);
-  document.getElementById('review-stale').hidden = !stale;
+  document.getElementById('review-stale').disabled = !stale;
   form.inert = stale || saving;
   save.disabled = stale || saving || !dirty;
   revert.disabled = saving || (!stale && !dirty);

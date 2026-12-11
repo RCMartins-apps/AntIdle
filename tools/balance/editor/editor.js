@@ -73,7 +73,7 @@ function parseUnits(text) {
 function updateButtons(message) {
   draftHistory.update(saving || staleDraft);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
-  el('review-stale').hidden = !staleDraft;
+  el('review-stale').disabled = !staleDraft;
   el('new-upgrade').disabled = saving || staleDraft;
   el('save').disabled = saving || staleDraft || changed === 0 || Boolean(layout?.error);
   el('revert').disabled = saving || (!staleDraft && changed === 0);

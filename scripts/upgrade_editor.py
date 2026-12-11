@@ -42,6 +42,17 @@ FILES = {
 }
 
 
+def workshop_page(path, content):
+    header = (ASSETS / 'header.html').read_bytes()
+    active_link = f'href="{path}"'.encode('ascii')
+    header = header.replace(active_link, active_link + b' aria-current="page"')
+    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor'}
+    form = forms.get(path)
+    save = f'type="submit" form="{form}"' if form else 'type="button"'
+    header = header.replace(b'{{save-attributes}}', save.encode('ascii'))
+    return content.replace(b'<!-- workshop-header -->', header)
+
+
 class CatalogError(ValueError):
     def __init__(self, response):
         super().__init__(response['error'])
@@ -129,7 +140,10 @@ class EditorHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.FORBIDDEN, {'error': 'Open the editor at its loopback address.'})
         elif self.path in FILES:
             name, mime = FILES[self.path]
-            self.send(HTTPStatus.OK, (ASSETS / name).read_bytes(), mime)
+            content = (ASSETS / name).read_bytes()
+            if mime == 'text/html':
+                content = workshop_page(self.path, content)
+            self.send(HTTPStatus.OK, content, mime)
         elif self.path in CATALOG_ROUTES:
             try:
                 self.send_json(HTTPStatus.OK, self.server.catalog(

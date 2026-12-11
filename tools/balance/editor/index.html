@@ -16,24 +16,7 @@
   <script src="/editor.js" defer></script>
 </head>
 <body>
-  <header class="header">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">↟</span>
-      <div><p>Ant Idle</p><h1>Colony Workshop</h1></div>
-    </div>
-    <div class="header-actions">
-      <a href="/settings-index">Find a setting</a>
-      <a href="/chambers">Chambers</a>
-      <a href="/colony-base">Colony Base</a>
-      <div class="history-actions" role="group" aria-label="Draft history">
-        <button id="undo" type="button" disabled>Undo</button>
-        <button id="redo" type="button" disabled>Redo</button>
-      </div>
-      <button id="review-stale" type="button" hidden>Review stale draft</button>
-      <button id="revert" type="button" disabled>Revert edits</button>
-      <button id="save" class="primary" type="button" disabled>Save changes</button>
-    </div>
-  </header>
+  <!-- workshop-header -->
   <p id="draft-summary" hidden></p>
   <p id="status" role="status" aria-live="polite">Loading upgrade definitions…</p>
   <main>
