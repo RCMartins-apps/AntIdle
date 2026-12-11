@@ -218,7 +218,7 @@ object MainForm {
             button(
               typ := "button",
               className := "btn btn-outline-primary",
-              "Export this colony",
+              SettingsView.CopySaveLabel,
               onClick --> (_ => exportBackup(conflictBackup))
             ),
             button(

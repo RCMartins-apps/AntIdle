@@ -30,7 +30,7 @@ class BalanceReportTests(unittest.TestCase):
             self.assertEqual(loaded['world']['targetTick'], 123)
             self.assertGreater(loaded['world']['lastUpdateTime'], 0)
             self.assertEqual(packaged['baseline'], report)
-            html = (out / 'index.html').read_text()
+            html = (out / 'index.html').read_text(encoding='utf-8')
             self.assertNotIn('</script><script>alert', html)
             self.assertNotIn('/*REPORT_DATA*/null', html)
             self.assertTrue((out / 'milestones.csv').exists())
