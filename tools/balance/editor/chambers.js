@@ -23,7 +23,7 @@ const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
 
 function updateButtons() {
   draftHistory.update(saving || staleDraft);
-  document.getElementById('review-stale').hidden = !staleDraft;
+  document.getElementById('review-stale').disabled = !staleDraft;
   save.disabled = saving || staleDraft || !dirty;
   revert.disabled = saving || (!staleDraft && !dirty);
 }
@@ -328,6 +328,10 @@ request().then(data => {
   }
   render();
   form.hidden = false;
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (Object.hasOwn(catalog, link.get('chamber')) && !staleDraft) {
+    openChamberField(link.get('chamber'), link.get('field') ?? '');
+  }
   workshopStaleDraft({
     entry: () => staleDraft ? drafts.recover() : null,
     latest: () => saved,
