@@ -24,6 +24,15 @@ object BalanceMain {
   implicit private val chamberEditorEncoder: JsonEncoder[ChamberEditorFields] =
     DeriveJsonEncoder.gen[ChamberEditorFields]
 
+  private case class ColonyBaseEditorFields(
+      unit: Long,
+      icons: Map[String, UpgradeTuning.CostIcon],
+      jobs: ColonyBase.Jobs
+  )
+
+  implicit private val colonyBaseEditorEncoder: JsonEncoder[ColonyBaseEditorFields] =
+    DeriveJsonEncoder.gen[ColonyBaseEditorFields]
+
   private case class PricePreview(
       saved: String,
       draft: String,
@@ -110,12 +119,12 @@ object BalanceMain {
     if (args.sameElements(Array("--validate-colony-base"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ColonyBase.checked(candidate) match {
-        case Right(_) =>
+        case Right(definition) =>
           val icons = UpgradeTuning.costIcons ++ Map(
             "broodPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Eggs,
             "colonyPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Colony
           ).map { case (field, icon) => field -> UpgradeTuning.CostIcon(icon.id, icon.path) }
-          println(ChamberEditorFields(Constants.u, Nil, icons).toJson)
+          println(ColonyBaseEditorFields(Constants.u, icons, definition.jobs).toJson)
         case Left(error) =>
           println(CatalogProblem(error).toJson)
           js.Dynamic.global.process.exitCode = 1
