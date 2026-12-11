@@ -144,6 +144,7 @@
 .map-hex:focus-visible {background:#b7d8ff;outline:none}
 .map-hex[aria-pressed="true"]::after {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpolygon%20points%3D%2225%2C0%2075%2C0%20100%2C50%2075%2C100%2025%2C100%200%2C50%22%20fill%3D%22none%22%20stroke%3D%22%23087cf1%22%20stroke-width%3D%226%22%20vector-effect%3D%22non-scaling-stroke%22%2F%3E%3C%2Fsvg%3E")}
 .map-hex:focus-visible::after {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpolygon%20points%3D%2225%2C0%2075%2C0%20100%2C50%2075%2C100%2025%2C100%200%2C50%22%20fill%3D%22none%22%20stroke%3D%22%2308477b%22%20stroke-width%3D%226%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-dasharray%3D%225%203%22%2F%3E%3C%2Fsvg%3E")}
+.map-hex.mission-highlight[aria-pressed="true"]::after {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpolygon%20points%3D%2225%2C0%2075%2C0%20100%2C50%2075%2C100%2025%2C100%200%2C50%22%20fill%3D%22none%22%20stroke%3D%22%23934b00%22%20stroke-width%3D%228%22%20vector-effect%3D%22non-scaling-stroke%22%2F%3E%3C%2Fsvg%3E")}
 .map-site-card {max-width:600px;margin:auto}
 .map-site-card .action-cell {margin-bottom:.5rem}
 .site-worker-controls .btn {min-width:44px;min-height:44px}
@@ -176,6 +177,21 @@
 .explore-mission-roster {display:none}
 .card-body:has(> .tab-content > :is(#exploreContent, #discoveriesContent, #territoryContent).active) > .explore-mission-roster {display:block}
 .map-mission {border-bottom:1px solid #ddd;font-size:.9rem}
+.map-mission .mission-map-link {
+  flex: 0 0 44px;
+  min-height: 44px;
+  margin-block: -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bs-link-color);
+  font-size: .75rem;
+  line-height: 1;
+  text-align: start;
+  touch-action: manipulation;
+}
+.map-mission .mission-map-link:focus-visible {outline: 2px solid currentColor; outline-offset: -2px;}
+
 .antidle-app .game-main .btn, .antidle-app .game-panel .btn {min-height:44px;min-width:44px;font-size:1rem !important;touch-action:manipulation}
 .antidle-app .game-main input:not([type="checkbox"]), .antidle-app .game-main select {min-height:44px}
 .antidle-app .game-main .progress, .antidle-app .game-panel .progress {height:8px !important;border-radius:1rem;background:#e7ebef;overflow:hidden}
