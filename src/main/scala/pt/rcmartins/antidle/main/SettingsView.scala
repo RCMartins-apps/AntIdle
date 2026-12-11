@@ -9,13 +9,15 @@ import pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr
 import pt.rcmartins.antidle.game.Utils._
 
 private[main] object SettingsView {
+  val CopySaveLabel = "Copy save to clipboard"
+
   import MainForm.{detailsTag, rememberDetails, summaryTag}
 
   private def statisticsDiv: ReactiveHtmlElement[HTMLElement] =
     detailsTag(
-      className := "col-12 colony-statistics mb-3",
+      className := "colony-statistics",
       rememberDetails("statistics"),
-      summaryTag("Colony statistics"),
+      summaryTag(className := "py-2", minHeight.px := 44, "Colony statistics"),
       small("Collected resources exclude overflow discarded at full storage."),
       children <-- statisticsData.signal.combineWith(unlocksSignal, explorationSignal).map {
         case (stats, unlocks, exploration) =>
@@ -200,87 +202,93 @@ private[main] object SettingsView {
   ): ReactiveHtmlElement[HTMLDivElement] = {
     def settingsButton(
         name: String,
-        onClickF: () => Unit,
-        buttonClass: String = "btn-primary",
-    ): ReactiveHtmlElement[HTMLDivElement] =
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        button(
-          className := "btn fs-4",
-          className := buttonClass,
-          `type` := "button",
-          name,
-          onClick --> { _ => onClickF() }
-        ),
+        buttonClass: String = "btn-outline-primary"
+    )(behavior: Modifier[ReactiveHtmlElement[org.scalajs.dom.HTMLButtonElement]]*) =
+      button(
+        className := s"btn $buttonClass",
+        minHeight.px := 44,
+        typ := "button",
+        name,
+        behavior
       )
 
     div(
-      className := "row",
-      div(
-        className := "settings-build col-12 px-3 py-2 small text-body-secondary",
-        buildVersion,
+      className := "settings-panel d-grid gap-3",
+      sectionTag(
+        className := "border rounded p-3",
+        aria.labelledBy := "settings-saves-title",
+        h5(idAttr := "settings-saves-title", "Save & backups"),
         div(
-          className := "balance-version",
-          s"Balance ${pt.rcmartins.antidle.game.balance.BalanceIdentity.current}"
+          className := "mb-3",
+          role := "group",
+          aria.labelledBy := "autosave-label",
+          div(idAttr := "autosave-label", className := "mb-1", "Autosave"),
+          div(
+            className := "d-grid gap-1",
+            styleAttr := "grid-template-columns: repeat(4, minmax(0, 1fr))",
+            allSaveModes.map { saveMode =>
+              val selected = autoSaveMode.signal.map(_ == saveMode).distinct
+              button(
+                className := "btn px-1",
+                className <-- selected.map(if (_) "btn-primary active" else "btn-secondary"),
+                aria.pressed <-- selected.map(_.toString),
+                minHeight.px := 44,
+                typ := "button",
+                saveMode match {
+                  case 0           => "Off"
+                  case t if t < 60 => s"${t}s"
+                  case t           => s"${t / 60}m"
+                },
+                onClick --> { _ => autoSaveMode.set(saveMode) }
+              )
+            }
+          ),
+        ),
+        div(
+          className := "d-grid gap-2",
+          styleAttr := "grid-template-columns: repeat(2, minmax(0, 1fr))",
+          settingsButton("Save now", "btn-primary")(onClick --> (_ => manualSave())),
+          settingsButton("Reload saved colony")(onClick --> (_ => load())),
+          settingsButton(CopySaveLabel)(onClick --> (_ => exportColony())),
+          settingsButton("Download backup")(onClick --> (_ => downloadBackup())),
+          clipboardFallback(failedBackup).amend(styleAttr := "grid-column: 1 / -1"),
+          settingsButton("Import backup")(
+            dataAttr("bs-toggle") := "modal",
+            dataAttr("bs-target") := s"#${Constants.ImportModalId}"
+          )
         )
       ),
-      statisticsDiv,
-      settingsButton("Manual Save", manualSave),
-      div(
-        className := "col-12 px-3 py-2",
-        role := "group",
-        aria.labelledBy := "autosave-label",
-        div(idAttr := "autosave-label", className := "mb-1", "Autosave"),
+      sectionTag(
+        className := "border rounded p-3",
+        aria.labelledBy := "settings-interface-title",
+        h5(idAttr := "settings-interface-title", "Interface"),
+        settingsButton("Reset interface preferences", "btn-outline-secondary")(
+          onClick --> (_ => resetInterface())
+        )
+      ),
+      div(className := "border rounded px-3 py-2", statisticsDiv),
+      detailsTag(
+        className := "border rounded px-3 py-2",
+        rememberDetails("settings.about"),
+        summaryTag(className := "py-2", minHeight.px := 44, "About"),
         div(
-          className := "d-grid gap-1",
-          styleAttr := "grid-template-columns: repeat(4, minmax(0, 1fr))",
-          allSaveModes.map { saveMode =>
-            val selected = autoSaveMode.signal.map(_ == saveMode).distinct
-            button(
-              className := "btn px-1",
-              className <-- selected.map(if (_) "btn-primary active" else "btn-secondary"),
-              aria.pressed <-- selected.map(_.toString),
-              minHeight.px := 44,
-              typ := "button",
-              saveMode match {
-                case 0           => "Off"
-                case t if t < 60 => s"${t}s"
-                case t           => s"${t / 60}m"
-              },
-              onClick --> { _ => autoSaveMode.set(saveMode) }
-            )
-          }
-        ),
+          className := "settings-build small text-body-secondary pb-2",
+          buildVersion,
+          div(
+            className := "balance-version",
+            s"Balance ${pt.rcmartins.antidle.game.balance.BalanceIdentity.current}"
+          )
+        )
       ),
-      settingsButton("Load", load),
-      settingsButton("Export", exportColony),
-      clipboardFallback(failedBackup),
-      settingsButton("Download backup", downloadBackup),
-      settingsButton(
-        "Reset interface preferences",
-        resetInterface,
-        buttonClass = "btn-outline-secondary"
-      ),
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        button(
-          className := "btn btn-primary fs-4",
-          typ := "button",
+      sectionTag(
+        className := "border rounded p-3",
+        aria.labelledBy := "settings-reset-title",
+        h5(idAttr := "settings-reset-title", "Reset colony"),
+        settingsButton("Hard Reset", "btn-outline-danger")(
           dataAttr("bs-toggle") := "modal",
-          dataAttr("bs-target") := s"#${Constants.ImportModalId}",
-          "Import",
-        ),
-      ),
-      div(
-        className := "col-6 px-3 py-2 d-grid",
-        button(
-          className := "btn btn-danger fs-4",
-          typ := "button",
-          dataAttr("bs-toggle") := "modal",
-          dataAttr("bs-target") := s"#${Constants.NewGameModalId}",
-          "Hard Reset",
-        ),
-      ),
+          dataAttr("bs-target") := s"#${Constants.NewGameModalId}"
+        )
+      )
     )
   }
 

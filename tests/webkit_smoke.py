@@ -19,7 +19,7 @@ def check(page, url):
     expect(page.get_by_role("button", name="Collapse resource details", exact=True)).to_be_visible()
 
     select_tab(page, "Settings")
-    page.get_by_role("button", name="Import", exact=True).press("Enter")
+    page.get_by_role("button", name="Import backup", exact=True).press("Enter")
     dialog = page.locator("#importModal")
     expect(dialog).to_be_visible()
     expect(dialog.locator("#colony-save-data")).to_be_focused()

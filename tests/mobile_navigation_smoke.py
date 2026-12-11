@@ -52,11 +52,11 @@ def check(page, width, url):
     expect(wiki.get_by_role('heading', name='Larval care')).to_be_visible()
     preferences.focus()
     page.keyboard.press('ArrowRight')
-    expect(page.get_by_role('button', name='Manual Save')).not_to_be_visible()
+    expect(page.get_by_role('button', name='Save now')).not_to_be_visible()
     assert_fits(page, width)
     page.screenshot(path=f'/tmp/antidle-wiki-{width}.png')
     page.keyboard.press('ArrowLeft')
-    expect(page.get_by_role('button', name='Manual Save')).to_be_visible()
+    expect(page.get_by_role('button', name='Save now')).to_be_visible()
     base = save_game(page)
     game = progressed_game(base)
     game['nestAttributes']['chambers']['royalNurseryChamber']['level'] = 1
