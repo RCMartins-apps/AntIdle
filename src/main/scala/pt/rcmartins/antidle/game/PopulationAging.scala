@@ -133,7 +133,7 @@ object PopulationAging {
       if (ages.active) updated
       else if (data.ants.smallWorkers > 0L)
         updated.addMessage(
-          "Colony aging has begun: small workers live 30–40 simulated minutes; standard workers live 45–60. Their fixed lifespans are saved."
+          "Colony aging has begun: small workers live 30–40 minutes; standard workers live 45–60 minutes."
         )
       else
         updated.addMessage(
