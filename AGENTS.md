@@ -236,6 +236,16 @@ task or end the turn. Report the PR status and whether the follow-up was
 scheduled. If scheduling is unavailable, report that and continue available work.
 Report an immediate merge only once GitHub confirms it.
 
+## Writing issues
+
+Use the repository issue template. For visible UI changes, include a mockup
+with the exact location written inside it as App → tab → subtab → section or
+control. Use current labels for existing UI and identify any proposed labels.
+Give separate phone and desktop paths when navigation differs. Say where the
+change sits relative to existing controls, what state or action reveals it,
+and when it disappears if applicable. Name the player action or decision the
+visible information supports. Leave the mockup blank for work without UI changes.
+
 ## Ready issues and blockers
 
 - Read repository issue labels. Start with the highest-priority open issue
