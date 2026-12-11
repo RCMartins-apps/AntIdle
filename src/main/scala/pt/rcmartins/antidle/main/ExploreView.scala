@@ -3,6 +3,7 @@ package pt.rcmartins.antidle.main
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.{svg => _, _}
+import scala.scalajs.js.timers.{clearTimeout, setTimeout, SetTimeoutHandle}
 import pt.rcmartins.antidle.game.ActionBlockers.{Requirement => ActionRequirement}
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.game.UINumbersUtils._
@@ -20,7 +21,7 @@ private[main] object ExploreView {
   private def hexLabel(site: ExplorationMap.Site): String =
     s"Ring ${site.distance} · (${site.q}, ${site.r})"
 
-  private var missionHighlight: Option[(HTMLButtonElement, Int)] = None
+  private var missionHighlight: Option[(HTMLButtonElement, SetTimeoutHandle)] = None
 
   private def viewMissionOnMap(siteId: String): Unit = {
     Option(document.getElementById("explore-tab")).collect { case tab: HTMLElement =>
@@ -33,17 +34,14 @@ private[main] object ExploreView {
           hex.focus()
           hex.scrollIntoView()
           missionHighlight.foreach { case (previous, timer) =>
-            window.clearTimeout(timer)
+            clearTimeout(timer)
             previous.classList.remove("mission-highlight")
           }
           hex.classList.add("mission-highlight")
-          val timer = window.setTimeout(
-            () => {
-              hex.classList.remove("mission-highlight")
-              missionHighlight = None
-            },
-            1000
-          )
+          val timer = setTimeout(1000) {
+            hex.classList.remove("mission-highlight")
+            missionHighlight = None
+          }
           missionHighlight = Some((hex, timer))
         }
     }
