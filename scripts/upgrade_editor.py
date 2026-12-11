@@ -23,6 +23,8 @@ COLONY_BASE_TUNING = ROOT / 'src/main/balance/colony-base.json'
 CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE)
 FILES = {
     '/': ('index.html', 'text/html'),
+    '/settings-index': ('settings-index.html', 'text/html'),
+    '/settings-index.js': ('settings-index.js', 'text/javascript'),
     '/editor.css': ('editor.css', 'text/css'),
     '/editor.js': ('editor.js', 'text/javascript'),
     '/colony-base': ('colony-base.html', 'text/html'),

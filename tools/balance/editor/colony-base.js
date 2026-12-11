@@ -143,6 +143,8 @@ request().then(data => {
   render();
   refresh(false);
   form.hidden = false;
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (!stale) form.querySelector('#' + CSS.escape(link.get('field') ?? 'missing'))?.focus();
   workshopStaleDraft({
     entry: () => stale ? drafts.recover() : null,
     latest: () => saved,

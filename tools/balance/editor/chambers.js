@@ -328,6 +328,10 @@ request().then(data => {
   }
   render();
   form.hidden = false;
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (Object.hasOwn(catalog, link.get('chamber')) && !staleDraft) {
+    openChamberField(link.get('chamber'), link.get('field') ?? '');
+  }
   workshopStaleDraft({
     entry: () => staleDraft ? drafts.recover() : null,
     latest: () => saved,

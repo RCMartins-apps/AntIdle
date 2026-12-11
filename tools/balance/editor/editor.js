@@ -791,4 +791,8 @@ api().then(data => {
   resizeBoard();
   centerNode(selected, false);
   updateButtons();
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (Object.hasOwn(draft, link.get('upgrade')) && !staleDraft) {
+    openUpgradeField(link.get('upgrade'), link.get('field') ?? 'title');
+  }
 }).catch(error => status(error.message, true));

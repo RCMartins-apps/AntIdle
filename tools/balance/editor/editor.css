@@ -279,3 +279,8 @@ main {
 #colony-base-editor .chamber-bonus-row {
   grid-template-columns: minmax(0, 1fr) minmax(6rem, 30%);
 }
+
+.settings-index {max-width: 46rem; margin: 1rem auto; padding: 0 1rem;}
+.settings-index input {display: block; width: 100%; margin-block: .4rem;}
+.settings-index summary {padding-block: .55rem; cursor: pointer;}
+.settings-index li {margin-block: .45rem;}
