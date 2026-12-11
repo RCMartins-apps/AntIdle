@@ -6,7 +6,7 @@ import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.{CoveredTrails, SeedProcessing}
 
 object OutpostProgression {
-  val DewPerWorkerSecond: Long = 1500L
+  def DewPerWorkerSecond: Long = balance.ColonyBase.current.jobs.waterPerSecond
   def dewPerWorkerSecond(
       lineage: Lineage,
       upgrades: UpgradesData,
