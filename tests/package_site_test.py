@@ -43,6 +43,7 @@ class PackagingTests(unittest.TestCase):
             self.assertNotRegex(html, r'(?:href|src)="https?://')
             self.assertIn(first['version'], html)
             for asset in first['assets']:
+                self.assertNotIn('\\', asset['path'])
                 raw = (a / asset['path']).read_bytes()
                 self.assertEqual(asset['integrity'], 'sha256-' + base64.b64encode(hashlib.sha256(raw).digest()).decode())
             worker = (a / 'sw.js').read_text()
