@@ -25,4 +25,16 @@ class ColonyBaseSuite extends FunSuite {
     )
   }
 
+  test("jobs accept zero rates and reject invalid tick increments and staffing") {
+    val base = ColonyBase.current
+    val jobs = base.jobs.copy(sugarPenaltyPerSecond = 0L, aphidProteinPerSecond = 0L)
+    val updated = base.copy(jobs = jobs)
+    assertEquals(ColonyBase.checked(updated.toJson), Right(updated))
+    assert(ColonyBase.checked(updated.copy(jobs = jobs.copy(waterPerSecond = 1L)).toJson).isLeft)
+    assert(ColonyBase.checked(updated.copy(jobs = jobs.copy(aphidsPerTender = 0)).toJson).isLeft)
+    val old =
+      s"""{"startingStock":${base.startingStock.toJson},"storage":${base.storage.toJson},"broodPlaces":${base.broodPlaces},"colonyPlaces":${base.colonyPlaces}}"""
+    assertEquals(ColonyBase.checked(old).map(_.jobs), Right(ColonyBase.Jobs()))
+  }
+
 }
