@@ -46,7 +46,23 @@ The editor checks for unknown references and dependency cycles before saving.
 in the current editor build.
 **Revert edits** resets unsaved changes to the last loaded or saved values.
 
-### Explore balance
+### Population balance
+
+In **Colony Workshop → Population**, select a caste. Ordinary brood exposes
+egg, larval and pupal care time at one care unit per tick. Standard worker and
+scout larvae also expose their total sugar and protein requirement. Small and
+emergency brood remain food-free. Emergency brood keeps its fixed care profile.
+Repletes and daughter queens expose their applicable adult settings. Royal brood
+retains its separate staged-care mechanic.
+
+New eggs snapshot their care times and larval food when laid. Old saves without
+a snapshot keep the shipped care profile for brood already underway. New adults
+sample their lifespan on maturation or promotion, including Colony Nutrition,
+and existing cohorts keep their saved expiry. Adult upkeep uses the active
+catalog each tick. Rebuild the game to apply changes. Workshop comparisons
+apply each variant independently.
+
+## Explore balance
 
 In **Colony Workshop → Explore**, choose a ring and coordinate. Each site has
 a base search time for one scout and a finite Knowledge budget split across its

@@ -3,6 +3,7 @@ package pt.rcmartins.antidle.game
 import com.softwaremill.quicklens.ModifyPimp
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
+import pt.rcmartins.antidle.game.balance.PopulationBalance
 
 object ScoutProgression {
 
@@ -21,11 +22,22 @@ object ScoutProgression {
       .map(_.scouts)
       .sum / u
 
-  def upkeepPerTick(ants: AntsData, exploration: ExplorationData): Long =
-    upkeepCount(
+  def upkeepPerTick(ants: AntsData, exploration: ExplorationData): Long = {
+    val travelingScouts = exploration.explorationParties
+      .filter(p => p.mission == "haul" || p.mission == "aphids")
+      .map(_.scouts)
+      .sum / u
+    val adults = PopulationBalance.current
+    val workers = upkeepCount(
       ants,
       exploration
-    ) * antsSugarUpkeepTick + ants.smallWorkers / u * smallAntsSugarUpkeepTick
+    ) - (ants.scouts + ants.repletes + ants.daughterQueens) / u + travelingScouts
+    workers * adults("worker").upkeepPerTick +
+      (ants.scouts / u - travelingScouts) * adults("scout").upkeepPerTick +
+      ants.smallWorkers / u * adults("small").upkeepPerTick +
+      ants.repletes / u * adults("replete").upkeepPerTick +
+      ants.daughterQueens / u * adults("daughter-queen").upkeepPerTick
+  }
 
   def canRaise(allData: AllData): Boolean =
     canRaise(allData.ants, allData.nestAttributes)

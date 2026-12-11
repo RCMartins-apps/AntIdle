@@ -3,6 +3,7 @@ package pt.rcmartins.antidle.game
 import com.softwaremill.quicklens.ModifyPimp
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
+import pt.rcmartins.antidle.game.balance.PopulationBalance
 
 import scala.util.Random
 
@@ -12,8 +13,16 @@ object PopulationAging {
   def freshWorkerCohorts(data: AllData, count: Long): List[AgeCohort] =
     newborn(count, data.currentTick, data.world.saveSeed + data.currentTick + 23L, data.upgrades)
 
-  def lifespanText(upgrades: UpgradesData): String =
-    if (upgrades(UpgradesData.UpgradeType.ColonyNutrition).unlocked) "54–72" else "45–60"
+  def lifespanText(upgrades: UpgradesData, kind: String = "worker"): String = {
+    val caste = PopulationBalance.adult(kind)
+    val scale = nutritionPercent(upgrades)
+    def minutes(base: Int): String =
+      (BigDecimal(base) * BigDecimal(scale) / 100).bigDecimal.stripTrailingZeros.toPlainString
+    s"${minutes(caste.minLifeMinutes.get)}–${minutes(caste.maxLifeMinutes.get)}"
+  }
+
+  private def nutritionPercent(upgrades: UpgradesData): Long =
+    if (upgrades(UpgradesData.UpgradeType.ColonyNutrition).unlocked) 120L else 100L
 
   private def grouped(cohorts: List[AgeCohort]): List[AgeCohort] =
     cohorts.filter(_.count > 0L).groupBy(_.expiresAt).toList.sortBy(_._1).map {
@@ -25,24 +34,42 @@ object PopulationAging {
       count: Long,
       now: Long,
       seed: Long,
-      upgrades: UpgradesData
+      upgrades: UpgradesData,
+      kind: String = "worker"
   ): List[AgeCohort] = {
+    val caste = PopulationBalance.adult(kind)
+    // Keep the shipped spread and seeded bucket assignment for each caste.
+    val (numerator, denominator) = kind match {
+      case "small"   => (2L, 3L)
+      case "replete" => (2L, 1L)
+      case _         => (1L, 1L)
+    }
+    val percent = nutritionPercent(upgrades)
     val bucket = 10L * TicksPerSecond
-    val improved = upgrades(UpgradesData.UpgradeType.ColonyNutrition).unlocked
-    val slots = if (improved) 108 else 90
-    val minimum = if (improved) 54L else 45L
-    val first = (now + minimum * Minute + bucket - 1L) / bucket * bucket
+    def ticks(minutes: Int): Long = minutes.toLong * Minute * percent / 100L
+    val minimum = ticks(caste.minLifeMinutes.get) * denominator / numerator
+    val maximum = ticks(caste.maxLifeMinutes.get) * denominator / numerator
+    val slots = Math.max(1L, (maximum - minimum) / bucket).toInt
+    val first = (now + minimum + bucket - 1L) / bucket * bucket
     val extras = new Random(seed).shuffle((0 until slots).toList).take((count % slots).toInt).toSet
     (0 until slots).toList
       .map { i =>
-        AgeCohort(first + i * bucket, count / slots + (if (extras.contains(i)) 1L else 0L))
+        AgeCohort(
+          now + (first + i * bucket - now) * numerator / denominator,
+          count / slots + (if (extras.contains(i)) 1L else 0L)
+        )
       }
       .filter(_.count > 0L)
   }
 
   private def smallNewborn(count: Long, data: AllData): List[AgeCohort] =
-    newborn(count, data.currentTick, data.world.saveSeed + data.currentTick + 29L, data.upgrades)
-      .map(c => c.copy(expiresAt = data.currentTick + (c.expiresAt - data.currentTick) * 2L / 3L))
+    newborn(
+      count,
+      data.currentTick,
+      data.world.saveSeed + data.currentTick + 29L,
+      data.upgrades,
+      "small"
+    )
 
   def loseSmall(ants: AntsData, requested: Long): AntsData = {
     val count = Math.max(0L, ants.smallWorkers - requested * u)
@@ -85,22 +112,13 @@ object PopulationAging {
           cohorts: List[AgeCohort],
           count: Long,
           seed: Long,
-          longLived: Boolean = false
+          kind: String = "worker"
       ): List[AgeCohort] = {
         val total = cohorts.map(_.count).sum
         if (total > count) take(cohorts, total - count)._1
         else if (total == count) cohorts
         else {
-          val created = newborn(count - total, data.currentTick, seed, data.upgrades)
-          grouped(
-            cohorts ++ (if (longLived)
-                          created.map(c =>
-                            c.copy(expiresAt =
-                              data.currentTick + 2L * (c.expiresAt - data.currentTick)
-                            )
-                          )
-                        else created)
-          )
+          grouped(cohorts ++ newborn(count - total, data.currentTick, seed, data.upgrades, kind))
         }
       }
       val ages = data.ants.ages
@@ -120,20 +138,21 @@ object PopulationAging {
             scouts = fit(
               ages.scouts,
               ScoutProgression.atHome(data.ants, data.exploration) / u,
-              data.world.saveSeed + data.currentTick + 7L
+              data.world.saveSeed + data.currentTick + 7L,
+              "scout"
             ),
             repletes = fit(
               ages.repletes,
               data.ants.repletes / u,
               data.world.saveSeed + data.currentTick + 13L,
-              longLived = true
+              "replete"
             )
           )
         )
       if (ages.active) updated
       else if (data.ants.smallWorkers > 0L)
         updated.addMessage(
-          "Colony aging has begun: small workers live 30–40 simulated minutes; standard workers live 45–60. Their fixed lifespans are saved."
+          s"Colony aging has begun: small workers live ${lifespanText(data.upgrades, "small")} simulated minutes; standard workers live ${lifespanText(data.upgrades)}. Their fixed lifespans are saved."
         )
       else
         updated.addMessage(
@@ -148,13 +167,12 @@ object PopulationAging {
       converted.map(_.count).sum,
       data.currentTick,
       data.world.saveSeed + data.currentTick + 13L + data.statistics.repletesPromoted.total.toLong,
-      data.upgrades
+      data.upgrades,
+      "replete"
     )
-    val extended =
-      fresh.map(c => c.copy(expiresAt = data.currentTick + 2L * (c.expiresAt - data.currentTick)))
     data
       .modify(_.ants.ages)
-      .using(a => a.copy(workers = workers, repletes = grouped(a.repletes ++ extended)))
+      .using(a => a.copy(workers = workers, repletes = grouped(a.repletes ++ fresh)))
   }
 
   def depart(data: AllData, workers: Long, scouts: Long = 0L): (AllData, TravelAges) = {

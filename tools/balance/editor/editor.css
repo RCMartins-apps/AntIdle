@@ -299,7 +299,7 @@ main {
   border-bottom: 1px solid var(--border);
 }
 
-#colony-base-editor .chamber-bonus-row, #explore-editor .chamber-bonus-row {
+#colony-base-editor .chamber-bonus-row, #explore-editor .chamber-bonus-row, #population-editor .chamber-bonus-row {
   grid-template-columns: minmax(0, 1fr) minmax(6rem, 30%);
 }
 

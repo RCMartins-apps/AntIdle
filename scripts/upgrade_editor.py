@@ -22,8 +22,10 @@ COLONY_BASE = '/api/colony-base'
 COLONY_BASE_TUNING = ROOT / 'src/main/balance/colony-base.json'
 EXPLORE = '/api/explore'
 EXPLORE_TUNING = ROOT / 'src/main/balance/exploration.json'
-CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE, EXPLORE)
-CATALOG_NAMES = dict(zip(CATALOG_ROUTES, ('Upgrades', 'Chambers', 'Colony Base', 'Explore')))
+POPULATION = '/api/population'
+POPULATION_TUNING = ROOT / 'src/main/balance/population.json'
+CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE, EXPLORE, POPULATION)
+CATALOG_NAMES = dict(zip(CATALOG_ROUTES, ('Upgrades', 'Chambers', 'Colony Base', 'Explore', 'Population')))
 FILES = {
     '/': ('index.html', 'text/html'),
     '/settings-index': ('settings-index.html', 'text/html'),
@@ -32,6 +34,9 @@ FILES = {
     '/editor.js': ('editor.js', 'text/javascript'),
     '/colony-base': ('colony-base.html', 'text/html'),
     '/colony-base.js': ('colony-base.js', 'text/javascript'),
+    '/record-editor.js': ('record-editor.js', 'text/javascript'),
+    '/population': ('population.html', 'text/html'),
+    '/population.js': ('population.js', 'text/javascript'),
     '/explore': ('explore.html', 'text/html'),
     '/explore.js': ('explore.js', 'text/javascript'),
     '/chambers': ('chambers.html', 'text/html'),
@@ -51,7 +56,7 @@ def workshop_page(path, content):
     header = (ASSETS / 'header.html').read_bytes()
     active_link = f'href="{path}"'.encode('ascii')
     header = header.replace(active_link, active_link + b' aria-current="page"')
-    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor', '/explore': 'explore-editor'}
+    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor', '/explore': 'explore-editor', '/population': 'population-editor'}
     form = forms.get(path)
     save = f'type="submit" form="{form}"' if form else 'type="button"'
     header = header.replace(b'{{save-attributes}}', save.encode('ascii'))
@@ -92,12 +97,12 @@ def atomic_write(path, contents):
 
 
 class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING):
+    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING, population=POPULATION_TUNING):
         super().__init__(('127.0.0.1', port), EditorHandler)
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
-        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration)))
+        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration, population)))
         self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
         self.write_lock = Lock()
         self.comparison_lock = Lock()
@@ -119,6 +124,9 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': catalog}
         elif route == EXPLORE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')
+            data = {**metadata, 'catalog': json.loads(source)}
+        elif route == POPULATION:
+            metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             data = {**metadata, 'catalog': json.loads(source)}
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'))

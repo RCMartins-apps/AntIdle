@@ -1022,7 +1022,11 @@ object MainForm {
           resourceEstimationSignal = Val(div()),
           showSignal = antsSignal.map(_.smallWorkers > 0L),
           tooltipOpt = Some(
-            div("Small founding workers: 50% task output and upkeep; live 30–40 simulated minutes.")
+            div(
+              child.text <-- upgradesSignal.map(upgrades =>
+                s"Small founding workers: 50% task output. Lifespan: ${PopulationAging.lifespanText(upgrades, "small")} simulated minutes."
+              )
+            )
           ),
         ),
         child.maybe <-- createResourceDiv(
@@ -1307,8 +1311,15 @@ object MainForm {
                 Some(
                   div(
                     actionFact("Worker", "Oldest available home worker"),
-                    actionFact("Lifespan", "Fresh 90–120 simulated minutes"),
-                    actionFact("Upkeep", s"${resourceRateStr(antsSugarUpkeepSecond)} sugar/s"),
+                    div(
+                      child.text <-- upgradesSignal.map(upgrades =>
+                        s"Lifespan: Fresh ${PopulationAging.lifespanText(upgrades, "replete")} simulated minutes"
+                      )
+                    ),
+                    actionFact(
+                      "Upkeep",
+                      s"${resourceRateStr(balance.PopulationBalance.adult("replete").adultSugarPerSecond)} sugar/s"
+                    ),
                     actionFact("Role", "Water storage; no worker tasks"),
                     actionFact("Storage", "Water kept if capacity falls"),
                   )
@@ -2342,7 +2353,7 @@ object MainForm {
                     Some(
                       div(
                         "Reserves one colony slot. Nurses use water throughout rearing; larvae also need sugar and protein. Progress is kept when care pauses.",
-                        BroodView.adultUpkeep(small = false)
+                        BroodView.adultUpkeep("daughter-queen")
                       )
                     )
                   ),
