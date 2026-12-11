@@ -56,7 +56,6 @@ object Constants {
 
   val LayEggAction = "Raise Worker Egg"
 
-  val CarcassFood: Long = 120 * u
   val CarcassProtein: Long = 5 * u
   val CarcassCarriers: Long = 5 * u
   val CarcassRetrievalTicks: Long = 10 * TicksPerSecond
