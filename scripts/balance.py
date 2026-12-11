@@ -70,8 +70,8 @@ def package_report(output, baseline=None):
                                  milestone['tick'] / report['ticksPerSecond'], milestone['colonyTicks'] / report['ticksPerSecond']])
     # Escape embedded script terminators; report labels are rendered with textContent.
     payload = json.dumps(report, separators=(',', ':')).replace('<', '\\u003c').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
-    template = (ROOT / 'tools/balance/report.html').read_text()
-    (output / 'index.html').write_text(template.replace('/*REPORT_DATA*/null', payload))
+    template = (ROOT / 'tools/balance/report.html').read_text(encoding='utf-8')
+    (output / 'index.html').write_text(template.replace('/*REPORT_DATA*/null', payload), encoding='utf-8')
     return report
 
 
