@@ -5,33 +5,33 @@ import pt.rcmartins.antidle.model._
 
 /** Handcrafted first ring. Knowledge belongs to scout surveys, not worker hauls. */
 object ExplorationMap {
-  case class Site(id: String, name: String, knowledge: Long, routes: List[String], q: Int, r: Int) {
+  case class Site(id: String, knowledge: Long, routes: List[String], q: Int, r: Int) {
     def distance: Int = Math.max(Math.abs(q), Math.max(Math.abs(r), Math.abs(q + r)))
+    def label: String = s"Ring ${distance} · ($q, $r)"
     def x: Int = 50 + 27 * q
     def y: Int = 50 + 16 * q + 32 * r
   }
 
   val sites: Vector[Site] = Vector(
-    Site("woodland-edge", "Woodland Edge", 800L * u, List("woodland-edge"), 0, -1),
+    Site("woodland-edge", 800L * u, List("woodland-edge"), 0, -1),
     Site(
       "nectar-meadow",
-      "Nectar Meadow",
       1000L * u,
       List("nectar-meadow", "seed-gathering"),
       1,
       -1
     ),
-    Site("rotten-log", "Rotten Log", 1100L * u, List("rotten-log"), 1, 0),
-    Site("dry-clearing", "Dry Clearing", 1200L * u, List("scavenge-water"), 0, 1),
-    Site("fallen-pine", "Fallen Pine", 1400L * u, List("collect-resin"), -1, 1),
-    Site("rival-food-cache", "Rival Cache", 1500L * u, List("rival-food-cache"), -1, 0),
+    Site("rotten-log", 1100L * u, List("rotten-log"), 1, 0),
+    Site("dry-clearing", 1200L * u, List("scavenge-water"), 0, 1),
+    Site("fallen-pine", 1400L * u, List("collect-resin"), -1, 1),
+    Site("rival-food-cache", 1500L * u, List("rival-food-cache"), -1, 0),
   )
 
   val FirstRingSize: Int = 6
   val outerSites: Vector[Site] = Vector(
-    Site("aphid-thicket", "Aphid Thicket", 800L * u, Nil, 0, -2),
-    Site("fallen-oak", "Fallen Oak", 900L * u, Nil, 1, -2),
-    Site("root-hollow", "Root Hollow", 1000L * u, Nil, -1, -1)
+    Site("aphid-thicket", 800L * u, Nil, 0, -2),
+    Site("fallen-oak", 900L * u, Nil, 1, -2),
+    Site("root-hollow", 1000L * u, Nil, -1, -1)
   )
 
   def availableSites(ants: AntsData): Vector[Site] =
@@ -166,7 +166,7 @@ object ExplorationMap {
       val count = Math.min(availableSites(removed.ants).size, removed.exploration.revealedSites + 1)
       removed
         .copy(exploration = removed.exploration.copy(revealedSites = count))
-        .addEvent(EventLog.important(s"Scouts revealed ${allSites(count - 1).name}."))
+        .addEvent(EventLog.important(s"Scouts revealed ${allSites(count - 1).label}."))
     } else {
       val reward = studyReward(removed.exploration, party.destination)
       val count = studies(removed.exploration, party.destination) + 1
@@ -178,7 +178,7 @@ object ExplorationMap {
         )
         .addEvent(
           EventLog.returned(
-            s"${site(party.destination).name}: +${UINumbersUtils.prettyNumberStr(reward)} knowledge.",
+            s"${site(party.destination).label}: +${UINumbersUtils.prettyNumberStr(reward)} knowledge.",
             party.destination,
             "knowledge",
             "search"

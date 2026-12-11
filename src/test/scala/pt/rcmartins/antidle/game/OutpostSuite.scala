@@ -77,7 +77,7 @@ class OutpostSuite extends FunSuite {
     assert(built.ants.defaultTaskChoices.contains(AntTask.SeedForager))
     assertEquals(OutpostProgression.establish(built), built)
     assertEquals(OutpostProgression.reconcile(built), built)
-    assertEquals(built.messages.count(_.startsWith("Dry Clearing Outpost established!")), 1)
+    assertEquals(built.messages.count(_.startsWith("Satellite Outpost established!")), 1)
   }
 
   test("manual batches and default workers obey slots without creating workers") {

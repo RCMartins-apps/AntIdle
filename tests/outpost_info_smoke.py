@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.server import ThreadingHTTPServer
 import os
+from pathlib import Path
 import shutil
 from threading import Thread
 from playwright.sync_api import expect, sync_playwright
@@ -46,10 +47,14 @@ def check_stability(page, width, url):
         assert_fits(page, width)
         return row
 
-    establish = keep_open("Establish Dry Clearing Outpost")
+    establish = keep_open("Establish Satellite Outpost")
     establish.get_by_role("button").click()
     expect(page.locator(".dry-clearing-outpost")).to_contain_text("Level 1")
-    expansion = keep_open("Expand Dry Clearing Outpost")
+    expansion = keep_open("Expand Satellite Outpost")
+    if width == 390 and os.environ.get("ANTIDLE_ARTIFACTS"):
+        artifacts = Path(os.environ["ANTIDLE_ARTIFACTS"])
+        artifacts.mkdir(parents=True, exist_ok=True)
+        page.locator(".dry-clearing-outpost").screenshot(path=str(artifacts / "outpost-390.png"))
     expansion.get_by_role("button").click()
     expect(page.locator(".dry-clearing-outpost")).to_contain_text("Level 2")
     expect(expansion.locator("details")).to_have_attribute("open", "")

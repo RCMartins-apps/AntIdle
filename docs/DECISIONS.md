@@ -11,7 +11,7 @@ the game's direction and [Ideas](IDEAS.md) for proposals.
 - **D3 · Resource pressure.** Resources should create meaningful choices. Early sugar production has diminishing returns to make new food sources valuable as the colony grows.
 - **D5 · Default task.** Requirements for idle standard workers draw from the selected default task. Workers released from commitments return to that pool.
 - **D6 · Lifespans.** Save finite, randomized lifespans in cohorts. Expedition crews age while away and resolve overdue natural deaths on return.
-- **D10 · Dry Clearing.** An outpost extends the current colony with its own water-related trade-offs. It does not start a separate run.
+- **D10 · Satellite Outpost.** An outpost extends the current colony with its own water-related trade-offs. It does not start a separate run.
 - **D14 · Danger.** Optional dangerous expeditions may incur substantial, clearly disclosed losses. Older ants have priority for selection, with random casualties from the actual party.
 - **D15 · Territory.** Contests are optional. Holding and withdrawing crews should give the player choices about risk and labor.
 - **D31 · Waste.** Tie nest maintenance to worker and space choices. See D71 for the implemented pressure and [Ideas](IDEAS.md#waste-and-colony-maintenance) for extensions.
@@ -21,7 +21,7 @@ the game's direction and [Ideas](IDEAS.md) for proposals.
 - **D43 · Aphids.** House ten aphids per Aphid Chamber level. One worker tends ten aphids. Relocation fills empty housing and the first chamber receives a starter group. See [Aphids](APHIDS.md).
 - **D47 · Colony milestones.** Current-run goals reveal optional paid research. These goals and purchases reset on founding.
 - **D48 · Permanent milestones.** Keep lifetime progress and resource peaks across foundings. Each earned achievement multiplies sugar production by 1.01. See [Milestones](MILESTONES.md).
-- **D65 · Satellite Nests.** Give Dry Clearing specializations with distinct benefits, using water and existing castes. See [Prestige](PRESTIGE.md#satellite-nests).
+- **D65 · Satellite Nests.** Give the Satellite Outpost specializations with distinct benefits, using water and existing castes. See [Prestige](PRESTIGE.md#satellite-nests).
 - **D71 · Waste.** Larval feeding creates waste. Nursery level 2 introduces carriers, base storage, and repeatable Waste Chambers. Excess waste temporarily closes brood places. Existing brood develops and clearing the backlog reopens places.
 - **D73 · Guard rotations.** Exchange some territorial harvest for protection. Keep the cost and benefit visible and give the player control over staffing.
 

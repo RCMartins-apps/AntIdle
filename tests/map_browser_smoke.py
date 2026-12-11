@@ -123,6 +123,11 @@ def check_map(page, width, url):
     # A studied site can still lack a collection prerequisite (resin needs seep study 3).
     load_game(page, ring)
     select_tab(page, 'Explore')
+    page.locator('.map-hex[data-site="rival-food-cache"]').click()
+    expect(page.get_by_role('button', name='Raid Site', exact=True)).to_be_visible()
+    assert_fits(page, width)
+    if width == 390:
+        page.locator('.map-site-card .site-haul').screenshot(path=str(artifacts / 'raid-site-390.png'))
     page.locator('.map-hex[data-site="fallen-pine"]').click()
     expect(page.locator('#map-worker-count')).to_have_count(0)
     expect(page.get_by_role('button', name='Collect Resin', exact=True)).to_have_count(0)
@@ -313,11 +318,11 @@ def check_trails(page, width, base):
     if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
         Path(os.environ['ANTIDLE_ARTIFACTS']).mkdir(parents=True, exist_ok=True)
         preview.screenshot(path=str(Path(os.environ['ANTIDLE_ARTIFACTS']) / 'trail-rates.png'))
-    add = page.get_by_role('button', name='Assign 5 trail workers to Nectar Meadow', exact=True)
+    add = page.get_by_role('button', name='Assign 5 trail workers to Ring 1 · (1, -1)', exact=True)
     for _ in range(3):
         add.click()
     expect(trail.locator('.trail-staffing')).to_have_text('15/50 workers')
-    trail.get_by_role('button', name='Maximize trail workers at Nectar Meadow').click()
+    trail.get_by_role('button', name='Maximize trail workers at Ring 1 · (1, -1)').click()
     expect(trail.locator('.trail-staffing')).to_have_text('50/50 workers')
     expect(add).to_be_disabled()
     expect(page.locator('.site-haul .info-details')).to_have_count(0)
@@ -330,7 +335,7 @@ def check_trails(page, width, base):
     expect(page.get_by_role('button', name='Collect Nectar', exact=True)).to_have_count(0)
     trail.get_by_role('button', name='Recall trail', exact=True).click()
     page.locator('.map-hex[data-site="woodland-edge"]').click()
-    page.get_by_role('button', name='Assign 5 trail workers to Woodland Edge', exact=True).click()
+    page.get_by_role('button', name='Assign 5 trail workers to Ring 1 · (0, -1)', exact=True).click()
     page.clock.run_for(1000)
     saved = save_game(page)
     assert len(saved['exploration']['explorationParties']) == 1

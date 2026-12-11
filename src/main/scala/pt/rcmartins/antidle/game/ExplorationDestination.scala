@@ -62,7 +62,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "woodland-edge",
         proteinReward = 10L * u,
-        name = "Woodland Edge",
+        name = ExplorationMap.site("woodland-edge").label,
         duration = DistantExplorationTicks,
         sugarPerWorker = 20L,
         minimumWorkers = 5L * u,
@@ -74,7 +74,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "rotten-log",
         proteinReward = 20L * u,
-        name = "Rotten Log",
+        name = ExplorationMap.site("rotten-log").label,
         duration = 60L * TicksPerSecond,
         sugarPerWorker = 30L,
         minimumWorkers = 5L * u,
@@ -85,7 +85,7 @@ object ExplorationDestination {
   case object NectarMeadow
       extends ExplorationDestination(
         id = "nectar-meadow",
-        name = "Nectar Meadow",
+        name = ExplorationMap.site("nectar-meadow").label,
         duration = 90L * TicksPerSecond,
         sugarPerWorker = 10L,
         minimumWorkers = 5L * u,
@@ -110,7 +110,7 @@ object ExplorationDestination {
   case object DryClearing
       extends ExplorationDestination(
         id = "dry-clearing",
-        name = "Dry Clearing",
+        name = ExplorationMap.site("dry-clearing").label,
         duration = 120L * TicksPerSecond,
         sugarPerWorker = 35L,
         minimumWorkers = 5L * u,
@@ -135,7 +135,7 @@ object ExplorationDestination {
   case object FallenPine
       extends ExplorationDestination(
         id = "fallen-pine",
-        name = "Fallen Pine",
+        name = ExplorationMap.site("fallen-pine").label,
         duration = 120L * TicksPerSecond,
         sugarPerWorker = 30L,
         minimumWorkers = 5L * u,
@@ -161,14 +161,14 @@ object ExplorationDestination {
   case object RivalFoodCache
       extends ExplorationDestination(
         id = "rival-food-cache",
-        name = "Rival Food Cache",
+        name = ExplorationMap.site("rival-food-cache").label,
         duration = 120L * TicksPerSecond,
         sugarPerWorker = 30L,
         minimumWorkers = 5L * u,
         scouts = u,
         carcassSize = 0,
       ) {
-    override def actionName: String = "Raid Rival Food Cache"
+    override def actionName: String = "Raid Site"
   }
 
   lazy val all: List[ExplorationDestination] = List(

@@ -6,6 +6,7 @@ import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.{CoveredTrails, SeedProcessing}
 
 object OutpostProgression {
+  val name: String = "Satellite Outpost"
   def DewPerWorkerSecond: Long = balance.ColonyBase.current.jobs.waterPerSecond
   def dewPerWorkerSecond(
       lineage: Lineage,
@@ -114,7 +115,7 @@ object OutpostProgression {
             )
             .addEvent(
               EventLog.important(
-                s"Dry Clearing Outpost expanded to level ${level(data.nestAttributes) + 1}: +25 colony capacity and 5 Seed Forager slots."
+                s"$name expanded to level ${level(data.nestAttributes) + 1}: +25 colony capacity and 5 Seed Forager slots."
               )
             )
         )
@@ -171,7 +172,7 @@ object OutpostProgression {
             )
             .addEvent(
               EventLog.important(
-                "Dry Clearing Outpost established! Assign Seed Foragers in Tasks; they need water to gather protein-rich seeds."
+                s"$name established! Assign Seed Foragers in Tasks; they need water to gather protein-rich seeds."
               )
             )
         )

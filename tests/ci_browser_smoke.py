@@ -368,7 +368,7 @@ def check_game(page, width, url):
         upgrade.update(show=False, unlocked=upgrade['name'] == 'DefaultWorkers')
     load_game(page, game)
     select_tab(page, 'Chambers')
-    page.get_by_label('Details for Establish Dry Clearing Outpost', exact=True).click()
+    page.get_by_label('Details for Establish Satellite Outpost', exact=True).click()
     outpost = page.locator('.nest-outposts .action-details')
     page.clock.run_for(600)
     expect(outpost).to_have_attribute('open', '')
