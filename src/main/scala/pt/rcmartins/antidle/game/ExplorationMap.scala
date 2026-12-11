@@ -2,10 +2,12 @@ package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
+import pt.rcmartins.antidle.game.balance.ExplorationBalance
 
 /** Handcrafted first ring. Knowledge belongs to scout surveys, not worker hauls. */
 object ExplorationMap {
-  case class Site(id: String, knowledge: Long, routes: List[String], q: Int, r: Int) {
+  case class Site(id: String, routes: List[String], q: Int, r: Int) {
+    def knowledge: Long = ExplorationBalance.current.sites(id).knowledge
     def distance: Int = Math.max(Math.abs(q), Math.max(Math.abs(r), Math.abs(q + r)))
     def label: String = s"Ring ${distance} · ($q, $r)"
     def x: Int = 50 + 27 * q
@@ -13,25 +15,24 @@ object ExplorationMap {
   }
 
   val sites: Vector[Site] = Vector(
-    Site("woodland-edge", 800L * u, List("woodland-edge"), 0, -1),
+    Site("woodland-edge", List("woodland-edge"), 0, -1),
     Site(
       "nectar-meadow",
-      1000L * u,
       List("nectar-meadow", "seed-gathering"),
       1,
       -1
     ),
-    Site("rotten-log", 1100L * u, List("rotten-log"), 1, 0),
-    Site("dry-clearing", 1200L * u, List("scavenge-water"), 0, 1),
-    Site("fallen-pine", 1400L * u, List("collect-resin"), -1, 1),
-    Site("rival-food-cache", 1500L * u, List("rival-food-cache"), -1, 0),
+    Site("rotten-log", List("rotten-log"), 1, 0),
+    Site("dry-clearing", List("scavenge-water"), 0, 1),
+    Site("fallen-pine", List("collect-resin"), -1, 1),
+    Site("rival-food-cache", List("rival-food-cache"), -1, 0),
   )
 
   val FirstRingSize: Int = 6
   val outerSites: Vector[Site] = Vector(
-    Site("aphid-thicket", 800L * u, Nil, 0, -2),
-    Site("fallen-oak", 900L * u, Nil, 1, -2),
-    Site("root-hollow", 1000L * u, Nil, -1, -1)
+    Site("aphid-thicket", Nil, 0, -2),
+    Site("fallen-oak", Nil, 1, -2),
+    Site("root-hollow", Nil, -1, -1)
   )
 
   def availableSites(ants: AntsData): Vector[Site] =
@@ -43,15 +44,11 @@ object ExplorationMap {
   val ScoutSugar: Long = 10L * u
   val MaxSurveyScouts: Int = 3
   // Fixed deposits, independent of seeds. Essential resources never require combat.
-  val deposits: Map[String, Long] = Map(
-    "woodland-edge" -> 800L * u,
-    "nectar-meadow" -> 20000L * u,
-    "seed-gathering" -> 2000L * u,
-    "rotten-log" -> 1200L * u,
-    "scavenge-water" -> 6000L * u,
-    "collect-resin" -> 2000L * u,
-    "rival-food-cache" -> 1500L * u
-  )
+  def deposits: Map[String, Long] =
+    ExplorationBalance.current.routes.map { case (id, route) =>
+      id -> route.deposit
+    } +
+      ("rival-food-cache" -> (1500L * u))
 
   def site(id: String): Site = allSites.find(_.id == id).get
   def siteForRoute(id: String): Option[Site] = sites.find(_.routes.contains(id))
@@ -68,7 +65,13 @@ object ExplorationMap {
     List(50L, 30L, 20L).drop(studies(data, id)).map(site(id).knowledge * _ / 100L).sum
 
   def remaining(data: ExplorationData, route: String): Long =
-    Math.max(0L, deposits.getOrElse(route, 0L) - data.depleted.getOrElse(route, 0L))
+    Math.max(
+      0L,
+      ExplorationBalance.current.routes
+        .get(route)
+        .fold(if (route == "rival-food-cache") 1500L * u else 0L)(_.deposit) -
+        data.depleted.getOrElse(route, 0L)
+    )
 
   def busy(data: ExplorationData, id: String, mission: String): Boolean =
     data.explorationParties.exists(p => p.destination == id && p.mission == mission)
@@ -90,7 +93,8 @@ object ExplorationMap {
       count: Int,
       reveal: Boolean,
       upgrades: UpgradesData = UpgradesData.initial,
-      supported: Boolean = false
+      supported: Boolean = false,
+      siteId: String = "surroundings"
   ): Long = {
     val percent =
       if (upgrades(UpgradesData.UpgradeType.ScoutWayfinding).unlocked)
@@ -98,8 +102,13 @@ object ExplorationMap {
       else 100L
     val stationPercent = if (supported && !reveal) 60L else 100L
     val denominator = Math.max(1, count).toLong * 10000L
-    ((if (reveal) RevealTicks
-      else SurveyTicks) * percent * stationPercent + denominator - 1L) / denominator
+    val baseTicks =
+      if (reveal) RevealTicks
+      else
+        ExplorationBalance.current.sites
+          .get(siteId)
+          .fold(SurveyTicks)(_.searchSeconds.toLong * TicksPerSecond)
+    (baseTicks * percent * stationPercent + denominator - 1L) / denominator
   }
 
   def canScout(data: AllData, id: String, count: Int): Boolean =
@@ -131,7 +140,7 @@ object ExplorationMap {
       val party = ExplorationParty(
         0L,
         data.currentTick,
-        data.currentTick + scoutDuration(count, reveal, data.upgrades, supported),
+        data.currentTick + scoutDuration(count, reveal, data.upgrades, supported, id),
         scouts = count.toLong * u,
         destination = id,
         ages = ages,

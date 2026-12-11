@@ -3,6 +3,7 @@ package pt.rcmartins.antidle.main
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.{svg => _, _}
+import scala.scalajs.js.timers.{clearTimeout, setTimeout, SetTimeoutHandle}
 import pt.rcmartins.antidle.game.ActionBlockers.{Requirement => ActionRequirement}
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.game.UINumbersUtils._
@@ -16,6 +17,34 @@ private[main] object ExploreView {
 
   private def mapHexWidth(expanded: Boolean): Double = if (expanded) 27.0 else 36.0
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
+
+  private var missionHighlight: Option[(HTMLButtonElement, SetTimeoutHandle)] = None
+
+  private def viewMissionOnMap(siteId: String): Unit = {
+    Option(document.getElementById("explore-tab")).collect { case tab: HTMLElement =>
+      tab.click()
+    }
+    Option(document.querySelector(s"#exploreContent .map-hex[data-site='$siteId']"))
+      .collect { case hex: HTMLButtonElement if !hex.disabled => hex }
+      .foreach { hex =>
+        hex.click()
+        window.requestAnimationFrame { _ =>
+          hex.focus()
+          hex.scrollIntoView()
+          missionHighlight.foreach { case (previous, timer) =>
+            clearTimeout(timer)
+            previous.classList.remove("mission-highlight")
+          }
+          hex.classList.add("mission-highlight")
+          val timer = setTimeout(1000) {
+            hex.classList.remove("mission-highlight")
+            missionHighlight = None
+          }
+          missionHighlight = Some((hex, timer))
+        }
+        ()
+      }
+  }
 
   def missionRoster(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] =
     div(
@@ -43,6 +72,12 @@ private[main] object ExploreView {
               val scouts = party.scouts / u
               val workers = party.amountWorkers / u
               val raid = party.mission == "haul" && RaidProgression.isRaid(route)
+              val destination =
+                if (party.mission == "reveal") None
+                else
+                  ExplorationMap
+                    .siteForRoute(party.destination)
+                    .orElse(ExplorationMap.allSites.find(_.id == party.destination))
               val cargo = List(
                 ("sugar", party.cargo.sugar),
                 ("protein", party.cargo.protein),
@@ -59,19 +94,29 @@ private[main] object ExploreView {
                 className := "map-mission py-2",
                 div(
                   className := "d-flex flex-wrap justify-content-between gap-1",
-                  b(
-                    party.mission match {
-                      case "aphids" => s"Relocating ${party.aphids} aphids"
-                      case "reveal" => "Exploring surroundings"
-                      case "study" =>
-                        s"Searching ${ExplorationMap.site(party.destination).label}"
-                      case _ =>
-                        val action = if (raid) "Raiding" else "Collecting"
-                        val site = ExplorationMap
-                          .siteForRoute(party.destination)
-                          .orElse(ExplorationMap.allSites.find(_.id == party.destination))
-                        site.fold(s"$action near the nest")(site => s"$action ${site.label}")
-                    }
+                  span(
+                    className := "d-inline-flex align-items-center gap-1",
+                    b(
+                      party.mission match {
+                        case "aphids" => s"Relocating ${party.aphids} aphids"
+                        case "reveal" => "Exploring surroundings"
+                        case "study" =>
+                          s"Searching ${ExplorationMap.site(party.destination).label}"
+                        case _ =>
+                          val action = if (raid) "Raiding" else "Collecting"
+                          destination.fold(s"$action near the nest")(s => s"$action ${s.label}")
+                      }
+                    ),
+                    destination.map(site =>
+                      button(
+                        typ := "button",
+                        className := "mission-map-link",
+                        aria.label := s"View on map · ${site.label}",
+                        title := "View on map",
+                        span(aria.hidden := true, "↗"),
+                        onClick --> (_ => viewMissionOnMap(site.id))
+                      )
+                    )
                   ),
                   span(
                     className := "mission-time",
@@ -231,7 +276,7 @@ private[main] object ExploreView {
               case (count, upgrades, stationSupport) =>
                 prettyTimeFromTicks(
                   ExplorationMap
-                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport)
+                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport, id)
                 )
             }
           )

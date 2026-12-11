@@ -73,7 +73,7 @@ function parseUnits(text) {
 function updateButtons(message) {
   draftHistory.update(saving || staleDraft);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
-  el('review-stale').hidden = !staleDraft;
+  el('review-stale').disabled = !staleDraft;
   el('new-upgrade').disabled = saving || staleDraft;
   el('save').disabled = saving || staleDraft || changed === 0 || Boolean(layout?.error);
   el('revert').disabled = saving || (!staleDraft && changed === 0);
@@ -791,4 +791,8 @@ api().then(data => {
   resizeBoard();
   centerNode(selected, false);
   updateButtons();
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (Object.hasOwn(draft, link.get('upgrade')) && !staleDraft) {
+    openUpgradeField(link.get('upgrade'), link.get('field') ?? 'title');
+  }
 }).catch(error => status(error.message, true));

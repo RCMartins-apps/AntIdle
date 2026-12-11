@@ -8,6 +8,7 @@ import pt.rcmartins.antidle.game.balance.{
   CatalogProblem,
   ChamberPricing,
   ColonyBase,
+  ExplorationBalance,
   UpgradeBalance,
   UpgradeTuning
 }
@@ -32,6 +33,28 @@ object BalanceMain {
 
   implicit private val colonyBaseEditorEncoder: JsonEncoder[ColonyBaseEditorFields] =
     DeriveJsonEncoder.gen[ColonyBaseEditorFields]
+
+  private case class ExploreRoute(id: String, label: String, resource: String)
+
+  private case class ExploreSite(id: String, ring: Int, q: Int, r: Int, routes: List[ExploreRoute])
+
+  private case class ExploreEditorFields(
+      unit: Long,
+      maxSeconds: Int,
+      maxAmount: Long,
+      knowledgeBudget: Long,
+      sites: List[ExploreSite],
+      icons: Map[String, UpgradeTuning.CostIcon]
+  )
+
+  implicit private val exploreRouteEncoder: JsonEncoder[ExploreRoute] =
+    DeriveJsonEncoder.gen[ExploreRoute]
+
+  implicit private val exploreSiteEncoder: JsonEncoder[ExploreSite] =
+    DeriveJsonEncoder.gen[ExploreSite]
+
+  implicit private val exploreEditorEncoder: JsonEncoder[ExploreEditorFields] =
+    DeriveJsonEncoder.gen[ExploreEditorFields]
 
   private case class PricePreview(
       saved: String,
@@ -116,6 +139,44 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--validate-exploration"))) {
+      val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      ExplorationBalance.checked(candidate) match {
+        case Right(_) =>
+          import pt.rcmartins.antidle.game.{
+            ExplorationDestination,
+            ExplorationHelper,
+            ExplorationMap
+          }
+          val routes = ExplorationDestination.all.map(route => route.id -> route).toMap
+          val sites = ExplorationMap.allSites.map { site =>
+            ExploreSite(
+              site.id,
+              site.distance,
+              site.q,
+              site.r,
+              ExplorationBalance.editableRoutes(site).map { id =>
+                val route = routes(id)
+                ExploreRoute(id, route.actionName, ExplorationHelper.resource(route))
+              }
+            )
+          }
+          println(
+            ExploreEditorFields(
+              Constants.u,
+              ExplorationBalance.MaxSeconds,
+              ExplorationBalance.MaxAmount,
+              ExplorationBalance.firstRingKnowledgeRequired,
+              sites.toList,
+              UpgradeTuning.costIcons
+            ).toJson
+          )
+        case Left(error) =>
+          println(CatalogProblem(error).toJson)
+          js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
     if (args.sameElements(Array("--validate-colony-base"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ColonyBase.checked(candidate) match {
@@ -159,16 +220,18 @@ object BalanceMain {
       return
     }
     require(
-      Set(2, 4, 5)(args.length),
-      "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json]] or --upgrade-catalog"
+      Set(2, 4, 5, 6)(args.length),
+      "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json [exploration.json]]] or --upgrade-catalog"
     )
     // The comparison runner launches one fresh engine process per catalog set.
     if (args.length >= 4) {
       UpgradeBalance.useScenarioCatalog(fs.readFileSync(args(2), "utf8").asInstanceOf[String])
       ChamberPricing.useScenarioCatalog(fs.readFileSync(args(3), "utf8").asInstanceOf[String])
     }
-    if (args.length == 5)
+    if (args.length >= 5)
       ColonyBase.useScenarioCatalog(fs.readFileSync(args(4), "utf8").asInstanceOf[String])
+    if (args.length == 6)
+      ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(5), "utf8").asInstanceOf[String])
     val config = fs
       .readFileSync(args(0), "utf8")
       .asInstanceOf[String]

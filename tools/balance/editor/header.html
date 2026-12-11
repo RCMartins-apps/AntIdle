@@ -1,0 +1,24 @@
+<header class="header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">↟</span>
+    <div><p>Ant Idle</p><h1>Colony Workshop</h1></div>
+  </div>
+  <div class="header-controls">
+    <nav class="header-actions workshop-tabs" aria-label="Workshop editors">
+      <a href="/">Upgrades</a>
+      <a href="/chambers">Chambers</a>
+      <a href="/colony-base">Colony Base</a>
+      <a href="/explore">Explore</a>
+      <a href="/settings-index">Find a setting</a>
+    </nav>
+    <div class="header-actions workshop-edit-actions" role="group" aria-label="Draft actions">
+      <div class="history-actions" role="group" aria-label="Draft history">
+        <button id="undo" type="button" disabled>Undo</button>
+        <button id="redo" type="button" disabled>Redo</button>
+      </div>
+      <button id="review-stale" type="button" disabled>Review stale draft</button>
+      <button id="revert" type="button" disabled>Revert edits</button>
+      <button id="save" class="primary" {{save-attributes}} disabled>Save changes</button>
+    </div>
+  </div>
+</header>

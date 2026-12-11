@@ -26,7 +26,12 @@ body:
     id: mockup
     attributes:
       label: Mockup
-      description: For visible UI changes, include a sketch, screenshot with annotations, or text wireframe showing placement and key states. Leave blank when it does not apply.
+      description: >-
+        For visible UI changes, include a sketch, annotated screenshot, or text wireframe.
+        Write the exact location inside the mockup using current labels
+        (App → tab → subtab → section or control).
+        Give mobile and desktop paths if they differ. Say which state or action reveals the change
+        and where it appears relative to existing controls. Leave blank for work without UI changes.
   - type: textarea
     id: references
     attributes:
