@@ -48,6 +48,8 @@ the game's direction and [Ideas](IDEAS.md) for proposals.
 
 ## Player interface
 
+- **Compact UI.** Visible information must help the player make a decision, understand an important state, or take an action. Show it where it matters. Reuse an existing control or disclosure for secondary detail. Reject proposals that add clutter without giving players important information.
+
 - **D4, D21, D52 · Requirements.** Reveal actions when unlocked. Show costs and relevant blockers directly, using the same requirements as the engine. Use compact available/required counts and color the available amount when short. Flag requirements above maximum capacity.
 - **D19, D55 · Resource estimates.** Show time to full or empty where current production supports an estimate. Smooth short-term changes in displayed rates, reserve room for status, and keep layout stable as digits change.
 - **D22, D24, D25, D28 · Action details.** Put important facts up front and longer mechanics behind consistent info controls. Use the same fields for sibling actions. Chamber help lists numeric effects. Use caste-aware action names and keep Lineage separate. Keep action amount local to its screen and preserve touch target alignment.
