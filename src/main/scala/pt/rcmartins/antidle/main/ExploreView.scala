@@ -279,7 +279,7 @@ private[main] object ExploreView {
               case (count, upgrades, stationSupport) =>
                 prettyTimeFromTicks(
                   ExplorationMap
-                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport)
+                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport, id)
                 )
             }
           )

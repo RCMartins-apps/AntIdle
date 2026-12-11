@@ -6,7 +6,7 @@ import pt.rcmartins.antidle.model.{AntsData, ExplorationData, ExplorationParty, 
 sealed abstract class ExplorationDestination(
     val id: String,
     val name: String,
-    val duration: Long,
+    baseDuration: Long,
     val sugarPerWorker: Long,
     val minimumWorkers: Long,
     val scouts: Long,
@@ -17,6 +17,11 @@ sealed abstract class ExplorationDestination(
     val waterReward: Long = 0L,
     val resinReward: Long = 0L,
 ) {
+  def duration: Long =
+    pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes
+      .get(id)
+      .fold(baseDuration)(_.collectionSeconds.toLong * TicksPerSecond)
+
   def actionName: String = id match {
     case "woodland-edge"  => "Collect Insects"
     case "rotten-log"     => "Collect Protein"
@@ -51,7 +56,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "surroundings",
         name = "Surroundings",
-        duration = ExplorationTimeTicks,
+        baseDuration = ExplorationTimeTicks,
         sugarPerWorker = 10L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -63,7 +68,7 @@ object ExplorationDestination {
         id = "woodland-edge",
         proteinReward = 10L * u,
         name = "Woodland Edge",
-        duration = DistantExplorationTicks,
+        baseDuration = DistantExplorationTicks,
         sugarPerWorker = 20L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -75,7 +80,7 @@ object ExplorationDestination {
         id = "rotten-log",
         proteinReward = 20L * u,
         name = "Rotten Log",
-        duration = 60L * TicksPerSecond,
+        baseDuration = 60L * TicksPerSecond,
         sugarPerWorker = 30L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -86,7 +91,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "nectar-meadow",
         name = "Nectar Meadow",
-        duration = 90L * TicksPerSecond,
+        baseDuration = 90L * TicksPerSecond,
         sugarPerWorker = 10L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -98,7 +103,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "seed-gathering",
         name = "Seed Gathering",
-        duration = 120L * TicksPerSecond,
+        baseDuration = 120L * TicksPerSecond,
         sugarPerWorker = 25L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -111,7 +116,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "dry-clearing",
         name = "Dry Clearing",
-        duration = 120L * TicksPerSecond,
+        baseDuration = 120L * TicksPerSecond,
         sugarPerWorker = 35L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -123,7 +128,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "scavenge-water",
         name = "Scavenge Water",
-        duration = 90L * TicksPerSecond,
+        baseDuration = 90L * TicksPerSecond,
         sugarPerWorker = 25L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -136,7 +141,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "fallen-pine",
         name = "Fallen Pine",
-        duration = 120L * TicksPerSecond,
+        baseDuration = 120L * TicksPerSecond,
         sugarPerWorker = 30L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -147,7 +152,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "collect-resin",
         name = "Collect Resin",
-        duration = 120L * TicksPerSecond,
+        baseDuration = 120L * TicksPerSecond,
         sugarPerWorker = 35L,
         minimumWorkers = 5L * u,
         scouts = 0L,
@@ -162,7 +167,7 @@ object ExplorationDestination {
       extends ExplorationDestination(
         id = "rival-food-cache",
         name = "Rival Food Cache",
-        duration = 120L * TicksPerSecond,
+        baseDuration = 120L * TicksPerSecond,
         sugarPerWorker = 30L,
         minimumWorkers = 5L * u,
         scouts = u,

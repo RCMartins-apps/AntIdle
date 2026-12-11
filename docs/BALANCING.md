@@ -46,7 +46,24 @@ The editor checks for unknown references and dependency cycles before saving.
 in the current editor build.
 **Revert edits** resets unsaved changes to the last loaded or saved values.
 
-### Compare a draft
+### Explore balance
+
+In **Colony Workshop → Explore**, choose a ring and coordinate. Each site has
+a base search time for one scout and a finite Knowledge budget split across its
+three searches. Safe collection routes have separate finite deposits and base
+trip times. The editor warns when the first ring yields less Knowledge than
+the shipped research and outpost budget. Changes apply after rebuilding the
+game, and Workshop comparisons run each variant with its own catalog.
+
+Site identities, coordinates, discovery thresholds, initial reveal time and
+raid balance remain engine-defined. Existing saves preserve discovery counts,
+Knowledge already awarded and cumulative deposit depletion. Changing a deposit
+sets the new total, so a reduction below previously used stock leaves it empty.
+Active missions keep their saved return time and reserved haul. An active search
+awards its corresponding share of the edited Knowledge budget when it returns.
+Active collection trails use the edited trip time for their ongoing rate.
+
+## Compare a draft
 
 Choose **Balanced colony**, **Growth first**, or **Exploration first** and
 select **Compare draft** before saving. The Workshop uses the selected policy,
@@ -125,7 +142,8 @@ Paths below start at `src/main/scala/pt/rcmartins/antidle/`.
 
 | Change | Definition |
 | --- | --- |
-| Map coordinates, reveal order, finite Knowledge/deposits and scout durations | `game/ExplorationMap.scala` |
+| Map coordinates and reveal order | `game/ExplorationMap.scala` |
+| Site Search times, finite Knowledge, safe deposits and collection times | `src/main/balance/exploration.json` |
 | Upgrade price, title/help or reveal prerequisites | Offline upgrade editor, with defaults in `game/balance/UpgradeBalance.scala` |
 | Stable upgrade/save identity and display order | `model/UpgradesData.scala`; preserve existing `name` values |
 | Collection discovery, duration, crew, costs or rewards | `game/ExplorationDestination.scala`, the destination's named arguments |

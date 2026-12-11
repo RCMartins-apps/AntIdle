@@ -20,7 +20,10 @@ CHAMBERS = '/api/chambers'
 CHAMBER_TUNING = ROOT / 'src/main/balance/chambers.json'
 COLONY_BASE = '/api/colony-base'
 COLONY_BASE_TUNING = ROOT / 'src/main/balance/colony-base.json'
-CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE)
+EXPLORE = '/api/explore'
+EXPLORE_TUNING = ROOT / 'src/main/balance/exploration.json'
+CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE, EXPLORE)
+CATALOG_NAMES = dict(zip(CATALOG_ROUTES, ('Upgrades', 'Chambers', 'Colony Base', 'Explore')))
 FILES = {
     '/': ('index.html', 'text/html'),
     '/settings-index': ('settings-index.html', 'text/html'),
@@ -29,6 +32,8 @@ FILES = {
     '/editor.js': ('editor.js', 'text/javascript'),
     '/colony-base': ('colony-base.html', 'text/html'),
     '/colony-base.js': ('colony-base.js', 'text/javascript'),
+    '/explore': ('explore.html', 'text/html'),
+    '/explore.js': ('explore.js', 'text/javascript'),
     '/chambers': ('chambers.html', 'text/html'),
     '/price-preview.js': ('price-preview.js', 'text/javascript'),
     '/chambers.js': ('chambers.js', 'text/javascript'),
@@ -46,7 +51,7 @@ def workshop_page(path, content):
     header = (ASSETS / 'header.html').read_bytes()
     active_link = f'href="{path}"'.encode('ascii')
     header = header.replace(active_link, active_link + b' aria-current="page"')
-    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor'}
+    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor', '/explore': 'explore-editor'}
     form = forms.get(path)
     save = f'type="submit" form="{form}"' if form else 'type="button"'
     header = header.replace(b'{{save-attributes}}', save.encode('ascii'))
@@ -87,12 +92,12 @@ def atomic_write(path, contents):
 
 
 class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING):
+    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING):
         super().__init__(('127.0.0.1', port), EditorHandler)
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
-        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base)))
+        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration)))
         self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
         self.write_lock = Lock()
         self.comparison_lock = Lock()
@@ -112,6 +117,9 @@ class EditorServer(ThreadingHTTPServer):
             catalog = json.loads(source)
             catalog['jobs'] = metadata.pop('jobs')
             data = {**metadata, 'catalog': catalog}
+        elif route == EXPLORE:
+            metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')
+            data = {**metadata, 'catalog': json.loads(source)}
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'))
         return self.response(data, source)
@@ -196,7 +204,7 @@ class EditorHandler(BaseHTTPRequestHandler):
                 if not isinstance(entry, dict) or not isinstance(entry.get('catalog'), dict):
                     raise ValueError('Expected a complete draft catalog.')
                 if entry.get('revision') != revision(saved[index]):
-                    name = {CATALOG: 'Upgrades', CHAMBERS: 'Chambers', COLONY_BASE: 'Colony Base'}[route]
+                    name = CATALOG_NAMES[route]
                     self.send_json(HTTPStatus.CONFLICT, {'error': f'{name} changed on disk. Reload to review the older draft.'})
                     return
                 draft[index] = json.dumps(entry['catalog'], allow_nan=False).encode('utf-8')

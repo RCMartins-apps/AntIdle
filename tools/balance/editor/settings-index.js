@@ -44,7 +44,7 @@ function render() {
   if (!results.childElementCount) status.textContent = 'No matching settings.';
 }
 
-Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog'].map(catalog)).then(([base, chambers, upgrades]) => {
+Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'].map(catalog)).then(([base, chambers, upgrades, explore]) => {
   const stock = Object.keys(base.catalog.startingStock).map(key => ({
     title: 'Starting ' + label(key), url: link('/colony-base', {field: 'starting-stock-' + key}),
   }));
@@ -66,10 +66,26 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog'].map(catalog)).
     url: link('/', {upgrade: id, field: 'cost.sugar'}),
     keywords: Object.keys(current.cost).map(label).join(' '),
   }));
+  const sites = explore.sites.flatMap(site => {
+    const title = `Ring ${site.ring} · (${site.q}, ${site.r})`;
+    const setting = (id, field, name) => ({
+      title: title + ' · ' + name,
+      url: link('/explore', {site: site.id, field: id + '-' + field}),
+    });
+    return [
+      setting(site.id, 'searchSeconds', 'Base search time'),
+      setting(site.id, 'knowledge', 'Finite Knowledge'),
+      ...site.routes.flatMap(route => [
+        setting(route.id, 'deposit', route.label + ' finite deposit'),
+        setting(route.id, 'collectionSeconds', route.label + ' base trip time'),
+      ]),
+    ];
+  });
   groups = [
     ['Colony Base', [...stock, ...capacities, ...places]],
     ['Chambers', chamberBonuses],
     ['Upgrades', research],
+    ['Explore', sites],
     ['Calculated in game', [{
       title: 'Total protein storage capacity',
       detail: 'Calculated from base storage, eligible chamber bonuses and purchased research.',
@@ -78,9 +94,6 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog'].map(catalog)).
     ['Source settings', [{
       title: 'Scout lifespan',
       detail: 'Set in PopulationAging.scala.',
-    }, {
-      title: 'Site search time and finite deposits',
-      detail: 'Set in ExplorationMap.scala and ExplorationDestination.scala.',
     }]],
   ];
   search.disabled = false;
