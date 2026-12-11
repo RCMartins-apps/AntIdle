@@ -37,7 +37,7 @@ def check_lineage(page, width, url):
     expect(page.get_by_role("button", name="Found daughter colony", exact=True)).to_have_count(0)
     assert_fits(page, width)
     small = page.locator(".resource-row").filter(has=page.get_by_text("Small workers", exact=True))
-    expected = "Small founding workers: 50% task output and upkeep; live 30–40 simulated minutes."
+    expected = "Small founding workers: 50% task output and upkeep"
     if width <= 767:
         small.locator("summary").click()
         expect(small.locator("details > div")).to_have_text(expected)

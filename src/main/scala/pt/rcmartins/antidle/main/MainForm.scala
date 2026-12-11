@@ -1022,7 +1022,7 @@ object MainForm {
           resourceEstimationSignal = Val(div()),
           showSignal = antsSignal.map(_.smallWorkers > 0L),
           tooltipOpt = Some(
-            div("Small founding workers: 50% task output and upkeep; live 30–40 simulated minutes.")
+            div("Small founding workers: 50% task output and upkeep")
           ),
         ),
         child.maybe <-- createResourceDiv(
@@ -1307,7 +1307,6 @@ object MainForm {
                 Some(
                   div(
                     actionFact("Worker", "Oldest available home worker"),
-                    actionFact("Lifespan", "Fresh 90–120 simulated minutes"),
                     actionFact("Upkeep", s"${resourceRateStr(antsSugarUpkeepSecond)} sugar/s"),
                     actionFact("Role", "Water storage; no worker tasks"),
                     actionFact("Storage", "Water kept if capacity falls"),
