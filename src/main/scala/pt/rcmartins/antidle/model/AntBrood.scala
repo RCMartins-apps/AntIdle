@@ -1,6 +1,7 @@
 package pt.rcmartins.antidle.model
 
 import zio.json._
+import pt.rcmartins.antidle.game.balance.PopulationBalance
 
 sealed trait AntBrood {
 
@@ -22,12 +23,16 @@ object AntBrood {
       initialTick: Long,
       kind: String = "worker",
       care: Long = 0L,
-      laying: Boolean = false
+      laying: Boolean = false,
+      development: Option[PopulationBalance.Development] = None
   ) extends AntBrood {
     def small: Boolean = kind == "small" || kind == "emergency-small"
-    def totalCare: Long = (if (small) 75L else if (kind == "scout") 450L else 600L) * 10000L
-    def eggEnd: Long = totalCare / 6L
-    def larvaEnd: Long = totalCare * 5L / 6L
+    def profile: PopulationBalance.Development =
+      development.getOrElse(PopulationBalance.legacyDevelopment(kind))
+
+    def totalCare: Long = larvaEnd + profile.pupa
+    def eggEnd: Long = profile.egg
+    def larvaEnd: Long = eggEnd + profile.larva
     def isEgg: Boolean = !laying && care < eggEnd
     def isLarvae: Boolean = !laying && care >= eggEnd && care < larvaEnd
     def isPupae: Boolean = !laying && care >= larvaEnd

@@ -9,6 +9,7 @@ import pt.rcmartins.antidle.game.balance.{
   ChamberPricing,
   ColonyBase,
   ExplorationBalance,
+  PopulationBalance,
   UpgradeBalance,
   UpgradeTuning
 }
@@ -33,6 +34,15 @@ object BalanceMain {
 
   implicit private val colonyBaseEditorEncoder: JsonEncoder[ColonyBaseEditorFields] =
     DeriveJsonEncoder.gen[ColonyBaseEditorFields]
+
+  private case class PopulationEditorFields(
+      unit: Long,
+      ticksPerSecond: Long,
+      icons: Map[String, UpgradeTuning.CostIcon]
+  )
+
+  implicit private val populationEditorEncoder: JsonEncoder[PopulationEditorFields] =
+    DeriveJsonEncoder.gen[PopulationEditorFields]
 
   private case class ExploreRoute(id: String, label: String, resource: String)
 
@@ -139,6 +149,23 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--validate-population"))) {
+      val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      PopulationBalance.checked(candidate) match {
+        case Right(_) =>
+          println(
+            PopulationEditorFields(
+              Constants.u,
+              Constants.TicksPerSecond,
+              UpgradeTuning.costIcons
+            ).toJson
+          )
+        case Left(error) =>
+          println(CatalogProblem(error).toJson)
+          js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
     if (args.sameElements(Array("--validate-exploration"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ExplorationBalance.checked(candidate) match {
@@ -220,8 +247,8 @@ object BalanceMain {
       return
     }
     require(
-      Set(2, 4, 5, 6)(args.length),
-      "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json [exploration.json]]] or --upgrade-catalog"
+      Set(2, 4, 5, 6, 7)(args.length),
+      "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json [exploration.json [population.json]]]] or --upgrade-catalog"
     )
     // The comparison runner launches one fresh engine process per catalog set.
     if (args.length >= 4) {
@@ -230,8 +257,10 @@ object BalanceMain {
     }
     if (args.length >= 5)
       ColonyBase.useScenarioCatalog(fs.readFileSync(args(4), "utf8").asInstanceOf[String])
-    if (args.length == 6)
+    if (args.length >= 6)
       ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(5), "utf8").asInstanceOf[String])
+    if (args.length == 7)
+      PopulationBalance.useScenarioCatalog(fs.readFileSync(args(6), "utf8").asInstanceOf[String])
     val config = fs
       .readFileSync(args(0), "utf8")
       .asInstanceOf[String]

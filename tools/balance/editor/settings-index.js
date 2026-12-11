@@ -44,7 +44,7 @@ function render() {
   if (!results.childElementCount) status.textContent = 'No matching settings.';
 }
 
-Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'].map(catalog)).then(([base, chambers, upgrades, explore]) => {
+Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore', '/api/population'].map(catalog)).then(([base, chambers, upgrades, explore, population]) => {
   const stock = Object.keys(base.catalog.startingStock).map(key => ({
     title: 'Starting ' + label(key), url: link('/colony-base', {field: 'starting-stock-' + key}),
   }));
@@ -81,19 +81,29 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
       ]),
     ];
   });
+  const populationFields = {
+    adultSugarPerSecond: 'Adult sugar upkeep', eggCare: 'Egg care time',
+    larvaCare: 'Larval care time', pupaCare: 'Pupal care time', larvalSugar: 'Sugar per larva',
+    larvalProtein: 'Protein per larva', minLifeMinutes: 'Minimum adult lifespan',
+    maxLifeMinutes: 'Maximum adult lifespan',
+  };
+  const castes = Object.entries(population.catalog).flatMap(([caste, values]) =>
+    Object.keys(values).filter(key => caste !== 'small' || !['larvalSugar', 'larvalProtein'].includes(key))
+      .map(key => ({
+        title: label(caste.replaceAll('-', ' ')) + ' · ' + populationFields[key],
+        url: link('/population', {site: caste, field: caste + '-' + key}),
+      }))
+  );
   groups = [
     ['Colony Base', [...stock, ...capacities, ...places]],
     ['Chambers', chamberBonuses],
     ['Upgrades', research],
     ['Explore', sites],
+    ['Population', castes],
     ['Calculated in game', [{
       title: 'Total protein storage capacity',
       detail: 'Calculated from base storage, eligible chamber bonuses and purchased research.',
       url: '/colony-base#field=base-bonuses-protein',
-    }]],
-    ['Source settings', [{
-      title: 'Scout lifespan',
-      detail: 'Set in PopulationAging.scala.',
     }]],
   ];
   search.disabled = false;

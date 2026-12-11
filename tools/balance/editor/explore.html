@@ -13,6 +13,7 @@
   <script src="/validation.js" defer></script>
   <script src="/comparison.js" defer></script>
   <script src="/resource-icons.js" defer></script>
+  <script src="/record-editor.js" defer></script>
   <script src="/explore.js" defer></script>
 </head>
 <body>
@@ -22,7 +23,7 @@
   <main class="chamber-workspace">
     <form id="explore-editor" class="inspector chamber-editor" hidden>
       <label><span id="explore-site-label">Site</span><select id="explore-site" aria-labelledby="explore-site-label"></select></label>
-      <p id="knowledge-warning" role="status" hidden></p>
+      <p id="knowledge-warning" data-catalog-warning role="status" hidden></p>
       <div id="explore-fields" class="chamber-bonus-list"></div>
     </form>
     <section class="comparison" aria-label="Balance comparison">

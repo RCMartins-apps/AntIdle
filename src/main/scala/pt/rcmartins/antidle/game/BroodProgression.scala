@@ -1,6 +1,7 @@
 package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.model._
+import pt.rcmartins.antidle.game.balance.PopulationBalance
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType
 
@@ -84,8 +85,12 @@ object BroodProgression {
     data.copy(ants =
       data.ants.copy(
         layingCooldown = ticks,
-        eggsAndLarvae =
-          data.ants.eggsAndLarvae :+ AntBrood.Developing(data.currentTick, kind, laying = true)
+        eggsAndLarvae = data.ants.eggsAndLarvae :+ AntBrood.Developing(
+          data.currentTick,
+          kind,
+          laying = true,
+          development = Some(PopulationBalance.development(kind))
+        )
       )
     )
 
@@ -251,8 +256,8 @@ object BroodProgression {
       val larvalCare =
         Math.max(0L, Math.min(brood.larvaEnd - brood.eggEnd, progress - brood.eggEnd))
       ActionCost(
-        sugar = 20L * u * larvalCare / (brood.larvaEnd - brood.eggEnd),
-        protein = 2L * u * larvalCare / (brood.larvaEnd - brood.eggEnd)
+        sugar = brood.profile.sugar * larvalCare / (brood.larvaEnd - brood.eggEnd),
+        protein = brood.profile.protein * larvalCare / (brood.larvaEnd - brood.eggEnd)
       )
     }
   }

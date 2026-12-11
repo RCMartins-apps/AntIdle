@@ -302,6 +302,46 @@ def check_explore(browser, origin, catalog_path, output):
         page.close()
 
 
+def check_population(browser, origin, catalog_path, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/settings-index')
+        search = page.get_by_label('Search balance settings')
+        expect(search).to_be_enabled()
+        search.fill('scout larval care')
+        page.get_by_role('link', name='Scout · Larval care time').click()
+        care = page.get_by_label('Larval care time (s)', exact=True)
+        expect(care).to_be_focused()
+        expect(care).to_have_value('60')
+        upkeep = page.get_by_label('Adult upkeep · Sugar/s', exact=True)
+        expect(upkeep).to_have_value('0.2')
+        if output:
+            page.screenshot(path=str(output / 'population-workshop-mobile.png'))
+        care.fill('72')
+        upkeep.fill('0.17')
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(upkeep).to_have_value('0.2')
+        page.get_by_role('button', name='Redo', exact=True).click()
+        expect(upkeep).to_have_value('0.17')
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('60 → 72')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Population settings')
+        scout = json.loads(catalog_path.read_text())['scout']
+        assert scout['adultSugarPerSecond'] == 1700 and scout['larvaCare'] == 3600000
+        page.reload()
+        expect(care).to_have_value('72')
+        expect(upkeep).to_have_value('0.17')
+        page.get_by_label('Minimum adult lifespan (min)').fill('61')
+        expect(page.locator('#population-warning')).to_contain_text('exceeds its maximum')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Invalid care, feeding, upkeep or lifespan settings.')
+        assert json.loads(catalog_path.read_text())['scout']['minLifeMinutes'] == 45
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
 def main():
     output = Path(sys.argv[1]) if len(sys.argv) == 2 else None
     if output:
@@ -310,11 +350,13 @@ def main():
         tuning = Path(directory) / 'upgrades.json'
         chambers = Path(directory) / 'chambers.json'
         exploration = Path(directory) / 'exploration.json'
+        population = Path(directory) / 'population.json'
         balance_dir = Path(__file__).resolve().parents[1] / 'src/main/balance'
         shutil.copyfile(balance_dir / 'upgrades.json', tuning)
         shutil.copyfile(balance_dir / 'chambers.json', chambers)
         shutil.copyfile(balance_dir / 'exploration.json', exploration)
-        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration) as server:
+        shutil.copyfile(balance_dir / 'population.json', population)
+        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration, population=population) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with sync_playwright() as playwright:
@@ -324,6 +366,7 @@ def main():
                     try:
                         check(browser, server.origin, tuning, output)
                         check_explore(browser, server.origin, exploration, output)
+                        check_population(browser, server.origin, population, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')
