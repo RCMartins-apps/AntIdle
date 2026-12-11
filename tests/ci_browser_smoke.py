@@ -199,7 +199,7 @@ def check_brood_icons(page, width, base):
 def check_dialog_keyboard(page, width):
     select_tab(page, 'Settings')
     settings = page.locator('#settingsContent')
-    launch = settings.get_by_role('button', name='Import', exact=True)
+    launch = settings.get_by_role('button', name='Import backup', exact=True)
     launch.focus()
     page.keyboard.press('Enter')
     dialog = page.get_by_role('dialog', name='Import', exact=True)

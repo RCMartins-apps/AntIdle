@@ -22,7 +22,7 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def save(page, key):
     select_tab(page, 'Settings')
-    page.get_by_role('button', name='Manual Save', exact=True).click()
+    page.get_by_role('button', name='Save now', exact=True).click()
     return read_saved_slot(page, key)
 
 with tempfile.TemporaryDirectory() as temp:
