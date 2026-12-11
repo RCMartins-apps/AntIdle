@@ -965,19 +965,37 @@ private[main] object ExploreView {
         child <-- selected.signal.map(sitePanel),
       ),
       child.maybe <-- ifUnlockedOpt(
-        explorationSignal.map(e => CarcassProgression.enabled && e.carcassDiscovered)
+        explorationSignal.map(e =>
+          CarcassProgression.enabled &&
+            (e.discoveredCarcasses.nonEmpty || e.retrievals.nonEmpty || e.carcasses.nonEmpty)
+        )
       ) {
         div(
           className := "col-12 px-3 py-2 carcass-panel",
-          h5("Discovered"),
+          h5("Temporary protein"),
           children <-- explorationSignal.map(_.discoveredCarcasses.zipWithIndex.map {
             case (carcass, index) =>
               div(
                 className := "card p-2 my-2 discovered-carcass",
                 b("Dead insect"),
                 div(
-                  s"Sugar: ${prettyNumberStr(carcass.totalFood)} · Protein: ${prettyNumberStr(carcass.proteinReward)}"
+                  ResourceIcons.icon(ResourceIcons.Protein),
+                  s" Up to ${prettyNumberStr(carcass.proteinReward)} protein"
                 ),
+                carcass.pickupDeadline.map { deadline =>
+                  div(
+                    "Send carriers within ",
+                    child.text <-- currentTickSignal.map(tick =>
+                      prettyTimeFromTicks(Math.max(0L, deadline - tick))
+                    )
+                  )
+                },
+                child.maybe <-- snapshotSignal
+                  .map(_.basicResources.protein.freeSpace == 0L)
+                  .distinct
+                  .map { full =>
+                    Option.when(full)(div(className := "small text-danger", "Protein storage full"))
+                  },
                 div(
                   className := "row",
                   actionButton(
@@ -998,11 +1016,8 @@ private[main] object ExploreView {
                         )
                       }
                       .distinct,
-                    enabledSignal = antsSignal
-                      .combineWith(nestSignal, explorationSignal)
-                      .map { case (ants, nest, exploration) =>
-                        CarcassProgression.canRetrieve(ants, nest, exploration, carcass)
-                      },
+                    enabledSignal =
+                      snapshotSignal.map(data => CarcassProgression.canRetrieve(data, carcass)),
                     descriptionSignal = Val(
                       Some(
                         div(
@@ -1030,7 +1045,7 @@ private[main] object ExploreView {
           }),
           infoHeading(
             "Carcass storage",
-            div("Returning parties reserve a slot. Carcass sugar is consumed before stored sugar."),
+            div("Returning parties reserve a slot. Protein is limited by free storage on arrival."),
             preferenceId = "explore.carcass-storage"
           ),
           small(
