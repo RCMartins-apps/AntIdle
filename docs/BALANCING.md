@@ -20,6 +20,10 @@ On Windows, the launcher automatically resolves `sbt.bat` or `sbt.cmd`
 through `cmd.exe`. If sbt is not on `PATH`, pass its full path, for example
 `python scripts/upgrade_editor.py --sbt C:\\tools\\sbt\\bin\\sbt.bat`.
 
+The Workshop header stays visible while you scroll the active editor.
+In **Upgrades**, the tree and upgrade settings have separate scroll areas.
+On narrow screens, scroll the workspace below the header to move between them.
+
 Read the tree top to bottom. Lines link required upgrade purchases. Exploration
 research uses Local Exploration as an ordinary prerequisite. The tree and cost
 inputs use the game's resource icons.
