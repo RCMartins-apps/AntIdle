@@ -16,7 +16,8 @@ first counter intentionally includes both castes. Scouts and small founding work
 do not count toward the worker goals. Lifetime totals do not unlock current-colony
 milestones. Existing saves with sufficient this-run history can research them.
 
-Upgrades previews one relevant unfinished goal, its progress, effect and full price.
+Milestones shows one relevant unfinished goal and its progress under **Research unlock**.
+On phones, Milestones is under Lineage when available and Settings otherwise.
 Once the goal is met, research appears in the ordinary upgrade list with normal
 cost/affordability feedback. Completed goals move out of the preview; purchased
 research remains inspectable in purchased history. No recurring milestone messages,

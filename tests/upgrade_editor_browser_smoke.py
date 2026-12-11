@@ -260,6 +260,48 @@ def check(browser, origin, tuning, output):
     phone.close()
 
 
+def check_explore(browser, origin, catalog_path, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/settings-index')
+        search = page.get_by_label('Search balance settings')
+        expect(search).to_be_enabled()
+        search.fill('finite knowledge')
+        page.get_by_role('link', name='Ring 1 · (0, -1) · Finite Knowledge', exact=True).click()
+        knowledge = page.get_by_label('Finite Knowledge')
+        expect(knowledge).to_be_focused()
+        expect(knowledge).to_have_value('800')
+        if output:
+            page.screenshot(path=str(output / 'explore-workshop-mobile.png'))
+        expect(page.get_by_label('Base search time (s)')).to_have_value('180')
+        expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_value('45')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+        knowledge.fill('1')
+        expect(page.locator('#knowledge-warning')).to_contain_text('Progression may stall')
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(knowledge).to_have_value('800')
+        expect(page.locator('#knowledge-warning')).to_be_hidden()
+        page.get_by_label('Base search time (s)').fill('90')
+        page.get_by_label('Collect Insects · Finite deposit').fill('240')
+        page.get_by_label('Collect Insects · Base trip time (s)').fill('25')
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('180 → 90')
+        expect(dialog).to_contain_text('45 → 25')
+        assert json.loads(catalog_path.read_text())['sites']['woodland-edge']['searchSeconds'] == 180
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        after = json.loads(catalog_path.read_text())
+        assert after['sites']['woodland-edge'] == {'knowledge': 8000000, 'searchSeconds': 90}
+        assert after['routes']['woodland-edge'] == {'deposit': 2400000, 'collectionSeconds': 25}
+        page.reload()
+        expect(page.get_by_label('Collect Insects · Finite deposit')).to_have_value('240')
+        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        expect(page.get_by_label('Finite Knowledge')).to_have_value('800')
+        expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_count(0)
+    finally:
+        page.close()
+
+
 def main():
     output = Path(sys.argv[1]) if len(sys.argv) == 2 else None
     if output:
@@ -267,10 +309,12 @@ def main():
     with TemporaryDirectory() as directory:
         tuning = Path(directory) / 'upgrades.json'
         chambers = Path(directory) / 'chambers.json'
+        exploration = Path(directory) / 'exploration.json'
         balance_dir = Path(__file__).resolve().parents[1] / 'src/main/balance'
         shutil.copyfile(balance_dir / 'upgrades.json', tuning)
         shutil.copyfile(balance_dir / 'chambers.json', chambers)
-        with EditorServer(0, balance_bundle(), tuning, chambers) as server:
+        shutil.copyfile(balance_dir / 'exploration.json', exploration)
+        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with sync_playwright() as playwright:
@@ -279,6 +323,7 @@ def main():
                     browser = playwright.chromium.launch(**launch)
                     try:
                         check(browser, server.origin, tuning, output)
+                        check_explore(browser, server.origin, exploration, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')

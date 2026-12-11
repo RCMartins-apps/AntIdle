@@ -50,45 +50,6 @@ private[main] object ResearchView {
     div(
       className := "row upgrades-grid",
       div(
-        className := "col-12 milestone-panel",
-        children <-- snapshotSignal
-          .map { data =>
-            MilestoneResearch
-              .next(data)
-              .map(goal => (goal.upgrade, goal.progress(data), goal.target, goal.label))
-          }
-          .distinct
-          .map {
-            case None => Seq.empty
-            case Some((upgrade, progress, target, label)) =>
-              Seq(
-                div(
-                  className := "milestone-goal border rounded p-2 mb-2",
-                  b("Next research goal: ", upgrade.title),
-                  div(className := "milestone-progress small", s"$progress/$target $label"),
-                  div(
-                    className := "progress",
-                    height.px := 6,
-                    role := "progressbar",
-                    aria.label := upgrade.title,
-                    aria.valueMin := 0,
-                    aria.valueMax := target,
-                    aria.valueNow := progress,
-                    div(className := "progress-bar", width.percent := progress * 100 / target)
-                  ),
-                  div(className := "small mt-1", upgrade.description),
-                  div(
-                    className := "small text-body-secondary",
-                    s"Research: ${prettyNumberStr(upgrade.cost.sugar)} sugar · ${prettyNumberStr(upgrade.cost.knowledge)} knowledge" +
-                      (if (upgrade.cost.protein > 0L)
-                         s" · ${prettyNumberStr(upgrade.cost.protein)} protein"
-                       else "")
-                  )
-                )
-              )
-          }
-      ),
-      div(
         className := "col-12 d-flex flex-wrap gap-2 mb-2",
         role := "group",
         aria.label := "Available research filter",
