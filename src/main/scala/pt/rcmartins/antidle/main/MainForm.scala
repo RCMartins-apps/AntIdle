@@ -606,6 +606,24 @@ object MainForm {
 
   private def milestonesDiv: ReactiveHtmlElement[HTMLDivElement] = div(
     className := "colony-milestones",
+    child.maybe <-- snapshotSignal
+      .map(data => MilestoneResearch.next(data).map(goal => (goal, goal.progress(data))))
+      .distinct
+      .map(_.map { case (goal, progress) =>
+        div(
+          className := "research-unlock border-bottom pb-2 mb-3",
+          div(className := "small text-body-secondary", "Research unlock"),
+          div(
+            className := "d-flex flex-wrap align-items-baseline gap-1",
+            strong(goal.upgrade.title),
+            span(
+              className := "milestone-progress small",
+              ResourceIcons.icon(if (goal.workers) ResourceIcons.Workers else ResourceIcons.Scouts),
+              s" $progress/${goal.target} ${goal.label}"
+            )
+          )
+        )
+      }),
     h5(
       ResourceIcons.icon(ResourceIcons.Sugar),
       child.text <-- statisticsData.signal.map(s =>

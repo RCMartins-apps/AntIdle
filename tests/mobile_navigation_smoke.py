@@ -166,7 +166,7 @@ def check(page, width, url):
     info.click()
     expect(purchased.locator('.info-content')).not_to_be_visible()
 
-    expect(page.locator('.milestone-panel')).not_to_be_visible()
+    expect(page.locator('#upgradesContent .research-unlock')).to_have_count(0)
     select_tab(page, 'Lineage')
     select_tab(page, 'Milestones')
     expect(page.locator('#milestonesContent')).to_be_visible()
