@@ -1012,7 +1012,7 @@ object MainForm {
           resourceId = "workers",
           resourceSignal = workersResourceSignal,
           resourceEstimationSignal = Val(div()),
-          showSignal = unlocksSignal.map(_.resources.showWorkers)
+          showSignal = upgradesSignal.map(_(UpgradeType.StandardWorkers).unlocked).distinct
         ),
         child.maybe <-- createResourceDiv(
           name = "Repletes",
