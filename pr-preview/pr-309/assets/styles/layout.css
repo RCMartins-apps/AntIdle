@@ -144,6 +144,7 @@
 .map-hex:focus-visible {background:#b7d8ff;outline:none}
 .map-hex[aria-pressed="true"]::after {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpolygon%20points%3D%2225%2C0%2075%2C0%20100%2C50%2075%2C100%2025%2C100%200%2C50%22%20fill%3D%22none%22%20stroke%3D%22%23087cf1%22%20stroke-width%3D%226%22%20vector-effect%3D%22non-scaling-stroke%22%2F%3E%3C%2Fsvg%3E")}
 .map-hex:focus-visible::after {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpolygon%20points%3D%2225%2C0%2075%2C0%20100%2C50%2075%2C100%2025%2C100%200%2C50%22%20fill%3D%22none%22%20stroke%3D%22%2308477b%22%20stroke-width%3D%226%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-dasharray%3D%225%203%22%2F%3E%3C%2Fsvg%3E")}
+.map-hex.mission-highlight[aria-pressed="true"]::after {background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%20preserveAspectRatio%3D%22none%22%3E%3Cpolygon%20points%3D%2225%2C0%2075%2C0%20100%2C50%2075%2C100%2025%2C100%200%2C50%22%20fill%3D%22none%22%20stroke%3D%22%23934b00%22%20stroke-width%3D%228%22%20vector-effect%3D%22non-scaling-stroke%22%2F%3E%3C%2Fsvg%3E")}
 .map-site-card {max-width:600px;margin:auto}
 .map-site-card .action-cell {margin-bottom:.5rem}
 .site-worker-controls .btn {min-width:44px;min-height:44px}
@@ -208,3 +209,12 @@
 
 #colony-backup-file {min-height:44px;color:transparent}
 #colony-backup-file::file-selector-button {color:var(--bs-body-color)}
+
+/* Touch browsers can retain :hover after a tap. Keep real press and toggle states. */
+@media (hover: none) {
+  .settings-panel .btn:hover:not(:active, .active, :disabled) {
+    color: var(--bs-btn-color);
+    background-color: var(--bs-btn-bg);
+    border-color: var(--bs-btn-border-color);
+  }
+}
