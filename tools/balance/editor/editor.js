@@ -12,7 +12,7 @@ const labels = {
   completedMissions: 'Completed expeditions',
   matureWorkers: 'Standard workers raised',
   nursery: 'Nursery built',
-  outpost: 'Dry Clearing Outpost built',
+  outpost: 'Satellite Outpost built',
   aging: 'Aging active',
   proteinDiscovered: 'Protein discovered',
   earlyResearch: 'Early research access',

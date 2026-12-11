@@ -15,7 +15,7 @@ expansion requirement is obtaining aphids for additional housing.
 
 ## Relocation
 
-Wild Aphids at Woodland Edge unlocks Relocate Aphids after Aphid Tending. Each
+Wild Aphids at Ring 1 · (0, -1) unlocks Relocate Aphids after Aphid Tending. Each
 safe mission brings home 10 aphids and requires:
 
 - 5 standard workers from the available/default worker pool;
@@ -30,7 +30,7 @@ housing and duration are visible beside its action. Incoming groups appear in th
 housing counter; completion returns the party through the normal age handling.
 
 No Knowledge, protein, insects or other haul accompanies relocation. Studying
-Woodland Edge and collecting its finite insect deposit retain their own budgets.
+Ring 1 · (0, -1) and collecting its finite insect deposit retain their own budgets.
 Wild aphids remain a managed source once that deposit and its Knowledge are spent;
 the hex then says Aphids instead of Site exhausted. This does not regenerate any
 finite resource. Housing is the expansion limit; later source ecology is not

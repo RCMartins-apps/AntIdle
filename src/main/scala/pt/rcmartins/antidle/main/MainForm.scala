@@ -1022,11 +1022,7 @@ object MainForm {
           resourceEstimationSignal = Val(div()),
           showSignal = antsSignal.map(_.smallWorkers > 0L),
           tooltipOpt = Some(
-            div(
-              child.text <-- upgradesSignal.map(upgrades =>
-                s"Small founding workers: 50% task output. Lifespan: ${PopulationAging.lifespanText(upgrades, "small")} simulated minutes."
-              )
-            )
+            div("Small founding workers: 50% task output.")
           ),
         ),
         child.maybe <-- createResourceDiv(
@@ -1311,11 +1307,6 @@ object MainForm {
                 Some(
                   div(
                     actionFact("Worker", "Oldest available home worker"),
-                    div(
-                      child.text <-- upgradesSignal.map(upgrades =>
-                        s"Lifespan: Fresh ${PopulationAging.lifespanText(upgrades, "replete")} simulated minutes"
-                      )
-                    ),
                     actionFact(
                       "Upkeep",
                       s"${resourceRateStr(balance.PopulationBalance.adult("replete").adultSugarPerSecond)} sugar/s"
@@ -1347,7 +1338,9 @@ object MainForm {
                 className := "dry-clearing-outpost",
                 b(
                   child.text <-- nestSignal
-                    .map(nest => s"Dry Clearing Outpost · Level ${OutpostProgression.level(nest)}")
+                    .map(nest =>
+                      s"${OutpostProgression.name} · Level ${OutpostProgression.level(nest)}"
+                    )
                     .distinct
                 ),
                 div(
@@ -1426,7 +1419,7 @@ object MainForm {
                   div(
                     className := "row mt-2",
                     actionButton(
-                      name = "Expand Dry Clearing Outpost",
+                      name = s"Expand ${OutpostProgression.name}",
                       detailsId = Some("nest.expand-outpost"),
                       enabledSignal =
                         nestSignal.combineWith(explorationSignal, resourcesSignal).map {
@@ -1449,7 +1442,7 @@ object MainForm {
               div(
                 className := "row",
                 actionButton(
-                  name = "Establish Dry Clearing Outpost",
+                  name = s"Establish ${OutpostProgression.name}",
                   detailsId = Some("nest.establish-outpost"),
                   enabledSignal = snapshotSignal.map(OutpostProgression.canEstablish),
                   costSignal =
@@ -1976,7 +1969,8 @@ object MainForm {
             div(className := "small", "Dew gathered: −50%"),
             div(
               className := "small",
-              if (outpost) "Dry Clearing Outpost established" else "Establish Dry Clearing Outpost"
+              if (outpost) s"${OutpostProgression.name} established"
+              else s"Establish ${OutpostProgression.name}"
             ),
             div(
               className := "small",
@@ -3188,7 +3182,7 @@ object MainForm {
             .map { discovery =>
               (
                 discovery.destination,
-                ExplorationMap.site(discovery.destination).name,
+                ExplorationMap.site(discovery.destination).label,
                 discovery.progress(data),
                 discovery.trips
               )
