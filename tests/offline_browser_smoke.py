@@ -187,6 +187,9 @@ def check(context, width, server, root):
         running_build = page.locator('.game-build-footer .build-version').inner_text()
         assert running_build.startswith('Build ')
         select_tab(page, 'Settings')
+        about = page.locator('details').filter(has=page.locator('summary').filter(has_text=re.compile(r'^About$')))
+        if about.get_attribute('open') is None:
+            about.locator('summary').click()
         balance = page.locator('.settings-build .balance-version')
         expect(balance).to_have_text(re.compile(r'^Balance [0-9a-f]{16}$'))
         running_balance = balance.inner_text()
@@ -242,6 +245,9 @@ def check(context, width, server, root):
         expect(page.locator('.game-build-footer .build-version')).to_have_text(running_build)
         assert page.evaluate("localStorage.getItem('save')") == saved_raw
         select_tab(page, 'Settings')
+        about = page.locator('details').filter(has=page.locator('summary').filter(has_text=re.compile(r'^About$')))
+        if about.get_attribute('open') is None:
+            about.locator('summary').click()
         expect(page.locator('.settings-build .balance-version')).to_have_text(running_balance)
         select_tab(page, 'Nest')
 
