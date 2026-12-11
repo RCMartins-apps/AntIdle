@@ -6,6 +6,7 @@ import csv
 import hashlib
 import json
 import os
+import ntpath
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,6 +25,8 @@ def executable_command(executable, *arguments, platform=None, finder=shutil.whic
             f"Could not find '{executable}'. Install it and add it to PATH, "
             "or pass its path with --sbt."
         )
+    if not ((platform or os.name) == "nt" and ntpath.isabs(resolved)):
+        resolved = os.path.abspath(resolved)
     if (platform or os.name) == 'nt' and Path(resolved).suffix.lower() in {'.bat', '.cmd'}:
         processor = command_processor or os.environ.get('COMSPEC') or finder('cmd.exe')
         if not processor:
