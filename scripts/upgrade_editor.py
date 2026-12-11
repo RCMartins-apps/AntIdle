@@ -98,7 +98,9 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': json.loads(source)}
         elif route == COLONY_BASE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-colony-base')
-            data = {**metadata, 'catalog': json.loads(source)}
+            catalog = json.loads(source)
+            catalog['jobs'] = metadata.pop('jobs')
+            data = {**metadata, 'catalog': catalog}
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'))
         return self.response(data, source)
