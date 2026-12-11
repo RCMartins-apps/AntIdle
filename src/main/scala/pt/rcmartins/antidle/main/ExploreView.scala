@@ -98,7 +98,7 @@ private[main] object ExploreView {
                 div(
                   className := "d-flex flex-wrap justify-content-between gap-1",
                   span(
-                    className := "d-inline-flex flex-wrap align-items-center gap-1",
+                    className := "d-inline-flex align-items-center gap-1",
                     b(
                       party.mission match {
                         case "aphids" => s"Relocating ${party.aphids} aphids"
@@ -113,7 +113,7 @@ private[main] object ExploreView {
                     destination.map(site =>
                       button(
                         typ := "button",
-                        className := "btn btn-sm btn-outline-secondary px-2 py-0",
+                        className := "mission-map-link",
                         aria.label := s"View on map · ${hexLabel(site)}",
                         title := "View on map",
                         span(aria.hidden := true, "↗"),
