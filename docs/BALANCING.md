@@ -220,3 +220,17 @@ shows resource quantities in game units. The file stores fixed-point amounts
 and whole slot counts. Empty Knowledge storage means unlimited capacity.
 Starting stock is granted at founding. Draft comparisons use the same catalog
 as the game and include the Colony Base draft in their balance fingerprint.
+
+### Custom research
+
+In **Colony Workshop → Upgrades → Upgrade tree**, choose **+ New upgrade**.
+Give the draft a stable ID beginning with `custom-`, then configure its costs,
+requirements and benefits in the inspector. The initial benefit is protein
+storage. You can also use the existing production and expedition slot effects.
+Save and rebuild to use the new catalog in the game. To exercise it in the
+terminal simulator, add its ID to the policy's upgrade order.
+
+Display names can change without affecting purchases. Existing saves receive
+new rows as unpurchased. If a custom ID is removed from the catalog, it no
+longer grants benefits or appears in research, and saving drops the retired
+purchase record. Preserve identifiers when editing live balance.
