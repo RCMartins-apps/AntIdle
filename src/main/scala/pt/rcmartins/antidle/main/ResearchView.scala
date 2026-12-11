@@ -93,7 +93,7 @@ private[main] object ResearchView {
         role := "group",
         aria.label := "Available research filter",
         display <-- available.map(upgrades => if (upgrades.nonEmpty) "" else "none"),
-        List(false -> "All", true -> "Affordable now").map { case (filter, label) =>
+        List(false, true).map { filter =>
           button(
             typ := "button",
             className := "btn btn-sm",
@@ -102,7 +102,8 @@ private[main] object ResearchView {
             ),
             aria.pressed <-- affordableOnly.signal.map(selected => (selected == filter).toString),
             onClick --> (_ => affordableOnly.set(filter)),
-            label
+            if (filter) "Affordable now"
+            else child.text <-- available.map(shown => s"All (${shown.size})").distinct
           )
         }
       ),
