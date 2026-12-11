@@ -27,8 +27,9 @@ private[main] object ExploreView {
     Option(document.getElementById("explore-tab")).collect { case tab: HTMLElement =>
       tab.click()
     }
-    Option(document.querySelector(s"#exploreContent .map-hex[data-site='$siteId']")).collect {
-      case hex: HTMLButtonElement if !hex.disabled =>
+    Option(document.querySelector(s"#exploreContent .map-hex[data-site='$siteId']"))
+      .collect { case hex: HTMLButtonElement if !hex.disabled => hex }
+      .foreach { hex =>
         hex.click()
         window.requestAnimationFrame { _ =>
           hex.focus()
@@ -44,8 +45,8 @@ private[main] object ExploreView {
           }
           missionHighlight = Some((hex, timer))
         }
-    }
-    ()
+        ()
+      }
   }
 
   def missionRoster(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] =
