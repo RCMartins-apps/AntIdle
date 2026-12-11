@@ -178,17 +178,22 @@ object ChamberBonuses {
     )
   }
 
-  def reconcileProteinCapacity(data: AllData): AllData =
-    if (!data.upgrades(ProteinStorage).unlocked) data
+  def reconcileProteinCapacity(data: AllData): AllData = {
+    val custom = balance.UpgradeBalance.proteinCapacity(data.upgrades)
+    if (!data.upgrades(ProteinStorage).unlocked && custom == 0L) data
     else {
-      val base = BasicResources.initial.protein.maxAmount
-      val chamberBonus = storageCapacity(data.nestAttributes, "protein")
-      data
-        .modify(_.basicResources.protein.maxAmount)
-        .setTo(
-          total(total(base, ProteinStorageResearchCapacity, 1), chamberBonus, 1)
-        )
+      val base = total(BasicResources.initial.protein.maxAmount, custom, 1)
+      val capacity =
+        if (data.upgrades(ProteinStorage).unlocked)
+          total(
+            total(base, ProteinStorageResearchCapacity, 1),
+            storageCapacity(data.nestAttributes, "protein"),
+            1
+          )
+        else base
+      data.modify(_.basicResources.protein.maxAmount).setTo(capacity)
     }
+  }
 
   private def addLevel(
       chambers: pt.rcmartins.antidle.model.AllChamberData,

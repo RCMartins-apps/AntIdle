@@ -229,3 +229,17 @@ tick. Setting the sugar penalty to zero makes base forage output linear.
 Aphid starter stock and relocation batches remain ten aphids each. A new
 tending ratio changes how many workers the currently housed aphids support.
 The game, estimates, and draft comparison simulator use the same catalog.
+
+### Custom research
+
+In **Colony Workshop → Upgrades → Upgrade tree**, choose **+ New upgrade**.
+Give the draft a stable ID beginning with `custom-`, then configure its costs,
+requirements and benefits in the inspector. The initial benefit is protein
+storage. You can also use the existing production and expedition slot effects.
+Save and rebuild to use the new catalog in the game. To exercise it in the
+terminal simulator, add its ID to the policy's upgrade order.
+
+Display names can change without affecting purchases. Existing saves receive
+new rows as unpurchased. If a custom ID is removed from the catalog, it no
+longer grants benefits or appears in research, and saving drops the retired
+purchase record. Preserve identifiers when editing live balance.
