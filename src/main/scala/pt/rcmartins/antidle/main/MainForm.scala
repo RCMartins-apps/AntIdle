@@ -1292,6 +1292,23 @@ object MainForm {
                     actionFact("Lifespan", "Fresh 90–120 simulated minutes"),
                     actionFact("Upkeep", s"${resourceRateStr(antsSugarUpkeepSecond)} sugar/s"),
                     actionFact("Role", "Water storage; no worker tasks"),
+                    div(
+                      ResourceIcons.icon(ResourceIcons.Water),
+                      " Water ",
+                      child.text <-- resourcesSignal
+                        .map(_.water)
+                        .distinct
+                        .map(water =>
+                          s"${prettyNumberStr(water.amount)} / ${prettyNumberStr(water.maxAmount)}"
+                        )
+                    ),
+                    div(
+                      "Capacity from living repletes ",
+                      child.text <-- antsSignal
+                        .map(RepleteProgression.storedWaterCapacity)
+                        .distinct
+                        .map(prettyNumberStr(_))
+                    ),
                     actionFact("Storage", "Water kept if capacity falls"),
                   )
                 )
