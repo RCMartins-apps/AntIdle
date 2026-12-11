@@ -50,10 +50,10 @@ object UpgradeRequirements {
 
   implicit private val upgradeIdListDecoder: JsonDecoder[List[UpgradeType]] =
     implicitly[JsonDecoder[List[String]]].mapOrFail { ids =>
-      val registry = UpgradeType.all.iterator.map(upgrade => upgrade.name -> upgrade).toMap
-      ids.find(id => !registry.contains(id)) match {
+      val parsed = ids.map(UpgradeType.fromCatalogId)
+      ids.zip(parsed).collectFirst { case (id, None) => id } match {
         case Some(id) => Left(s"Unknown upgrade: $id")
-        case None     => Right(ids.map(registry))
+        case None     => Right(parsed.flatten)
       }
     }
 
@@ -82,7 +82,9 @@ object UpgradeBonus {
 
   @jsonHint("storageCapacity")
   case class StorageCapacity(resource: String, amount: Long) extends UpgradeBonus {
-    def description: String = s"$resource storage capacity"
+    def description: String =
+      s"+${pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr(amount)} $resource storage capacity."
+
   }
 
   @jsonHint("slotCapacity")
@@ -131,21 +133,36 @@ object UpgradeBalance {
       )
 
   private var scenarioDefinitions: Option[Map[UpgradeType, UpgradeDefinition]] = None
+  private lazy val embeddedOrder = UpgradeType.ordered(embedded.keys)
+  private var scenarioOrder: Option[Seq[UpgradeType]] = None
 
   def definitions: Map[UpgradeType, UpgradeDefinition] = scenarioDefinitions.getOrElse(embedded)
+  def orderedIds: Seq[UpgradeType] = scenarioOrder.getOrElse(embeddedOrder)
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenarioDefinitions.isEmpty, "An upgrade scenario catalog is already active")
-    scenarioDefinitions = Some(
+    val loaded =
       UpgradeTuning.load(json).fold(error => throw new IllegalArgumentException(error), identity)
-    )
+    scenarioDefinitions = Some(loaded)
+    scenarioOrder = Some(UpgradeType.ordered(loaded.keys))
   }
 
   private def ownedBonuses(
       upgrades: UpgradesData,
       catalog: Map[UpgradeType, UpgradeDefinition]
   ): Iterator[UpgradeBonus] =
-    UpgradeType.all.iterator.filter(upgrades(_).unlocked).flatMap(id => catalog(id).bonuses)
+    (if (catalog eq definitions) orderedIds else UpgradeType.ordered(catalog.keys)).iterator
+      .filter(id => upgrades.upgrades.get(id).exists(_.unlocked))
+      .flatMap(id => catalog(id).bonuses)
+
+  def proteinCapacity(upgrades: UpgradesData): Long =
+    ownedBonuses(upgrades, definitions)
+      .collect { case UpgradeBonus.StorageCapacity("protein", amount) =>
+        BigInt(amount)
+      }
+      .sum
+      .min(Long.MaxValue)
+      .toLong
 
   def addedSlots(slot: String, upgrades: UpgradesData): Int =
     addedSlots(slot, upgrades, definitions)

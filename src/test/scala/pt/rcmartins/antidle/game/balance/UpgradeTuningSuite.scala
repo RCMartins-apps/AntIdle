@@ -20,6 +20,35 @@ class UpgradeTuningSuite extends FunSuite {
     assert(UpgradeTuning.load("{}").isLeft)
   }
 
+  test("custom IDs support typed effects and are included in dependency validation") {
+    val custom = Custom("custom-protein-stores")
+    val definition = UpgradeDefinition(
+      "Protein Stores",
+      ActionCost.empty,
+      UpgradeRequirements(upgrades = List(StandardWorkers)),
+      "",
+      List(UpgradeBonus.StorageCapacity("protein", 250000L))
+    )
+    val added = catalog.updated(custom, definition)
+    assertEquals(UpgradeTuning.load(encode(added)).map(_(custom)), Right(definition))
+    val owned = UpgradesData(
+      UpgradesData.initial.upgrades
+        .updated(custom, pt.rcmartins.antidle.model.UpgradeData(show = true, unlocked = true))
+    )
+    assertEquals(UpgradeBalance.proteinCapacity(owned, added), 250000L)
+    assertEquals(UpgradeBalance.proteinCapacity(UpgradesData.initial, added), 0L)
+    val broken = added.updated(
+      custom,
+      definition.copy(requirements = UpgradeRequirements(upgrades = List(Custom("custom-missing"))))
+    )
+    assert(UpgradeTuning.load(encode(broken)).isLeft)
+    val loop = added.updated(
+      StandardWorkers,
+      catalog(StandardWorkers).copy(requirements = UpgradeRequirements(upgrades = List(custom)))
+    )
+    assert(UpgradeTuning.load(encode(loop)).left.toOption.exists(_.contains("Dependency cycle")))
+  }
+
   test("a catalog edit redirects an owned upgrade from sugar to protein") {
     val owned = UpgradesData.initial.unlock(ImproveSugarCollectorTask1)
     val edited = change(ImproveSugarCollectorTask1)(
@@ -59,7 +88,10 @@ class UpgradeTuningSuite extends FunSuite {
 
   test("the schema exposes expedition slots and owned upgrades stack their edited counts") {
     val editor = UpgradeTuning.catalog(encode(catalog)).fold(error => fail(error), identity)
-    assertEquals(editor.bonusKinds.map(_.id).toSet, Set("productionPercent", "slotCapacity"))
+    assertEquals(
+      editor.bonusKinds.map(_.id).toSet,
+      Set("productionPercent", "storageCapacity", "slotCapacity")
+    )
     val edited = change(AdditionalExpeditionSlot)(
       _.copy(bonuses = List(UpgradeBonus.SlotCapacity("expedition", 3)))
     ).fold(error => fail(error), identity)
