@@ -4,7 +4,7 @@ import zio.json._
 
 /** Categories and groups are assigned at the source. Text inference is for legacy saves. */
 object EventLog {
-  case class Entry(text: String, reports: Int, kind: String, colonyTick: Option[Long])
+
   sealed abstract class Category(val cssName: String)
   object Category {
     case object Loss extends Category("loss")
@@ -90,13 +90,24 @@ object EventLog {
     else s"${seconds}s"
   }
 
-  def routine(events: Seq[Event]): Seq[Entry] = {
-    val reports = events.filter(_.category == Routine)
-    val groups = reports.groupBy(event => event.group.toRight(event.text))
-    reports.map(event => event.group.toRight(event.text)).distinct.map { key =>
-      val group = groups(key)
-      Entry(group.head.text, group.size, Routine.cssName, group.head.colonyTick)
+  // Keep the first (newest) position of each routine group. Identical notices
+  // are separate events, even when both were recorded on the same tick.
+  type RowKey = Either[(Event, Int), Either[String, Group]]
+  case class TimelineRow(key: RowKey, events: Seq[Event])
+
+  def timeline(events: Seq[Event]): Seq[TimelineRow] = {
+    val occurrences = scala.collection.mutable.Map.empty[Event, Int].withDefaultValue(0)
+    val rows = scala.collection.mutable.LinkedHashMap.empty[RowKey, Vector[Event]]
+    events.foreach { event =>
+      val key: RowKey =
+        if (event.category == Routine) Right(event.group.toRight(event.text))
+        else {
+          occurrences(event) += 1
+          Left(event -> occurrences(event))
+        }
+      rows.update(key, rows.getOrElse(key, Vector.empty) :+ event)
     }
+    rows.iterator.map { case (key, reports) => TimelineRow(key, reports) }.toList
   }
 
 }
