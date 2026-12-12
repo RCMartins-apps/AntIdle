@@ -89,8 +89,15 @@ trip times. The editor warns when the first ring yields less Knowledge than
 the shipped research and outpost budget. Changes apply after rebuilding the
 game, and Workshop comparisons run each variant with its own catalog.
 
-Site identities, coordinates, discovery thresholds, initial reveal time and
-raid balance remain engine-defined. Existing saves preserve discovery counts,
+Open **Explore → Map layout** to select a placed or empty hex. Give a new
+hex a stable ID, choose its coordinates and unlock gate, then add it to the
+draft. Use **Reveal earlier** and **Reveal later** to order hexes within a
+gate. Existing collection routes can be moved between sites. The game retains
+revealed hex IDs and the destination of a new reveal mission across layout edits.
+Keep shipped IDs because missions and discoveries depend on them.
+
+Discovery thresholds, initial reveal time and raid balance remain engine-defined.
+Existing saves preserve discovery counts,
 Knowledge already awarded and cumulative deposit depletion. Changing a deposit
 sets the new total, so a reduction below previously used stock leaves it empty.
 Active missions keep their saved return time and reserved haul. An active search

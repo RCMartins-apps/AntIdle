@@ -14,7 +14,7 @@ object ExplorationMap {
     def y: Int = 50 + 16 * q + 32 * r
   }
 
-  val sites: Vector[Site] = Vector(
+  private val stockInner: Vector[Site] = Vector(
     Site("woodland-edge", List("woodland-edge"), 0, -1),
     Site(
       "nectar-meadow",
@@ -29,11 +29,23 @@ object ExplorationMap {
   )
 
   val FirstRingSize: Int = 6
-  val outerSites: Vector[Site] = Vector(
+  private val stockOuter: Vector[Site] = Vector(
     Site("aphid-thicket", Nil, 0, -2),
     Site("fallen-oak", Nil, 1, -2),
     Site("root-hollow", Nil, -1, -1)
   )
+
+  val stockLayout: List[ExplorationBalance.Hex] =
+    (stockInner.map(site => ExplorationBalance.Hex(site.id, site.q, site.r, site.routes)) ++
+      stockOuter.map(site =>
+        ExplorationBalance.Hex(site.id, site.q, site.r, site.routes, beyondWoodland = true)
+      )).toList
+
+  def sites: Vector[Site] =
+    ExplorationBalance.current.hexes.iterator.filterNot(_.beyondWoodland).map(_.site).toVector
+
+  def outerSites: Vector[Site] =
+    ExplorationBalance.current.hexes.iterator.filter(_.beyondWoodland).map(_.site).toVector
 
   def availableSites(ants: AntsData): Vector[Site] =
     if (ants.lineage.beyondWoodland) sites ++ outerSites else sites
@@ -51,9 +63,19 @@ object ExplorationMap {
       ("rival-food-cache" -> (1500L * u))
 
   def site(id: String): Site = allSites.find(_.id == id).get
-  def siteForRoute(id: String): Option[Site] = sites.find(_.routes.contains(id))
-  def revealed(data: ExplorationData, id: String): Boolean =
-    allSites.take(data.revealedSites).exists(_.id == id)
+  def siteForRoute(id: String): Option[Site] = allSites.find(_.routes.contains(id))
+  private def revealedIds(data: ExplorationData): Set[String] =
+    data.revealedHexIds.getOrElse(stockLayout.take(data.revealedSites).map(_.id).toSet)
+
+  def reconcileReveals(data: ExplorationData): ExplorationData =
+    if (data.revealedSites == 0 && data.revealedHexIds.forall(_.isEmpty))
+      data.copy(revealedHexIds = None)
+    else data.copy(revealedHexIds = Some(revealedIds(data)))
+
+  def revealed(data: ExplorationData, id: String): Boolean = revealedIds(data)(id)
+
+  def nextUnrevealed(ants: AntsData, data: ExplorationData): Option[Site] =
+    availableSites(ants).find(site => !revealed(data, site.id))
 
   def studies(data: ExplorationData, id: String): Int =
     Math.max(0, Math.min(3, data.surveys.getOrElse(id, 0)))
@@ -117,7 +139,7 @@ object ExplorationMap {
         data.upgrades
       ) &&
       (if (id == "surroundings")
-         data.exploration.revealedSites < availableSites(data.ants).size && !busy(
+         nextUnrevealed(data.ants, data.exploration).nonEmpty && !busy(
            data.exploration,
            id,
            "reveal"
@@ -141,7 +163,8 @@ object ExplorationMap {
         scouts = count.toLong * u,
         destination = id,
         ages = ages,
-        mission = if (reveal) "reveal" else "study"
+        mission = if (reveal) "reveal" else "study",
+        revealHexId = if (reveal) nextUnrevealed(ready.ants, ready.exploration).map(_.id) else None
       )
       ready
         .spendResources(scoutCost(count, supported))
@@ -169,10 +192,19 @@ object ExplorationMap {
       )
     )
     val rewarded = if (party.mission == "reveal") {
-      val count = Math.min(availableSites(removed.ants).size, removed.exploration.revealedSites + 1)
-      removed
-        .copy(exploration = removed.exploration.copy(revealedSites = count))
-        .addEvent(EventLog.important(s"Scouts revealed ${allSites(count - 1).label}."))
+      val chosen = party.revealHexId match {
+        case Some(id) =>
+          allSites.find(_.id == id).filterNot(site => revealed(removed.exploration, site.id))
+        case None => nextUnrevealed(removed.ants, removed.exploration)
+      }
+      chosen.fold(removed) { site =>
+        val ids = revealedIds(removed.exploration) + site.id
+        removed
+          .copy(exploration =
+            removed.exploration.copy(revealedSites = ids.size, revealedHexIds = Some(ids))
+          )
+          .addEvent(EventLog.important(s"Scouts revealed ${site.label}."))
+      }
     } else {
       val reward = studyReward(removed.exploration, party.destination)
       val count = studies(removed.exploration, party.destination) + 1

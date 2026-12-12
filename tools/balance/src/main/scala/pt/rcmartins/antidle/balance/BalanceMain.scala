@@ -54,6 +54,7 @@ object BalanceMain {
       maxAmount: Long,
       knowledgeBudget: Long,
       sites: List[ExploreSite],
+      layout: List[ExplorationBalance.Hex],
       icons: Map[String, UpgradeTuning.CostIcon]
   )
 
@@ -169,14 +170,11 @@ object BalanceMain {
     if (args.sameElements(Array("--validate-exploration"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ExplorationBalance.checked(candidate) match {
-        case Right(_) =>
-          import pt.rcmartins.antidle.game.{
-            ExplorationDestination,
-            ExplorationHelper,
-            ExplorationMap
-          }
+        case Right(definition) =>
+          import pt.rcmartins.antidle.game.{ExplorationDestination, ExplorationHelper}
           val routes = ExplorationDestination.all.map(route => route.id -> route).toMap
-          val sites = ExplorationMap.allSites.map { site =>
+          val sites = definition.hexes.map { hex =>
+            val site = hex.site
             ExploreSite(
               site.id,
               site.distance,
@@ -194,7 +192,8 @@ object BalanceMain {
               ExplorationBalance.MaxSeconds,
               ExplorationBalance.MaxAmount,
               ExplorationBalance.firstRingKnowledgeRequired,
-              sites.toList,
+              sites,
+              definition.hexes,
               UpgradeTuning.costIcons
             ).toJson
           )

@@ -18,6 +18,7 @@ case class ExplorationData(
     collectionTrails: List[CollectionTrail] = Nil,
     territory: Territory = Territory(),
     surveyOrder: Option[SurveyOrder] = None,
+    revealedHexIds: Option[Set[String]] = None,
 )
 
 case class SurveyOrder(site: String, scouts: Int, target: Int)

@@ -138,7 +138,9 @@ class DiscoverySuite extends FunSuite {
     )
     val loaded =
       AllDataForSave.fromAllData(data).toJson.fromJson[AllDataForSave].toOption.get.toAllData
-    assertEquals(loaded.exploration, data.exploration)
+    val ids = ExplorationMap.stockLayout.take(6).map(_.id).toSet
+    assertEquals(loaded.exploration, data.exploration.copy(revealedHexIds = Some(ids)))
+    assertEquals(AllDataForSave.fromAllData(loaded).toAllData.exploration, loaded.exploration)
     val discovered = loaded
     assert(WildAphids.found(discovered.exploration))
     assertEquals("{}".fromJson[ExplorationData].toOption.get.surveys, Map.empty[String, Int])
