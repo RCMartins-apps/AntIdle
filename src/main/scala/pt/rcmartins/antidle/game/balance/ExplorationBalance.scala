@@ -7,6 +7,18 @@ import zio.json._
 
 object ExplorationBalance {
   @jsonNoExtraFields
+  case class Trails(
+      minWorkers: Int = 5,
+      maxWorkers: Int = 50,
+      step: Int = 5,
+      workersPerGuide: Int = 10,
+      efficiency: Int = 60,
+      supplies: Int = 100
+  )
+
+  object Trails { implicit val codec: JsonCodec[Trails] = DeriveJsonCodec.gen[Trails] }
+
+  @jsonNoExtraFields
   case class Scouts(
       revealSeconds: Int = 60,
       searchSeconds: Int = 180,
@@ -91,6 +103,7 @@ object ExplorationBalance {
       sites: Map[String, Site],
       routes: Map[String, Route],
       layout: List[Hex] = Nil,
+      trails: Trails = Trails(),
       scouts: Scouts = Scouts(),
       generation: Option[OuterRings.Settings] = None
   ) {
@@ -138,6 +151,7 @@ object ExplorationBalance {
   def checked(json: String): Either[String, Definition] =
     json.fromJson[Definition].flatMap { definition =>
       val layout = definition.hexes
+      val trail = definition.trails
       val stock = ExplorationMap.stockLayout
       val ids = layout.map(_.id)
       val coordinates = layout.map(hex => (hex.q, hex.r))
@@ -146,6 +160,14 @@ object ExplorationBalance {
       val rules = definition.scouts
       if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
         Left("Scout crew must be between 1 and 3, with minimum no greater than maximum.")
+      else if (
+        trail.minWorkers < 1 || trail.maxWorkers > 50 || trail.minWorkers > trail.maxWorkers || trail.step < 1 || trail.step > 50 || (trail.maxWorkers - trail.minWorkers) % trail.step != 0
+      )
+        Left("Trail crews must stay within 1–50 workers and reach the maximum in whole steps.")
+      else if (
+        trail.workersPerGuide < 1 || trail.workersPerGuide > 50 || trail.efficiency < 1 || trail.efficiency > 100 || trail.supplies < 0 || trail.supplies > 200
+      )
+        Left("Choose 1–50 workers per guide, efficiency of 1–100% and supplies of 0–200%.")
       else if (rules.sugarPerScout < 0 || rules.sugarPerScout > MaxAmount / u)
         Left("Sugar per scout is outside the supported range.")
       else if (List(rules.revealSeconds, rules.searchSeconds).exists(n => n < 1 || n > MaxSeconds))
@@ -251,6 +273,12 @@ object ExplorationBalance {
   private var active: Option[Definition] = None
   def activate(tiles: List[OuterRings.Tile]): Unit = {
     active = Some(OuterRings.applyTo(base, tiles))
+  }
+
+  private[antidle] def withDraft[A](catalog: Definition)(run: => A): A = {
+    val previous = active
+    try { active = Some(catalog); run }
+    finally active = previous
   }
 
   def duringLoad[A](tiles: List[OuterRings.Tile])(f: => A): A = {

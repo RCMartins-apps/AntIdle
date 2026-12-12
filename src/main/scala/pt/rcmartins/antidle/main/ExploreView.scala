@@ -419,7 +419,7 @@ private[main] object ExploreView {
           className := "trail-preview small d-flex flex-wrap gap-2",
           children <-- snapshotSignal.map { data =>
             val count = Math
-              .max(PheromoneTrails.Step, PheromoneTrails.target(data.exploration, route.id))
+              .max(PheromoneTrails.Minimum, PheromoneTrails.target(data.exploration, route.id))
             val (baseRate, cost) = PheromoneTrails.nominal(route, count, data.upgrades)
             val rate =
               if (route.sugarReward > 0L) ColonyMilestones.sugar(baseRate, data.statistics)
@@ -456,8 +456,15 @@ private[main] object ExploreView {
             typ := "button",
             className := "btn btn-outline-primary",
             minHeight.px := 44,
-            "−5",
-            aria.label := s"Remove 5 trail workers from $siteLabel",
+            child.text <-- explorationSignal.map(data =>
+              "−" + (if (PheromoneTrails.target(data, route.id) == PheromoneTrails.Minimum)
+                       PheromoneTrails.Minimum
+                     else PheromoneTrails.Step) / u
+            ),
+            aria.label <-- explorationSignal.map(data =>
+              s"Remove ${(if (PheromoneTrails.target(data, route.id) == PheromoneTrails.Minimum) PheromoneTrails.Minimum
+                          else PheromoneTrails.Step) / u} trail workers from $siteLabel"
+            ),
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, -PheromoneTrails.Step)),
             onClick --> (_ => Actions.assignTrailWorkers(route.id, -PheromoneTrails.Step))
@@ -465,15 +472,21 @@ private[main] object ExploreView {
           span(
             className := "trail-staffing",
             child.text <-- antsSignal.combineWith(explorationSignal).map { case (ants, data) =>
-              s"${PheromoneTrails.staffed(ants, data, route.id) / u}/50 workers"
+              s"${PheromoneTrails.staffed(ants, data, route.id) / u}/${PheromoneTrails.Capacity / u} workers"
             }
           ),
           button(
             typ := "button",
             className := "btn btn-outline-primary",
             minHeight.px := 44,
-            "+5",
-            aria.label := s"Assign 5 trail workers to $siteLabel",
+            child.text <-- explorationSignal.map(data =>
+              "+" + (if (PheromoneTrails.target(data, route.id) == 0L) PheromoneTrails.Minimum
+                     else PheromoneTrails.Step) / u
+            ),
+            aria.label <-- explorationSignal.map(data =>
+              s"Assign ${(if (PheromoneTrails.target(data, route.id) == 0L) PheromoneTrails.Minimum
+                          else PheromoneTrails.Step) / u} trail workers to $siteLabel"
+            ),
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
             onClick --> (_ => Actions.assignTrailWorkers(route.id, PheromoneTrails.Step))
@@ -507,7 +520,7 @@ private[main] object ExploreView {
                 ActionRequirement(
                   ActionBlockers.Kind.Workers,
                   ants.availableWorkersCount,
-                  PheromoneTrails.Step,
+                  next - current,
                   isCost = true
                 )
               )
@@ -519,7 +532,12 @@ private[main] object ExploreView {
             if (PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)) ""
             else if (PheromoneTrails.target(data.exploration, route.id) >= PheromoneTrails.Capacity)
               "Trail crew full"
-            else if (data.ants.availableWorkersCount < PheromoneTrails.Step)
+            else if (
+              data.ants.availableWorkersCount < PheromoneTrails.nextTarget(
+                data.exploration,
+                route.id
+              ) - PheromoneTrails.target(data.exploration, route.id)
+            )
               s"Needs ${data.ants.availableWorkersLabel}"
             else "Needs scouts"
           }.distinct

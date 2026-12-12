@@ -127,6 +127,7 @@ class EditorServer(ThreadingHTTPServer):
             catalog = json.loads(source)
             catalog.setdefault('layout', metadata['layout'])
             catalog.setdefault('scouts', metadata['scouts'])
+            catalog.setdefault('trails', dict(minWorkers=5, maxWorkers=50, step=5, workersPerGuide=10, efficiency=60, supplies=100))
             data = {**metadata, 'catalog': catalog}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
@@ -182,12 +183,16 @@ class EditorHandler(BaseHTTPRequestHandler):
                     self.server.comparison.set()
             self.send_json(HTTPStatus.OK, {})
             return
-        if self.path in ('/api/explore/scout-preview', '/api/explore/rings'):
+        if self.path in ('/api/explore/scout-preview', '/api/explore/rings', '/api/explore/trails'):
             try:
                 size = int(self.headers.get('Content-Length', '0'))
                 if not 0 < size <= 262144:
                     raise ValueError('Expected an exploration catalog of at most 256 KiB.')
-                data = read_catalog(self.server.bundle, self.rfile.read(size).decode(), '--validate-exploration')
+                source = self.rfile.read(size).decode()
+                if self.path.endswith('/trails'):
+                    self.send_json(HTTPStatus.OK, read_catalog(self.server.bundle, source, '--preview-trails'))
+                    return
+                data = read_catalog(self.server.bundle, source, '--validate-exploration')
                 self.send_json(HTTPStatus.OK, data['generated' if self.path.endswith('/rings') else 'scoutPreview'])
             except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
                 self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
