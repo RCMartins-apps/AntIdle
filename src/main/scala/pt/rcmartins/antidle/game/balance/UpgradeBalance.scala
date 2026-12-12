@@ -83,7 +83,9 @@ object UpgradeBonus {
   @jsonHint("storageCapacity")
   case class StorageCapacity(resource: String, amount: Long) extends UpgradeBonus {
     def description: String =
-      s"+${pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr(amount)} $resource storage capacity."
+      s"+${pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr(amount)} $resourceLabel storage capacity."
+
+    def resourceLabel: String = if (resource == "tunnelingSpace") "tunneling space" else resource
 
   }
 
@@ -155,15 +157,16 @@ object UpgradeBalance {
       .filter(id => upgrades.upgrades.get(id).exists(_.unlocked))
       .flatMap(id => catalog(id).bonuses)
 
-  def proteinCapacity(upgrades: UpgradesData): Long =
-    proteinCapacity(upgrades, definitions)
+  def storageCapacity(resource: String, upgrades: UpgradesData): Long =
+    storageCapacity(resource, upgrades, definitions)
 
-  private[balance] def proteinCapacity(
+  private[balance] def storageCapacity(
+      resource: String,
       upgrades: UpgradesData,
       catalog: Map[UpgradeType, UpgradeDefinition]
   ): Long =
     ownedBonuses(upgrades, catalog)
-      .collect { case UpgradeBonus.StorageCapacity("protein", amount) =>
+      .collect { case UpgradeBonus.StorageCapacity(`resource`, amount) =>
         BigInt(amount)
       }
       .sum

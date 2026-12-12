@@ -107,7 +107,7 @@ object ChamberBonuses {
       paidLevels(nest, ChamberType.Queen)
     )
     RepleteProgression.reconcile(
-      reconcileProteinCapacity(
+      reconcileResearchStorage(
         data.copy(
           basicResources = resources.copy(
             sugar = resources.sugar.copy(maxAmount = capacity(base.sugar.maxAmount, "sugar")),
@@ -179,7 +179,7 @@ object ChamberBonuses {
   }
 
   def reconcileProteinCapacity(data: AllData): AllData = {
-    val custom = balance.UpgradeBalance.proteinCapacity(data.upgrades)
+    val custom = balance.UpgradeBalance.storageCapacity("protein", data.upgrades)
     if (!data.upgrades(ProteinStorage).unlocked && custom == 0L) data
     else {
       val base = total(BasicResources.initial.protein.maxAmount, custom, 1)
@@ -193,6 +193,33 @@ object ChamberBonuses {
         else base
       data.modify(_.basicResources.protein.maxAmount).setTo(capacity)
     }
+  }
+
+  def reconcileResearchStorage(data: AllData): AllData = {
+    def capacity(resource: String, current: Long, initial: Long): Long = {
+      val bonus = balance.UpgradeBalance.storageCapacity(resource, data.upgrades)
+      if (bonus == 0L) current
+      else total(total(initial, storageCapacity(data.nestAttributes, resource), 1), bonus, 1)
+    }
+    val resources = data.basicResources
+    val base = BasicResources.initial
+    reconcileProteinCapacity(
+      data.copy(basicResources =
+        resources.copy(
+          sugar = resources.sugar
+            .copy(maxAmount = capacity("sugar", resources.sugar.maxAmount, base.sugar.maxAmount)),
+          resin = resources.resin
+            .copy(maxAmount = capacity("resin", resources.resin.maxAmount, base.resin.maxAmount)),
+          tunnelingSpace = resources.tunnelingSpace.copy(maxAmount =
+            capacity(
+              "tunnelingSpace",
+              resources.tunnelingSpace.maxAmount,
+              base.tunnelingSpace.maxAmount
+            )
+          )
+        )
+      )
+    )
   }
 
   private def addLevel(

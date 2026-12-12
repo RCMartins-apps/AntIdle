@@ -91,6 +91,14 @@ the previous result is marked out of date.
 Each run uses an isolated simulator process and temporary inputs and checkpoints.
 **Cancel comparison** stops the run. To compare the other catalog, open its editor.
 
+### Research storage
+
+**Storage capacity** supports Sugar, Protein, Water, Resin and Tunneling Space.
+The amount is displayed in game units. Owned bonuses add to the capacity from
+Colony Base, chambers and, for water, living repletes. The game rebuilds
+those capacities from research ownership when loading a save. Founding
+resets research ownership and its added capacity.
+
 ### Canonical upgrade catalog
 
 The JSON file contains every upgrade's price, title, help, prerequisites and

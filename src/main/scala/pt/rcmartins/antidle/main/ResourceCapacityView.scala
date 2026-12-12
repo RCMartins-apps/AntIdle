@@ -16,7 +16,9 @@ private[main] object ResourceCapacityView {
         case "sugar" => (data.basicResources.sugar.maxAmount, true)
         case "protein" =>
           (data.basicResources.protein.maxAmount, data.upgrades(ProteinStorage).unlocked)
-        case "water" => (data.basicResources.water.maxAmount, true)
+        case "water"          => (data.basicResources.water.maxAmount, true)
+        case "resin"          => (data.basicResources.resin.maxAmount, true)
+        case "tunnelingSpace" => (data.basicResources.tunnelingSpace.maxAmount, true)
       }
       val chambers = if (bonuses) {
         ChamberBonuses.storageByChamber(data.nestAttributes, resource).map { case (kind, amount) =>
@@ -29,9 +31,8 @@ private[main] object ResourceCapacityView {
       val research = Option.when(resource == "protein" && bonuses)(
         "Protein Storage research" -> ChamberBonuses.ProteinStorageResearchCapacity
       )
-      val customResearch = Option.when(resource == "protein")(
-        "Workshop research" -> UpgradeBalance.proteinCapacity(data.upgrades)
-      )
+      val customResearch =
+        List("Workshop research" -> UpgradeBalance.storageCapacity(resource, data.upgrades))
       var remaining = limit
       val sources = (research.toList ++ customResearch ++ chambers ++ repletes).flatMap {
         case (label, amount) =>
@@ -42,12 +43,13 @@ private[main] object ResourceCapacityView {
       ("Base capacity" -> remaining) :: sources
     }.distinct
 
+    val label = if (resource == "tunnelingSpace") "Tunneling space" else resource.capitalize
     div(
       className := "resource-capacity-details",
       div(
         className := "fw-semibold",
-        ResourceIcons.forLabel(resource).map(ResourceIcons.icon),
-        s"${resource.capitalize} capacity"
+        ResourceIcons.forLabel(label).map(ResourceIcons.icon),
+        s"$label capacity"
       ),
       children <-- rows.map(_.map { case (label, amount) =>
         div(

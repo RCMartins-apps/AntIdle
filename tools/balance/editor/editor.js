@@ -500,12 +500,23 @@ function renderForm() {
         control.step = 1 / scale;
         control.required = true;
       }
+      const targetIcon = value => choices.find(choice => choice.value === value)?.icon ??
+        (spec.key === 'resource' ? icons[value] : undefined);
+      const hasIcon = spec.key === 'resource' || choices.some(choice => choice.icon);
+      const icon = hasIcon ? element('span') : null;
+      const updateIcon = value => {
+        if (!icon) return;
+        const graphic = targetIcon(value);
+        icon.replaceChildren(...(graphic ? [workshopResourceIcon(graphic)] : []));
+      };
+      updateIcon(effect[spec.key]);
       control.addEventListener(choices.length ? 'change' : 'input', event => {
         if (!control.validity.valid) return;
         effect[spec.key] = choices.length ? control.value : Math.round(control.valueAsNumber * scale);
+        updateIcon(control.value);
         touch(event);
       });
-      controls.append(field(spec.label, control));
+      controls.append(field(spec.label, control, false, icon));
     }
     const remove = element('button', '×', 'remove-bonus');
     remove.setAttribute('aria-label', `Remove bonus ${index + 1}`);
