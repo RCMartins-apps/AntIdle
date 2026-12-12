@@ -17,6 +17,21 @@ class BroodPipelineSuite extends FunSuite {
     assert(balance.ColonyBase.checked(base.copy(earlyLayingTicks = 0L).toJson).isLeft)
   }
 
+  test("draft intervals apply to new workers and scouts without restarting a saved cooldown") {
+    val draft = balance.ColonyBase.current.copy(earlyLayingTicks = 13L, standardLayingTicks = 37L)
+    val nest = normal.nestAttributes
+    val ready = normal.copy(nestAttributes =
+      nest.copy(chambers = nest.chambers.copy(nurseryChamber = Chamber.NurseryChamber(1)))
+    )
+    val laid = balance.ColonyBase.withDraft(draft) {
+      assertEquals(BroodProgression.lay(fresh).ants.layingCooldown, 13L)
+      assertEquals(BroodProgression.lay(ready).ants.layingCooldown, 37L)
+      ScoutProgression.lay(ready)
+    }
+    assertEquals(laid.ants.layingCooldown, 37L)
+    assertEquals(load(laid).ants.layingCooldown, 37L)
+  }
+
   def fresh: AllData = AllData.initial
     .copy(world = AllData.initial.world.copy(saveSeed = 123L, currentTick = 0L, targetTick = 0L))
     .giveResources(sugar = 1000 * u)

@@ -123,6 +123,13 @@ object ColonyBase {
 
   def current: Definition = scenario.getOrElse(embedded)
 
+  private[game] def withDraft[A](draft: Definition)(run: => A): A = {
+    val previous = scenario
+    scenario = Some(draft)
+    try run
+    finally scenario = previous
+  }
+
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "A colony base scenario catalog is already active")
     scenario = Some(
