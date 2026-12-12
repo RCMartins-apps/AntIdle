@@ -45,6 +45,7 @@ def check_chambers(page, width, url):
             expect(icon.locator("..")).to_have_text("+10 colony slots")
             nest = page.locator('.mobile-bottom-nav [data-destination="nest"] svg path')
             expect(icon.locator("path")).to_have_attribute("d", nest.first.get_attribute("d"))
+            panel.locator(".action-result").evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
             panel.locator(".action-result").screenshot(path=f"/tmp/346-bonus-{width}.png")
         else:
             expect(icon).to_have_count(0)
