@@ -21,7 +21,16 @@ class PopulationBalanceSuite extends FunSuite {
     PopulationBalance.withScenario(edited.toJson) {
       val colony = AllData.initial.giveResources(sugar = 200L * u, protein = 10L * u)
       assertEquals(BroodProgression.eggCost(colony.ants), 7L * u)
-      assertEquals(ScoutProgression.eggCost.protein, 3L * u)
+      val paid = BroodProgression.lay(colony)
+      assertEquals(paid.basicResources.sugar.amount, colony.basicResources.sugar.amount - 7L * u)
+      val nest = colony.nestAttributes
+      val chamber = pt.rcmartins.antidle.model.Chamber.NurseryChamber(1)
+      val ready = colony.copy(
+        ants = colony.ants.copy(standardWorkersUnlocked = true),
+        nestAttributes = nest.copy(chambers = nest.chambers.copy(nurseryChamber = chamber))
+      )
+      val scout = ScoutProgression.lay(ready)
+      assertEquals(scout.basicResources.protein.amount, ready.basicResources.protein.amount - 3L * u)
       assertEquals(PopulationBalance.development("scout"), original)
     }
   }
