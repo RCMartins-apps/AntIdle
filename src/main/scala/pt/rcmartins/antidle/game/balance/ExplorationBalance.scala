@@ -176,10 +176,10 @@ object ExplorationBalance {
       val routes = layout.flatMap(_.routes)
       val stockRoutes = stock.flatMap(_.routes).toSet
       val rules = definition.scouts
-      if (!definition.relocation.valid)
-        Left("Invalid aphid relocation count, crew, sugar or duration.")
-      else if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
+      if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
         Left("Scout crew must be between 1 and 3, with minimum no greater than maximum.")
+      else if (!definition.relocation.valid)
+        Left("Invalid aphid relocation count, crew, sugar or duration.")
       else if (
         trail.minWorkers < 1 || trail.maxWorkers > 50 || trail.minWorkers > trail.maxWorkers || trail.step < 1 || trail.step > 50 || (trail.maxWorkers - trail.minWorkers) % trail.step != 0
       )
