@@ -9,6 +9,14 @@ import pt.rcmartins.antidle.game.saves.AllDataForSave
 import zio.json._
 
 class BroodPipelineSuite extends FunSuite {
+  test("laying duration rounds up once after stacking research and chamber speed") {
+    assertEquals(BroodProgression.effectiveInterval(100L, 25L, 100L), 80L)
+    assertEquals(BroodProgression.effectiveInterval(26L, 25L, 90L), 19L)
+    assertEquals(BroodProgression.effectiveInterval(1L, 100L, 1L), 1L)
+    val base = balance.ColonyBase.current
+    assert(balance.ColonyBase.checked(base.copy(earlyLayingTicks = 0L).toJson).isLeft)
+  }
+
   def fresh: AllData = AllData.initial
     .copy(world = AllData.initial.world.copy(saveSeed = 123L, currentTick = 0L, targetTick = 0L))
     .giveResources(sugar = 1000 * u)

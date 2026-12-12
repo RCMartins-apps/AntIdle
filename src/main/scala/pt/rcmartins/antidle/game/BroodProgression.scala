@@ -47,9 +47,18 @@ object BroodProgression {
       nest: NestAttributes,
       upgrades: UpgradesData = UpgradesData.initial
   ): Long = {
-    val base = (if (ants.standardWorkersUnlocked) 20L else 5L) * TicksPerSecond
-    val percent = balance.UpgradeBalance.layingTimePercent(upgrades)
-    val denominator = 100L + ChamberBonuses.layingSpeed(nest)
+    val rules = balance.ColonyBase.current
+    val base =
+      if (ants.standardWorkersUnlocked) rules.standardLayingTicks else rules.earlyLayingTicks
+    effectiveInterval(
+      base,
+      ChamberBonuses.layingSpeed(nest),
+      balance.UpgradeBalance.layingTimePercent(upgrades)
+    )
+  }
+
+  def effectiveInterval(base: Long, speed: Long, percent: Long): Long = {
+    val denominator = 100L + speed
     (base * percent + denominator - 1L) / denominator
   }
 

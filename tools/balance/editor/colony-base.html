@@ -29,6 +29,16 @@
         <h2>Base bonuses</h2>
         <div id="base-bonuses" class="chamber-bonus-list"></div>
       </section>
+      <details id="laying-panel">
+        <summary>Queen laying interval</summary>
+        <div id="laying" class="chamber-bonus-list"></div>
+        <div class="fields">
+          <label>Sample chamber speed (%)<input form="sample-only" type="number" min="0" max="100000" required value="25" id="sample-speed"></label>
+          <label>Research time reduction (%)<input form="sample-only" type="number" min="0" max="99" required value="0" id="sample-research"></label>
+        </div>
+        <button type="button" id="preview-laying">Preview intervals</button>
+        <output id="laying-result" aria-live="polite"></output>
+      </details>
       <section>
         <h2>Jobs</h2>
         <h3>Sugar Collector</h3>
