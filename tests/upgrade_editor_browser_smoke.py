@@ -415,7 +415,7 @@ def check_explore(browser, origin, catalog_path, output):
         page.get_by_label('Base efficiency (%)').fill('80')
         page.get_by_label('Supply scaling (%)').fill('50')
         page.get_by_role('button', name='Preview trail').click()
-        crew = page.get_by_label('Trail workers', exact=True)
+        crew = page.get_by_role('combobox', name='Trail workers', exact=True)
         expect(crew).to_be_visible(timeout=20000)
         crew.select_option('10')
         expect(page.locator('#trail-rates')).to_contain_text('2 guides')
