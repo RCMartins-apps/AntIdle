@@ -137,6 +137,12 @@ object PopulationBalance {
   def adult(kind: String): Caste =
     current(if (kind == "emergency-small") "small" else kind)
 
+  private[game] def withScenario[A](json: String)(run: => A): A = {
+    useScenarioCatalog(json)
+    try run
+    finally scenario = None
+  }
+
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "A population scenario catalog is already active")
     scenario = Some(

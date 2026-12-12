@@ -80,7 +80,10 @@ const royalEditor = {
     preview.replaceChildren('Full staffing · ' + ticks / this.metadata.ticksPerSecond + 's · Total');
     for (const resource of ['Sugar', 'Protein', 'Water']) {
       const amount = stages.reduce((sum, stage) => sum + r[stage] * r[stage + resource], r['start' + resource]);
-      preview.append(' ', workshopResourceIcon(this.metadata.icons[resource.toLowerCase()]), ' ' + amount / this.metadata.unit);
+      const pair = document.createElement('span');
+      pair.style.whiteSpace = 'nowrap';
+      pair.append(workshopResourceIcon(this.metadata.icons[resource.toLowerCase()]), ' ' + amount / this.metadata.unit);
+      preview.append(' ', pair);
     }
   },
 };
