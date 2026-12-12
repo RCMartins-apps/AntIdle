@@ -52,7 +52,8 @@ case class AllDataForSave(
         } else nestAttributes,
         unlocks = unlocks,
         upgrades = toUpgrades,
-        exploration = pt.rcmartins.antidle.game.ExplorationMap.reconcileReveals(exploration),
+        exploration = pt.rcmartins.antidle.game.ExplorationMap
+          .reconcileReveals(pt.rcmartins.antidle.game.DiscoveryProgression.restore(exploration)),
         statistics = statistics,
         events = events.filter(_.map(_.text) == messages).getOrElse(messages.map(EventLog.legacy)),
       )
@@ -135,7 +136,7 @@ object AllDataForSave {
           }
           .sortBy(_.name)
       ),
-      exploration = allData.exploration,
+      exploration = pt.rcmartins.antidle.game.DiscoveryProgression.remember(allData.exploration),
       statistics = allData.statistics,
       messages = allData.messages,
       events = Option.when(allData.events.nonEmpty)(allData.events),

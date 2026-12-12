@@ -59,6 +59,7 @@ object BalanceMain {
       ticksPerSecond: Int,
       generated: List[pt.rcmartins.antidle.game.balance.OuterRings.Tile],
       scoutPreview: Map[String, List[List[Long]]],
+      gates: List[ExplorationBalance.Gate],
       discoveries: Map[String, String],
       icons: Map[String, UpgradeTuning.CostIcon]
   )
@@ -228,7 +229,8 @@ object BalanceMain {
                     )
                 }
               }.toMap,
-              pt.rcmartins.antidle.game.DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
+              definition.discoveries,
+              definition.discoveries.map(d => d.id -> d.title).toMap,
               UpgradeTuning.costIcons
             ).toJson
           )
@@ -270,7 +272,9 @@ object BalanceMain {
       }
       return
     }
-    if (args.sameElements(Array("--upgrade-catalog"))) {
+    if (args.headOption.contains("--upgrade-catalog")) {
+      if (args.length == 2)
+        ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(1), "utf8").asInstanceOf[String])
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       UpgradeTuning.checkedCatalog(candidate) match {
         case Right(catalog) => println(catalog.toJson)
@@ -285,14 +289,14 @@ object BalanceMain {
       "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json [exploration.json [population.json]]]] or --upgrade-catalog"
     )
     // The comparison runner launches one fresh engine process per catalog set.
+    if (args.length >= 6)
+      ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(5), "utf8").asInstanceOf[String])
     if (args.length >= 4) {
       UpgradeBalance.useScenarioCatalog(fs.readFileSync(args(2), "utf8").asInstanceOf[String])
       ChamberPricing.useScenarioCatalog(fs.readFileSync(args(3), "utf8").asInstanceOf[String])
     }
     if (args.length >= 5)
       ColonyBase.useScenarioCatalog(fs.readFileSync(args(4), "utf8").asInstanceOf[String])
-    if (args.length >= 6)
-      ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(5), "utf8").asInstanceOf[String])
     if (args.length == 7)
       PopulationBalance.useScenarioCatalog(fs.readFileSync(args(6), "utf8").asInstanceOf[String])
     val config = fs

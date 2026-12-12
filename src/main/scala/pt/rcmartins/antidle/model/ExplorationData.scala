@@ -18,6 +18,7 @@ case class ExplorationData(
     collectionTrails: List[CollectionTrail] = Nil,
     territory: Territory = Territory(),
     surveyOrder: Option[SurveyOrder] = None,
+    earnedDiscoveries: Option[Set[String]] = None,
     generatedTiles: List[pt.rcmartins.antidle.game.balance.OuterRings.Tile] = Nil,
     revealedHexIds: Option[Set[String]] = None,
 )
