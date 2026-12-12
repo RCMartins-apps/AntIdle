@@ -30,7 +30,10 @@ class PopulationBalanceSuite extends FunSuite {
         nestAttributes = nest.copy(chambers = nest.chambers.copy(nurseryChamber = chamber))
       )
       val scout = ScoutProgression.lay(ready)
-      assertEquals(scout.basicResources.protein.amount, ready.basicResources.protein.amount - 3L * u)
+      assertEquals(
+        scout.basicResources.protein.amount,
+        ready.basicResources.protein.amount - 3L * u
+      )
       assertEquals(PopulationBalance.development("scout"), original)
     }
   }
