@@ -96,6 +96,14 @@ gate. Existing collection routes can be moved between sites. The game retains
 revealed hex IDs and the destination of a new reveal mission across layout edits.
 Keep shipped IDs because missions and discoveries depend on them.
 
+To add a reusable route, open **Explore → Map layout → Reusable collection
+routes**, select **Create a route**, and fill in the cargo, deposit, crew,
+supplies and optional discovery requirement. **Add route** also attaches it
+to the selected hex. Select the saved route from another hex and choose
+**Attach to this hex** to give it an independent deposit. Custom route and
+hex IDs identify depleted deposits and in-flight hauls, so keep those IDs
+stable when tuning a live colony. An in-flight haul keeps its reserved cargo.
+
 Discovery thresholds, initial reveal time and raid balance remain engine-defined.
 Existing saves preserve discovery counts,
 Knowledge already awarded and cumulative deposit depletion. Changing a deposit

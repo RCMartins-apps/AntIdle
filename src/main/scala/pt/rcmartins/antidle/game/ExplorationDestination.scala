@@ -17,7 +17,8 @@ sealed abstract class ExplorationDestination(
     baseWaterReward: Long = 0L,
     baseResinReward: Long = 0L,
 ) {
-  private def tuning = pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes.get(ExplorationDestination.templateId(id))
+  private def tuning = pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes
+    .get(ExplorationDestination.templateId(id))
 
   def minimumWorkers: Long = tuning.flatMap(_.minimumWorkers).fold(baseMinimumWorkers)(_.toLong * u)
   def scouts: Long = tuning.flatMap(_.minimumScouts).fold(baseScouts)(_.toLong * u)
@@ -208,7 +209,7 @@ object ExplorationDestination {
 
   def templateId(id: String): String = id.split("~", 2).last
 
-  private final class PlacedRoute(id: String, fallback: Option[ExplorationDestination])
+  final private class PlacedRoute(id: String, fallback: Option[ExplorationDestination])
       extends ExplorationDestination(
         id,
         fallback.map(_.name).getOrElse("site"),
@@ -225,12 +226,17 @@ object ExplorationDestination {
       ) {
     override def actionName: String =
       fallback.map(_.actionName).getOrElse(s"Collect ${ExplorationHelper.resource(this)}")
+
   }
 
   def all: List[ExplorationDestination] =
-    stock ++ ExplorationMap.allSites.iterator.flatMap(_.routes).filter(_.contains("~")).map { id =>
-      new PlacedRoute(id, stock.find(_.id == templateId(id)))
-    }.toList
+    stock ++ ExplorationMap.allSites.iterator
+      .flatMap(_.routes)
+      .filter(_.contains("~"))
+      .map { id =>
+        new PlacedRoute(id, stock.find(_.id == templateId(id)))
+      }
+      .toList
 
   def forParty(party: ExplorationParty): ExplorationDestination =
     all.find(_.id == party.destination).getOrElse {

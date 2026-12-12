@@ -81,18 +81,29 @@ object ExplorationBalance {
     lazy val hexes: List[Hex] = if (layout.isEmpty) ExplorationMap.stockLayout else layout
 
     // Preserve the original route ID on its primary hex for existing saves.
-    private lazy val primary = ExplorationMap.stockLayout.flatMap(hex =>
-      hex.routes.flatMap { route =>
-        val holders = hexes.filter(_.routes.contains(route))
-        holders.find(_.id == hex.id).orElse(holders.headOption).map(matchHex => route -> matchHex.id)
-      }
-    ).toMap
+    private lazy val primary = ExplorationMap.stockLayout
+      .flatMap(hex =>
+        hex.routes.flatMap { route =>
+          val holders = hexes.filter(_.routes.contains(route))
+          holders
+            .find(_.id == hex.id)
+            .orElse(holders.headOption)
+            .map(matchHex => route -> matchHex.id)
+        }
+      )
+      .toMap
 
     lazy val mapSites: List[(Hex, ExplorationMap.Site)] = hexes.map { hex =>
       hex -> hex.site.copy(routes = hex.routes.map { route =>
         if (primary.get(route).contains(hex.id)) route else s"${hex.id}~$route"
       })
     }
+
+    def depositFor(destination: String): Long =
+      routes
+        .get(pt.rcmartins.antidle.game.ExplorationDestination.templateId(destination))
+        .fold(if (destination == "rival-food-cache") 1500L * u else 0L)(_.deposit)
+
   }
 
   object Definition {
@@ -132,17 +143,26 @@ object ExplorationBalance {
         Left("A collection route can appear only once on the same hex.")
       else if (routes.count(_ == "rival-food-cache") != 1)
         Left("The rival food cache must occur on exactly one hex.")
-      else if (!stockRoutes.subsetOf(routes.toSet) || !routes.filterNot(_ == "rival-food-cache").forall(definition.routes.contains))
+      else if (
+        !stockRoutes.subsetOf(routes.toSet) || !routes
+          .filterNot(_ == "rival-food-cache")
+          .forall(definition.routes.contains)
+      )
         Left("Keep shipped route assignments and select only known collection routes.")
       else if (definition.sites.keySet != ids.toSet)
         Left("Each hex needs search time and Knowledge settings.")
-      else if (!(stockRoutes - "rival-food-cache").subsetOf(definition.routes.keySet) ||
-        definition.routes.contains("rival-food-cache"))
+      else if (
+        !(stockRoutes - "rival-food-cache").subsetOf(definition.routes.keySet) ||
+          definition.routes.contains("rival-food-cache")
+      )
         Left("Preserve shipped safe route definitions.")
-      else if (definition.routes.exists { case (id, route) =>
-        !stockRoutes(id) && (!id.matches("custom-[a-z0-9]+(-[a-z0-9]+)*") || route.cargo.isEmpty ||
-          route.minimumWorkers.isEmpty || route.minimumScouts.isEmpty || route.sugarPerWorker.isEmpty)
-      })
+      else if (
+        definition.routes.exists { case (id, route) =>
+          !stockRoutes(id) && (!id
+            .matches("custom-[a-z0-9]+(-[a-z0-9]+)*") || route.cargo.isEmpty ||
+            route.minimumWorkers.isEmpty || route.minimumScouts.isEmpty || route.sugarPerWorker.isEmpty)
+        }
+      )
         Left("Custom routes need a custom ID, cargo, crew and supply cost.")
       else
         definition.sites.toList

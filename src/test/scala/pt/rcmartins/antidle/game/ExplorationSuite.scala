@@ -64,6 +64,35 @@ class ExplorationSuite extends FunSuite {
     assertEquals(finish(loaded).exploration.revealedHexIds, Some(known + "rotten-log"))
   }
 
+  test("a shared route gives each attached hex its own deposit and keeps stock IDs") {
+    import balance.ExplorationBalance
+    val original = ExplorationBalance.current
+    val id = "custom-water-pool"
+    val route = ExplorationBalance.Route(
+      50L * u,
+      45,
+      Some(ExplorationBalance.RouteCargo("water", 5L * u)),
+      Some(5),
+      Some(0),
+      Some(10L)
+    )
+    val candidate = original.copy(
+      routes = original.routes.updated(id, route),
+      layout = original.hexes.zipWithIndex.map { case (hex, index) =>
+        if (index < 2) hex.copy(routes = hex.routes :+ id) else hex
+      }
+    )
+    val loaded = ExplorationBalance.checked(candidate.toJson).fold(fail(_), identity)
+    val first = loaded.mapSites.head._2.routes.last
+    val second = loaded.mapSites(1)._2.routes.last
+    assertNotEquals(first, second)
+    assertEquals(loaded.mapSites.head._2.routes.head, "woodland-edge")
+    val depleted = ExplorationData(depleted = Map(first -> (50L * u)))
+    assertEquals(ExplorationMap.remaining(depleted, first, loaded), 0L)
+    assertEquals(ExplorationMap.remaining(depleted, second, loaded), 50L * u)
+    assert(ExplorationBalance.checked(candidate.copy(routes = original.routes).toJson).isLeft)
+  }
+
   test("workers cannot scout; unknown sites and invalid crew counts cannot launch") {
     val noScouts = colony.copy(ants = colony.ants.copy(scouts = 0L))
     assertEquals(ExplorationMap.scout(noScouts, "surroundings", 1), noScouts)
