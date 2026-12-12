@@ -25,10 +25,14 @@ function explorationWarning(catalog, metadata) {
     `First-ring studies yield ${reviewAmount(total, metadata.unit)} Knowledge. Research and outpost costs total ${reviewAmount(metadata.knowledgeBudget, metadata.unit)}. Progression may stall.`;
 }
 
-function layoutInput(label, input) {
+function layoutInput(label, input, icon) {
   const wrapper = document.createElement('label');
   wrapper.className = 'field';
-  wrapper.append(label, input);
+  const caption = document.createElement('span');
+  caption.className = 'field-name';
+  if (icon) caption.append(workshopResourceIcon(icon));
+  caption.append(label);
+  wrapper.append(caption, input);
   return wrapper;
 }
 
@@ -69,14 +73,19 @@ function routeEditor(catalog, hex, change, metadata) {
     const gate = document.createElement('select');
     gate.append(new Option('None', ''), ...Object.entries(metadata.discoveries).map(([key, label]) => new Option(label, key)));
     gate.value = route?.requiredDiscovery ?? '';
-    const addNumber = (label, value, min, max, step = 1) => {
+    const addNumber = (label, value, min, max, step = 1, icon) => {
       const input = document.createElement('input');
       Object.assign(input, {type: 'number', value, min, max, step, required: true});
-      fields.append(layoutInput(label, input));
+      fields.append(layoutInput(label, input, icon));
       return input;
     };
     if (!selected || selected.startsWith('custom-')) {
-      fields.append(layoutInput('Route ID', id), layoutInput('Cargo resource', resource), layoutInput('Discovery prerequisite', gate));
+      const caption = layoutInput('Cargo resource', resource, metadata.icons[resource.value]);
+      resource.addEventListener('change', () => {
+        const label = caption.querySelector('.field-name');
+        label.replaceChildren(workshopResourceIcon(metadata.icons[resource.value]), 'Cargo resource');
+      });
+      fields.append(layoutInput('Route ID', id), caption, layoutInput('Discovery prerequisite', gate));
       const unit = metadata.unit;
       const cap = metadata.maxAmount / unit;
       const cargo = addNumber('Cargo per base crew', (route?.cargo?.amount ?? 5 * unit) / unit, 1, cap, 1 / unit);
@@ -84,7 +93,7 @@ function routeEditor(catalog, hex, change, metadata) {
       const time = addNumber('Trip time (s)', route?.collectionSeconds ?? 60, 1, metadata.maxSeconds);
       const workers = addNumber('Minimum workers', route?.minimumWorkers ?? 5, 5, 50, 5);
       const scouts = addNumber('Minimum scouts', route?.minimumScouts ?? 0, 0, 3);
-      const supplies = addNumber('Sugar supplies per worker', route?.sugarPerWorker ?? 10, 0, cap);
+      const supplies = addNumber('Sugar supplies per worker', route?.sugarPerWorker ?? 10, 0, cap, 1, metadata.icons.sugar);
       action(selected ? 'Update route' : 'Add route', () => {
         if (!/^custom-[a-z0-9]+(-[a-z0-9]+)*$/.test(id.value) || (!selected && Object.hasOwn(catalog.routes, id.value))) {
           feedback.textContent = 'Enter a unique route ID beginning with custom-.';
