@@ -68,7 +68,9 @@ object ExplorationMap {
     data.revealedHexIds.getOrElse(stockLayout.take(data.revealedSites).map(_.id).toSet)
 
   def reconcileReveals(data: ExplorationData): ExplorationData =
-    data.copy(revealedHexIds = Some(revealedIds(data)))
+    if (data.revealedSites == 0 && data.revealedHexIds.forall(_.isEmpty))
+      data.copy(revealedHexIds = None)
+    else data.copy(revealedHexIds = Some(revealedIds(data)))
 
   def revealed(data: ExplorationData, id: String): Boolean = revealedIds(data)(id)
 
