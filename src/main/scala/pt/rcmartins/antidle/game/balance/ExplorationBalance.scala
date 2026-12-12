@@ -14,6 +14,21 @@ object ExplorationBalance {
   }
 
   @jsonNoExtraFields
+  case class Hex(
+      id: String,
+      q: Int,
+      r: Int,
+      routes: List[String],
+      beyondWoodland: Boolean = false
+  ) {
+    def site: ExplorationMap.Site = ExplorationMap.Site(id, routes, q, r)
+  }
+
+  object Hex {
+    implicit val codec: JsonCodec[Hex] = DeriveJsonCodec.gen[Hex]
+  }
+
+  @jsonNoExtraFields
   case class Route(
       deposit: Long,
       collectionSeconds: Int,
@@ -58,7 +73,27 @@ object ExplorationBalance {
   }
 
   @jsonNoExtraFields
-  case class Definition(sites: Map[String, Site], routes: Map[String, Route])
+  case class Definition(
+      sites: Map[String, Site],
+      routes: Map[String, Route],
+      layout: List[Hex] = Nil
+  ) {
+    lazy val hexes: List[Hex] = if (layout.isEmpty) ExplorationMap.stockLayout else layout
+
+    // Preserve the original route ID on its primary hex for existing saves.
+    private lazy val primary = ExplorationMap.stockLayout.flatMap(hex =>
+      hex.routes.flatMap { route =>
+        val holders = hexes.filter(_.routes.contains(route))
+        holders.find(_.id == hex.id).orElse(holders.headOption).map(matchHex => route -> matchHex.id)
+      }
+    ).toMap
+
+    lazy val mapSites: List[(Hex, ExplorationMap.Site)] = hexes.map { hex =>
+      hex -> hex.site.copy(routes = hex.routes.map { route =>
+        if (primary.get(route).contains(hex.id)) route else s"${hex.id}~$route"
+      })
+    }
+  }
 
   object Definition {
     implicit val codec: JsonCodec[Definition] = DeriveJsonCodec.gen[Definition]
@@ -72,11 +107,43 @@ object ExplorationBalance {
 
   def checked(json: String): Either[String, Definition] =
     json.fromJson[Definition].flatMap { definition =>
-      val sites = ExplorationMap.allSites
-      if (definition.sites.keySet != sites.map(_.id).toSet)
-        Left("Explore settings must contain exactly the existing map sites.")
-      else if (definition.routes.keySet != sites.flatMap(editableRoutes).toSet)
-        Left("Explore settings must contain exactly the existing collection routes.")
+      val layout = definition.hexes
+      val stock = ExplorationMap.stockLayout
+      val ids = layout.map(_.id)
+      val coordinates = layout.map(hex => (hex.q, hex.r))
+      val routes = layout.flatMap(_.routes)
+      val stockRoutes = stock.flatMap(_.routes).toSet
+      if (
+        ids.distinct.size != ids.size || ids
+          .exists(id => !id.matches("[a-z][a-z0-9-]{0,62}") || id == "surroundings")
+      )
+        Left("Map hex IDs must be unique stable slugs.")
+      else if (coordinates.distinct.size != coordinates.size || coordinates.contains((0, 0)))
+        Left("Map coordinates must be unique and may not occupy the Nest.")
+      else if (
+        layout.exists(hex =>
+          hex.site.distance > 20 || hex.q < -20 || hex.q > 20 || hex.r < -20 || hex.r > 20
+        )
+      )
+        Left("Map coordinates must be within 20 rings of the Nest.")
+      else if (!stock.forall(hex => ids.contains(hex.id)))
+        Left("Keep shipped hex IDs because existing saves and discoveries use them.")
+      else if (layout.exists(hex => hex.routes.distinct.size != hex.routes.size))
+        Left("A collection route can appear only once on the same hex.")
+      else if (routes.count(_ == "rival-food-cache") != 1)
+        Left("The rival food cache must occur on exactly one hex.")
+      else if (!stockRoutes.subsetOf(routes.toSet) || !routes.filterNot(_ == "rival-food-cache").forall(definition.routes.contains))
+        Left("Keep shipped route assignments and select only known collection routes.")
+      else if (definition.sites.keySet != ids.toSet)
+        Left("Each hex needs search time and Knowledge settings.")
+      else if (!(stockRoutes - "rival-food-cache").subsetOf(definition.routes.keySet) ||
+        definition.routes.contains("rival-food-cache"))
+        Left("Preserve shipped safe route definitions.")
+      else if (definition.routes.exists { case (id, route) =>
+        !stockRoutes(id) && (!id.matches("custom-[a-z0-9]+(-[a-z0-9]+)*") || route.cargo.isEmpty ||
+          route.minimumWorkers.isEmpty || route.minimumScouts.isEmpty || route.sugarPerWorker.isEmpty)
+      })
+        Left("Custom routes need a custom ID, cargo, crew and supply cost.")
       else
         definition.sites.toList
           .sortBy(_._1)

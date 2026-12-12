@@ -298,6 +298,27 @@ def check_explore(browser, origin, catalog_path, output):
         page.get_by_label('Site', exact=True).select_option('aphid-thicket')
         expect(page.get_by_label('Finite Knowledge')).to_have_value('800')
         expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_count(0)
+        page.get_by_text('Map layout', exact=True).click()
+        page.get_by_label('q coordinate').fill('2')
+        page.get_by_label('r coordinate').fill('-1')
+        page.get_by_label('New hex ID').fill('custom-water-hex')
+        page.get_by_label('Unlock gate').select_option('outer')
+        page.get_by_role('button', name='Add hex', exact=True).click()
+        expect(page.get_by_label('Site', exact=True)).to_have_value('custom-water-hex')
+        page.get_by_label('Finite Knowledge').fill('25')
+        page.get_by_role('button', name='Move scavenge-water here', exact=True).click()
+        expect(page.get_by_text('Assigned routes: scavenge-water')).to_be_visible()
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('custom-water-hex')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        page.get_by_label('Site', exact=True).select_option('custom-water-hex')
+        expect(page.get_by_label('Finite Knowledge')).to_have_value('25')
+        saved_hex = next(hex_record for hex_record in json.loads(catalog_path.read_text())['layout']
+                         if hex_record['id'] == 'custom-water-hex')
+        assert saved_hex == {'id': 'custom-water-hex', 'q': 2, 'r': -1,
+                             'routes': ['scavenge-water'], 'beyondWoodland': True}
     finally:
         page.close()
 

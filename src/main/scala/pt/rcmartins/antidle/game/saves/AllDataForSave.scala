@@ -51,7 +51,7 @@ case class AllDataForSave(
       } else nestAttributes,
       unlocks = unlocks,
       upgrades = toUpgrades,
-      exploration = exploration,
+      exploration = pt.rcmartins.antidle.game.ExplorationMap.reconcileReveals(exploration),
       statistics = statistics,
       events = events.filter(_.map(_.text) == messages).getOrElse(messages.map(EventLog.legacy)),
     )

@@ -17,7 +17,7 @@ sealed abstract class ExplorationDestination(
     baseWaterReward: Long = 0L,
     baseResinReward: Long = 0L,
 ) {
-  private def tuning = pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes.get(id)
+  private def tuning = pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes.get(ExplorationDestination.templateId(id))
 
   def minimumWorkers: Long = tuning.flatMap(_.minimumWorkers).fold(baseMinimumWorkers)(_.toLong * u)
   def scouts: Long = tuning.flatMap(_.minimumScouts).fold(baseScouts)(_.toLong * u)
@@ -39,7 +39,7 @@ sealed abstract class ExplorationDestination(
     tuning
       .fold(baseDuration)(_.collectionSeconds.toLong * TicksPerSecond)
 
-  def actionName: String = id match {
+  def actionName: String = ExplorationDestination.templateId(id) match {
     case "woodland-edge"  => "Collect Insects"
     case "rotten-log"     => "Collect Protein"
     case "nectar-meadow"  => "Collect Nectar"
@@ -193,7 +193,7 @@ object ExplorationDestination {
     override def actionName: String = "Raid Site"
   }
 
-  lazy val all: List[ExplorationDestination] = List(
+  lazy val stock: List[ExplorationDestination] = List(
     Surroundings,
     WoodlandEdge,
     RottenLog,
@@ -206,7 +206,37 @@ object ExplorationDestination {
     CollectResin
   )
 
+  def templateId(id: String): String = id.split("~", 2).last
+
+  private final class PlacedRoute(id: String, fallback: Option[ExplorationDestination])
+      extends ExplorationDestination(
+        id,
+        fallback.map(_.name).getOrElse("site"),
+        fallback.map(_.duration).getOrElse(ExplorationTimeTicks),
+        fallback.map(_.sugarPerWorker).getOrElse(0L),
+        fallback.map(_.minimumWorkers).getOrElse(5L * u),
+        fallback.map(_.scouts).getOrElse(0L),
+        fallback.map(_.carcassSize).getOrElse(0),
+        fallback.map(_.sugarReward).getOrElse(0L),
+        fallback.map(_.proteinReward).getOrElse(0L),
+        fallback.flatMap(_.requiredDiscovery),
+        fallback.map(_.waterReward).getOrElse(0L),
+        fallback.map(_.resinReward).getOrElse(0L)
+      ) {
+    override def actionName: String =
+      fallback.map(_.actionName).getOrElse(s"Collect ${ExplorationHelper.resource(this)}")
+  }
+
+  def all: List[ExplorationDestination] =
+    stock ++ ExplorationMap.allSites.iterator.flatMap(_.routes).filter(_.contains("~")).map { id =>
+      new PlacedRoute(id, stock.find(_.id == templateId(id)))
+    }.toList
+
   def forParty(party: ExplorationParty): ExplorationDestination =
-    all.find(_.id == party.destination).getOrElse(Surroundings)
+    all.find(_.id == party.destination).getOrElse {
+      if (party.destination.contains("~"))
+        new PlacedRoute(party.destination, stock.find(_.id == templateId(party.destination)))
+      else Surroundings
+    }
 
 }
