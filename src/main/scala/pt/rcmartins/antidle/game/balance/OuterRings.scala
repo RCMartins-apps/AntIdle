@@ -93,7 +93,7 @@ object OuterRings {
   def applyTo(base: Definition, tiles: List[Tile]): Definition = {
     if (tiles.isEmpty) return base
     require(tiles.size <= 1254 && tiles.distinctBy(_.id).size == tiles.size)
-    val hexes = tiles.map { t =>
+    val original = tiles.map { t =>
       val h = Hex(t.id, t.q, t.r, List(t.id), beyondWoodland = true)
       require(
         resources.contains(
@@ -103,11 +103,26 @@ object OuterRings {
       )
       h
     }
-    val occupied = tiles.map(t => (t.q, t.r)).toSet
-    require(
-      !base.hexes.exists(h => occupied((h.q, h.r))),
-      "Saved generated tile overlaps an authored hex"
-    )
+    // A later authored site wins its position. Move only the conflicting
+    // saved tile, keeping the original ID for parties, surveys and deposits.
+    val authored = base.hexes.map(h => (h.q, h.r)).toSet
+    val used = authored ++ tiles.map(t => (t.q, t.r))
+    val free = (for {
+      q <- -20 to 20
+      r <- -20 to 20
+      if !used((q, r)) && (q + r).abs <= 20 && List(q.abs, r.abs, (q + r).abs).max >= 2
+    } yield (q, r)).toList
+    var remaining = free
+    val hexes = original.map { h =>
+      if (!authored((h.q, h.r))) h
+      else {
+        val (q, r) = remaining.minBy { case (x, y) =>
+          List((x - h.q).abs, (y - h.r).abs, (x + y - h.q - h.r).abs).max
+        }
+        remaining = remaining.filterNot(_ == (q, r))
+        h.copy(q = q, r = r)
+      }
+    }
     base.copy(
       layout = base.hexes ++ hexes,
       sites = base.sites ++ tiles.map(t => t.id -> Site(Some(180), t.knowledge * u)),

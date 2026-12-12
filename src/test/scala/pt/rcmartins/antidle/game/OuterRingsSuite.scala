@@ -31,6 +31,13 @@ class OuterRingsSuite extends munit.FunSuite {
     val tiles = sample(3)
     val d = pt.rcmartins.antidle.model.ExplorationData(generatedTiles = tiles)
     val saved = d.toJson.fromJson[pt.rcmartins.antidle.model.ExplorationData].toOption.get
+    val first = tiles.head
+    val added = ExplorationBalance.Hex("later", first.q, first.r, Nil)
+    val shifted = applyTo(base.copy(layout = base.hexes :+ added), tiles)
+    val moved = shifted.hexes.find(_.id == first.id).get
+    assertNotEquals((moved.q, moved.r), (first.q, first.r))
+    assertEquals(shifted.routes(first.id).deposit, first.deposit * Constants.u)
+    assertEquals(shifted.hexes.map(h => (h.q, h.r)).distinct.size, shifted.hexes.size)
     ExplorationBalance.duringLoad(saved.generatedTiles) {
       val tile = tiles.head
       val route = ExplorationDestination.all.find(_.id == tile.id + "~" + tile.id).get

@@ -14,3 +14,4 @@ never provide unique discoveries, and each has a separate collection route.
 Saves keep sampled coordinates, resources and quantities. A new seed,
 different weights or removing generation will not reroll an existing colony.
 Older saves retain their authored map. Founding creates a fresh layout.
+If an author later occupies a saved coordinate, its generated tile moves to the nearest vacant outer coordinate while retaining its ID, contents and active destinations.
