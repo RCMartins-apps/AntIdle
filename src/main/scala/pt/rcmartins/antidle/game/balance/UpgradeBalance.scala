@@ -95,6 +95,16 @@ object UpgradeBonus {
 
   }
 
+  @jsonHint("layingTimeReduction")
+  case class LayingTimeReduction(percent: Int) extends UpgradeBonus {
+    def description: String = s"−$percent% laying time for new worker and scout eggs."
+  }
+
+  @jsonHint("broodNurseCare")
+  case class BroodNurseCare(percent: Int) extends UpgradeBonus {
+    def description: String = s"+$percent% Brood Nurse care."
+  }
+
   @jsonHint("layingSpeedPercent")
   case class LayingSpeedPercent(percent: Int) extends UpgradeBonus {
     def description: String = s"+$percent% laying speed per added level"
@@ -123,6 +133,16 @@ object UpgradeDefinition {
 /** Apply catalog data using the stable upgrade IDs stored in saves. */
 object UpgradeBalance {
   def apply(upgrade: UpgradeType): UpgradeDefinition = definitions(upgrade)
+
+  def layingTimePercent(upgrades: UpgradesData): Long =
+    (100L - ownedBonuses(upgrades, definitions).collect {
+      case UpgradeBonus.LayingTimeReduction(percent) => percent.toLong
+    }.sum).max(1L)
+
+  def broodNurseCarePercent(upgrades: UpgradesData): Long =
+    100L + ownedBonuses(upgrades, definitions).collect {
+      case UpgradeBonus.BroodNurseCare(percent) => percent.toLong
+    }.sum
 
   private lazy val embedded: Map[UpgradeType, UpgradeDefinition] =
     UpgradeTuning

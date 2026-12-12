@@ -46,6 +46,16 @@ The editor checks for unknown references and dependency cycles before saving.
 in the current editor build.
 **Revert edits** resets unsaved changes to the last loaded or saved values.
 
+### Brood pacing research
+
+**Queen laying time reduction** subtracts percentage points from the base
+interval, down to 1% of its original duration, before chamber speed applies.
+A cooldown already in progress keeps its scheduled end. **Brood Nurse care**
+adds percentages to the baseline care contribution on future ticks. Existing
+brood keeps accumulated care. Queen’s Rhythm and Nurse Training use these
+entries in the stock catalog. Carry the corresponding entries forward when
+rebuilding with a pre-change custom catalog.
+
 ### Population balance
 
 In **Colony Workshop → Population**, select a caste. Ordinary brood exposes

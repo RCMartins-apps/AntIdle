@@ -63,6 +63,16 @@ object UpgradeTuning {
 
   private val bonusKinds = List(
     BonusKind(
+      "layingTimeReduction",
+      "Queen laying time reduction",
+      List(BonusField("percent", "Reduction (%)", Json.Num(20), min = 1, max = 99))
+    ),
+    BonusKind(
+      "broodNurseCare",
+      "Brood Nurse care",
+      List(BonusField("percent", "Bonus (%)", Json.Num(50), min = 1, max = 100))
+    ),
+    BonusKind(
       "productionPercent",
       "Production bonus",
       List(
