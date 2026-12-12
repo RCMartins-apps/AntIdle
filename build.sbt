@@ -53,6 +53,7 @@ lazy val root =
              |  lazy val json: String = decode(${chunks("upgrades.json")})
              |  lazy val chambersJson: String = decode(${chunks("chambers.json")})
              |  lazy val populationJson: String = decode(${chunks("population.json")})
+             |  lazy val lineageJson: String = decode(${chunks("lineage.json")})
              |  lazy val explorationJson: String = decode(${chunks("exploration.json")})
              |  lazy val colonyBaseJson: String = decode(${chunks("colony-base.json")})
              |}
