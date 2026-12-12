@@ -8,6 +8,26 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType._
 import zio.json._
 
 class EmergencyRecoverySuite extends FunSuite {
+  test("edited recovery threshold and shorter timer protect a single brood") {
+    import balance.PopulationBalance
+    val catalog = PopulationBalance.current
+    val small = catalog("small").copy(recoverySugar = Some(7L), recoverySeconds = Some(2L))
+    assert(
+      PopulationBalance
+        .checked(catalog.updated("small", small.copy(recoverySeconds = Some(0L))).toJson)
+        .isLeft
+    )
+    PopulationBalance.withScenario(catalog.updated("small", small).toJson) {
+      val d = automated
+      assert(!EmergencyRecovery.canRaise(d.ants, 6L * u))
+      assert(EmergencyRecovery.canRaise(d.ants, 7L * u))
+      val partial = d.copy(ants = d.ants.copy(emergencyForagingTicks = 3L * TicksPerSecond))
+      val laid = EmergencyRecovery.tick(load(partial))
+      assertEquals(EmergencyRecovery.broodCount(laid.ants), 1)
+      assertEquals(EmergencyRecovery.broodCount(EmergencyRecovery.tick(laid).ants), 1)
+    }
+  }
+
   def collapsed: AllData = {
     val d = AllData.initial
     d.copy(

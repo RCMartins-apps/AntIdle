@@ -56,7 +56,9 @@ object PopulationBalance {
       larvalProtein: Option[Long] = None,
       minLifeMinutes: Option[Int] = None,
       maxLifeMinutes: Option[Int] = None,
-      royal: Option[Royal] = None
+      royal: Option[Royal] = None,
+      recoverySugar: Option[Long] = None,
+      recoverySeconds: Option[Long] = None
   ) {
     def development: Development =
       Development(eggCare.get, larvaCare.get, pupaCare.get, larvalSugar.get, larvalProtein.get)
@@ -108,14 +110,24 @@ object PopulationBalance {
               case (None, None) => id == "daughter-queen"
               case _            => false
             }
-            Option.when(
-              caste.royal.exists(r =>
-                id != "daughter-queen" || !r.valid
-              ) || !validDevelopment || !validLife || caste.adultSugarPerSecond < 0L ||
-                caste.adultSugarPerSecond > 100L * u || caste.adultSugarPerSecond % TicksPerSecond != 0L
-            )(
-              s"$id: Invalid care, feeding, upkeep or lifespan settings."
+            val recoveryValues = List(caste.recoverySugar, caste.recoverySeconds)
+            if (
+              (id != "small" && recoveryValues.exists(_.nonEmpty)) ||
+                caste.recoverySugar.exists(v => v < 1 || v > 10000) ||
+                caste.recoverySeconds.exists(v => v < 1 || v > 3600)
             )
+              Some(
+                s"$id: Recovery requires 1–10000 sugar and 1–3600 seconds on small workers only."
+              )
+            else
+              Option.when(
+                caste.royal.exists(r =>
+                  id != "daughter-queen" || !r.valid
+                ) || !validDevelopment || !validLife || caste.adultSugarPerSecond < 0L ||
+                  caste.adultSugarPerSecond > 100L * u || caste.adultSugarPerSecond % TicksPerSecond != 0L
+              )(
+                s"$id: Invalid care, feeding, upkeep or lifespan settings."
+              )
           }
           .nextOption()
           .toLeft(catalog)

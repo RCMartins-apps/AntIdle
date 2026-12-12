@@ -139,7 +139,10 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': json.loads(source)}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
-            data = {**metadata, 'catalog': json.loads(source)}
+            catalog = json.loads(source)
+            catalog['small'].setdefault('recoverySugar', 5)
+            catalog['small'].setdefault('recoverySeconds', 25)
+            data = {**metadata, 'catalog': catalog}
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'))
         return self.response(data, source)

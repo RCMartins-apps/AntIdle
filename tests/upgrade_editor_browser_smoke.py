@@ -492,6 +492,33 @@ def check_lineage(browser, origin, output):
         page.close()
 
 
+def check_recovery(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+        try:
+            page.goto(origin + '/population?field=small-recoverySugar')
+            field = page.locator('#small-recoverySugar')
+            expect(field).to_have_value('5')
+            field.fill('7')
+            expect(page.locator('#recovery-preview')).to_contain_text('Queen forages')
+            page.get_by_role('button', name='Undo', exact=True).click()
+            expect(field).to_have_value('5')
+            page.get_by_role('button', name='Redo', exact=True).click()
+            field.evaluate("el => el.closest('details').open = true")
+            page.locator('#recovery-preview').scroll_into_view_if_needed()
+            if output:
+                page.screenshot(path=str(output / f'recovery-{width}.png'))
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved Population settings')
+            page.reload()
+            expect(field).to_have_value('7')
+            field.fill('5')
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved Population settings')
+        finally:
+            page.close()
+
+
 def check_population(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -586,6 +613,7 @@ def main():
                             finally:
                                 isolated.shutdown()
                         check_explore(browser, server.origin, exploration, output)
+                        check_recovery(browser, server.origin, output)
                         check_population(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)

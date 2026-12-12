@@ -1,5 +1,7 @@
 {
   "small": {
+    "recoverySugar": 5,
+    "recoverySeconds": 25,
     "eggCare": 125000,
     "larvaCare": 500000,
     "pupaCare": 125000,
