@@ -13,7 +13,7 @@ function routeLabel(metadata, id) {
 function fields(site) {
   const field = (group, id, key, label, icon) => ({site: site.id, record: position(site), group, id, key, label, icon});
   return [
-    field('sites', site.id, 'searchSeconds', 'Base search time (s)'),
+    {...field('sites', site.id, 'searchSeconds', 'Base search time (s) · blank uses default'), inherit: data => data.scouts.searchSeconds},
     field('sites', site.id, 'knowledge', 'Finite Knowledge', 'knowledge'),
     ...site.routes.flatMap(route => [
       field('routes', route.id, 'deposit', route.label + ' · Finite deposit', route.resource),
@@ -135,9 +135,55 @@ function routeEditor(catalog, hex, change, metadata) {
   return section;
 }
 
+function scoutFields(metadata) {
+  return [
+    {key: 'revealSeconds', label: 'Reveal time (s)'},
+    {key: 'searchSeconds', label: 'Default search time (s)'},
+    {key: 'sugarPerScout', label: 'Sugar per scout', icon: 'sugar', scale: 1, min: 0, max: metadata.maxAmount / metadata.unit},
+    {key: 'minCrew', label: 'Minimum scouts per mission', max: 3},
+    {key: 'maxCrew', label: 'Maximum scouts per mission', max: 3},
+  ].map(field => ({...field, id: 'scouts', record: 'Scout missions'}));
+}
+
 const mapLayout = {
+  extraFields(catalog, site, metadata, numericRow) {
+    document.getElementById('scout-fields').replaceChildren(...scoutFields(metadata).map(numericRow));
+    const result = document.getElementById('scout-result');
+    const preview = document.getElementById('preview-scouts');
+    preview.onclick = async () => {
+      if (!preview.form.reportValidity()) return;
+      const snapshot = JSON.stringify(catalog);
+      const handler = preview.onclick;
+      const current = () => preview.onclick === handler && JSON.stringify(catalog) === snapshot;
+      result.textContent = 'Calculating…';
+      try {
+        const response = await fetch('/api/explore/scout-preview', {
+          method: 'POST', headers: {'Content-Type': 'application/json'}, body: snapshot,
+        });
+        const data = await response.json();
+        if (!current()) return;
+        if (!response.ok) throw new Error(data.error);
+        result.replaceChildren('Base missions at ' + position(site) + ' before bonuses');
+        for (const [crew, reveal, search, sugar] of data[site.id]) {
+          const line = document.createElement('div');
+          line.append(crew + (crew === 1 ? ' scout' : ' scouts') + ' · Reveal ' + reveal / metadata.ticksPerSecond +
+            's · Search ' + search / metadata.ticksPerSecond + 's · ', workshopResourceIcon(metadata.icons.sugar), String(sugar / metadata.unit));
+          result.append(line);
+        }
+      } catch (error) {
+        if (current()) result.textContent = error.message;
+      }
+    };
+  },
+  update(catalog, site) {
+    const min = document.getElementById('scouts-minCrew');
+    const max = document.getElementById('scouts-maxCrew');
+    min.setCustomValidity(min.valueAsNumber > max.valueAsNumber ? 'Minimum cannot exceed maximum.' : '');
+    document.getElementById(site + '-searchSeconds').placeholder = String(catalog.scouts.searchSeconds);
+    document.getElementById('scout-result').replaceChildren();
+  },
   normalize(catalog, metadata) {
-    return catalog.layout ? catalog : {...catalog, layout: structuredClone(metadata.layout)};
+    return {layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
   },
   render(catalog, selected, change, select, metadata) {
     const panel = document.getElementById('explore-layout');
@@ -206,7 +252,7 @@ const mapLayout = {
         throw new Error('Enter a unique stable hex ID.');
       change(draft => {
         draft.layout.push({id: id.value, q: a, r: b, routes: [], beyondWoodland: gate.value === 'outer', discoveryPriority: priority.valueAsNumber});
-        draft.sites[id.value] = {searchSeconds: 180, knowledge: 10000};
+        draft.sites[id.value] = {knowledge: 10000};
       }, id.value);
     }));
     const list = document.createElement('div');
@@ -312,7 +358,12 @@ const mapLayout = {
         const site = catalog.layout.find(hex => hex.routes.includes(id)) ?? catalog.layout[0];
         return [{site: site.id, id, record: id, label: 'Route definition', key: 'route', before, after}];
       });
-    return [...layout, ...routes];
+    const scouts = scoutFields(metadata).flatMap(field => {
+      const before = saved.scouts[field.key], after = catalog.scouts[field.key];
+      return before === after ? [] : [{...field, before: String(before), after: String(after),
+        icon: metadata.icons[field.icon], site: document.getElementById('explore-site').value}];
+    });
+    return [...scouts, ...layout, ...routes];
   },
 };
 

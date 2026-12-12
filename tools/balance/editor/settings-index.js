@@ -81,6 +81,13 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
       ]),
     ];
   });
+  for (const [field, title] of Object.entries({
+    revealSeconds: 'Reveal time', searchSeconds: 'Default search time',
+    sugarPerScout: 'Sugar per scout', minCrew: 'Minimum scouts per mission',
+    maxCrew: 'Maximum scouts per mission',
+  })) {
+    sites.push({title: 'Scout missions · ' + title, url: link('/explore', {field: 'scouts-' + field})});
+  }
   const populationFields = {
     adultSugarPerSecond: 'Adult sugar upkeep', eggCare: 'Egg care time',
     larvaCare: 'Larval care time', pupaCare: 'Pupal care time', larvalSugar: 'Sugar per larva',

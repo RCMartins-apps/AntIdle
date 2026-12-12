@@ -182,7 +182,8 @@ object Strategy {
     val workerOrderCount = Math.min(5, Math.min(target, preNurseryLimit) - incoming)
 
     def explorationDecision: Decision = {
-      val crew = Math.min(3, (ScoutProgression.available(a, e) / u).toInt)
+      val crew =
+        Math.min(ExplorationMap.scoutCrews.end, (ScoutProgression.available(a, e) / u).toInt)
       val study = ExplorationMap
         .availableSites(a)
         .filter(site => ExplorationMap.revealed(e, site.id))

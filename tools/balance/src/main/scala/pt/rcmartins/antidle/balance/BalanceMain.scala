@@ -55,6 +55,9 @@ object BalanceMain {
       knowledgeBudget: Long,
       sites: List[ExploreSite],
       layout: List[ExplorationBalance.Hex],
+      scouts: ExplorationBalance.Scouts,
+      ticksPerSecond: Int,
+      scoutPreview: Map[String, List[List[Long]]],
       discoveries: Map[String, String],
       icons: Map[String, UpgradeTuning.CostIcon]
   )
@@ -204,6 +207,25 @@ object BalanceMain {
               ExplorationBalance.firstRingKnowledgeRequired,
               sites,
               definition.hexes,
+              definition.scouts,
+              Constants.TicksPerSecond,
+              definition.hexes.map { hex =>
+                import pt.rcmartins.antidle.game.ExplorationMap
+                hex.id -> (definition.scouts.minCrew to definition.scouts.maxCrew).toList.map {
+                  crew =>
+                    List(
+                      crew.toLong,
+                      ExplorationMap.scoutDuration(crew, true, catalog = definition),
+                      ExplorationMap.scoutDuration(
+                        crew,
+                        false,
+                        siteId = hex.id,
+                        catalog = definition
+                      ),
+                      ExplorationMap.scoutCost(crew, catalog = definition).sugar
+                    )
+                }
+              }.toMap,
               pt.rcmartins.antidle.game.DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
               UpgradeTuning.costIcons
             ).toJson

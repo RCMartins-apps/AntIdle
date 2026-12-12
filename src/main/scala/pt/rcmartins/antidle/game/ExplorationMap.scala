@@ -55,10 +55,11 @@ object ExplorationMap {
     if (ants.lineage.beyondWoodland) sites ++ outerSites else sites
 
   def allSites: Vector[Site] = sites ++ outerSites
-  val SurveyTicks: Long = 180L * TicksPerSecond
-  val RevealTicks: Long = 60L * TicksPerSecond
-  val ScoutSugar: Long = 10L * u
-  val MaxSurveyScouts: Int = 3
+  def scoutCrews: Range.Inclusive = {
+    val rules = ExplorationBalance.current.scouts
+    rules.minCrew to rules.maxCrew
+  }
+
   // Fixed deposits, independent of seeds. Essential resources never require combat.
   def deposits: Map[String, Long] =
     allSites.iterator
@@ -131,9 +132,13 @@ object ExplorationMap {
         data.ants.lineage
       ) == OutpostProgression.ScoutStation
 
-  def scoutCost(count: Int, supported: Boolean = false): ActionCost =
+  def scoutCost(
+      count: Int,
+      supported: Boolean = false,
+      catalog: ExplorationBalance.Definition = ExplorationBalance.current
+  ): ActionCost =
     ActionCost(
-      sugar = count.toLong * ScoutSugar,
+      sugar = count.toLong * catalog.scouts.sugarPerScout * u,
       water = if (supported) OutpostProgression.SurveyWater else 0L
     )
 
@@ -142,22 +147,22 @@ object ExplorationMap {
       reveal: Boolean,
       upgrades: UpgradesData = UpgradesData.initial,
       supported: Boolean = false,
-      siteId: String = "surroundings"
+      siteId: String = "surroundings",
+      catalog: ExplorationBalance.Definition = ExplorationBalance.current
   ): Long = {
     val percent = UpgradeBalance.scoutDurationPercent(upgrades)
     val stationPercent = if (supported && !reveal) 60L else 100L
     val denominator = Math.max(1, count).toLong * 10000L
-    val baseTicks =
-      if (reveal) RevealTicks
+    val seconds =
+      if (reveal) catalog.scouts.revealSeconds
       else
-        ExplorationBalance.current.sites
-          .get(siteId)
-          .fold(SurveyTicks)(_.searchSeconds.toLong * TicksPerSecond)
+        catalog.sites.get(siteId).flatMap(_.searchSeconds).getOrElse(catalog.scouts.searchSeconds)
+    val baseTicks = seconds.toLong * TicksPerSecond
     (baseTicks * percent * stationPercent + denominator - 1L) / denominator
   }
 
   def canScout(data: AllData, id: String, count: Int): Boolean =
-    data.unlocks.tabs.exploreTabUnlocked && count >= 1 && count <= MaxSurveyScouts &&
+    data.unlocks.tabs.exploreTabUnlocked && scoutCrews.contains(count) &&
       ScoutProgression.available(data.ants, data.exploration) >= count.toLong * u && data
         .hasResources(scoutCost(count, supportedStudy(data, id, count))) &&
       data.exploration.explorationParties.size < ExplorationProgression.maxParties(
