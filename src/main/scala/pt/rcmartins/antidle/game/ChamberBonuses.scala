@@ -90,22 +90,34 @@ object ChamberBonuses {
   private[game] def total(base: Long, rate: Long, levels: Int): Long =
     (BigInt(base) + contribution(rate, levels)).max(BigInt(0L)).min(BigInt(Long.MaxValue)).toLong
 
-  def reconcileCapacities(data: AllData): AllData = {
+  // Saves store the owned upgrade IDs and rebuild these limits on load.
+  def reconcileSlotCapacities(data: AllData): AllData = {
+    val nest = data.nestAttributes
+    def researchSlots(slot: String): Long =
+      balance.UpgradeBalance.addedSlots(slot, data.upgrades).toLong
+    val population = balance.ColonyBase.current.colonyPlaces.toLong +
+      slots(nest, "population") + researchSlots("population")
+    val eggs = total(
+      (balance.ColonyBase.current.broodPlaces.toLong + researchSlots("brood")) * Constants.u,
+      ChamberPricing.slotsPerLevel(ChamberType.Queen, "brood").toLong * Constants.u,
+      paidLevels(nest, ChamberType.Queen)
+    )
+    data.copy(nestAttributes =
+      nest.copy(
+        maxAnts = total(population * Constants.u, OutpostProgression.housing(nest), 1),
+        maxEggs = eggs,
+        researchRoyalBroodSlots = researchSlots("royalBrood").toInt
+      )
+    )
+  }
+
+  def reconcileCapacities(input: AllData): AllData = {
+    val data = reconcileSlotCapacities(input)
     val nest = data.nestAttributes
     val resources = data.basicResources
     val base = BasicResources.initial
     def capacity(initial: Long, resource: String): Long =
       total(initial, storageCapacity(nest, resource), 1)
-    val population = total(
-      pt.rcmartins.antidle.game.balance.ColonyBase.current.colonyPlaces.toLong * Constants.u,
-      slots(nest, "population").toLong * Constants.u,
-      1
-    )
-    val eggs = total(
-      pt.rcmartins.antidle.game.balance.ColonyBase.current.broodPlaces.toLong * Constants.u,
-      ChamberPricing.slotsPerLevel(ChamberType.Queen, "brood").toLong * Constants.u,
-      paidLevels(nest, ChamberType.Queen)
-    )
     RepleteProgression.reconcile(
       reconcileResearchStorage(
         data.copy(
@@ -118,10 +130,6 @@ object ChamberBonuses {
             knowledge =
               resources.knowledge.copy(maxAmount = capacity(base.knowledge.maxAmount, "knowledge"))
           ),
-          nestAttributes = nest.copy(
-            maxAnts = total(population, OutpostProgression.housing(nest), 1),
-            maxEggs = eggs
-          )
         )
       )
     )

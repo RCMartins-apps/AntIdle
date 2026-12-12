@@ -119,10 +119,23 @@ class UpgradeTuningSuite extends FunSuite {
     ).fold(error => fail(error), identity)
     val owned = UpgradesData.initial.unlock(AdditionalExpeditionSlot, CoordinatedExpeditions)
     assertEquals(UpgradeBalance.addedSlots("expedition", owned, edited), 4)
+    val multi = change(AdditionalExpeditionSlot)(
+      _.copy(bonuses =
+        List(
+          UpgradeBonus.SlotCapacity("population", 10),
+          UpgradeBonus.SlotCapacity("brood", 3),
+          UpgradeBonus.SlotCapacity("royalBrood", 2)
+        )
+      )
+    ).fold(error => fail(error), identity)
+    assertEquals(UpgradeBalance.addedSlots("population", owned, multi), 10)
+    assertEquals(UpgradeBalance.addedSlots("brood", owned, multi), 3)
+    assertEquals(UpgradeBalance.addedSlots("royalBrood", owned, multi), 2)
+    assertEquals(UpgradeBalance.addedSlots("royalBrood", UpgradesData.initial, multi), 0)
     assertEquals(UpgradeBalance.addedSlots("expedition", UpgradesData.initial, edited), 0)
     assert(
       change(AdditionalExpeditionSlot)(
-        _.copy(bonuses = List(UpgradeBonus.SlotCapacity("brood", 3)))
+        _.copy(bonuses = List(UpgradeBonus.SlotCapacity("unknown", 3)))
       ).isLeft
     )
     assert(

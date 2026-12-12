@@ -126,10 +126,14 @@ to a fixed-point unit after each multiplier. Sugar bonuses apply to collectors
 before inherited production and milestones. Protein bonuses apply to scraps
 gatherers before storage limits. Aphid bonuses raise sugar output without
 raising protein upkeep. Dew bonuses apply to the active region’s water rate. Other kinds of ongoing output and expedition
-rewards retain their existing rules. Expedition slot bonuses add together
-across owned upgrades. The two shipped expedition researches still add one
-slot each. If carrying forward an older custom catalog file, add the new
-`slotCapacity` entries to the expedition upgrades to preserve those effects.
+rewards retain their existing rules.
+
+**Extra slots** adds together the owned bonuses for each target independently.
+Colony slots add to base housing, chambers and outposts. Brood places add to
+the base and Queen Chamber capacity used by the lay queue, alongside Nursery
+care places. Royal Brood slots add to Royal Nursery capacity. The expedition
+limit still receives one slot from each of the two shipped research entries.
+The save retains upgrade ownership, and founding resets that ownership.
 
 When adding an upgrade effect, define its typed payload and gameplay behavior,
 then declare its fields, choices, defaults and bounds in `UpgradeTuning`.

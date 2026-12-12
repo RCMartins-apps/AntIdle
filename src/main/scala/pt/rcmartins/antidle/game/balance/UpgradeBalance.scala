@@ -92,8 +92,13 @@ object UpgradeBonus {
   @jsonHint("slotCapacity")
   case class SlotCapacity(slot: String, count: Int) extends UpgradeBonus {
     def description: String =
-      if (slot == "expedition") s"+$count expedition ${if (count == 1) "slot" else "slots"}."
-      else s"$slot capacity"
+      slot match {
+        case "expedition" => s"+$count expedition ${if (count == 1) "slot" else "slots"}."
+        case "population" => s"+$count colony ${if (count == 1) "slot" else "slots"}."
+        case "brood"      => s"+$count brood ${if (count == 1) "place" else "places"}."
+        case "royalBrood" => s"+$count Royal Brood ${if (count == 1) "slot" else "slots"}."
+        case _            => s"$slot capacity"
+      }
 
   }
 
