@@ -29,7 +29,7 @@ object UpgradeTuning {
     "resin" -> ResourceIcons.Resin,
   ).map { case (field, icon) => field -> CostIcon(icon.id, icon.path) }
 
-  case class Choice(value: String, label: String)
+  case class Choice(value: String, label: String, icon: Option[CostIcon] = None)
   object Choice {
     implicit val encoder: JsonEncoder[Choice] = DeriveJsonEncoder.gen[Choice]
   }
@@ -102,7 +102,16 @@ object UpgradeTuning {
           "slot",
           "Slot type",
           Json.Str("expedition"),
-          List(Choice("expedition", "Expeditions"))
+          List(
+            Choice("expedition", "Expeditions"),
+            Choice(
+              "population",
+              "Colony slots",
+              Some(CostIcon(ResourceIcons.Colony.id, ResourceIcons.Colony.path))
+            ),
+            Choice("brood", "Brood places"),
+            Choice("royalBrood", "Royal Brood slots")
+          )
         ),
         BonusField("count", "Slots added", Json.Num(1), min = 1, max = 100)
       )
