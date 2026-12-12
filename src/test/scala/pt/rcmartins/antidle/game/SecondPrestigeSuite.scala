@@ -149,7 +149,16 @@ class SecondPrestigeSuite extends FunSuite {
   }
 
   test("Trail Logistics changes actual harvesting and charges proportionate supplies") {
-    val base = colony.copy(upgrades = colony.upgrades.unlock(TrailLogistics))
+    val initial = colony
+    val offered = initial.copy(
+      ants = initial.ants.copy(lineage = initial.ants.lineage.copy(beyondWoodland = true)),
+      exploration = initial.exploration.copy(
+        revealedSites = 8,
+        surveys = initial.exploration.surveys.updated("fallen-oak", 3)
+      )
+    )
+    val base = UpgradeResearch.purchase(offered, TrailLogistics)
+    assert(base.upgrades(TrailLogistics).unlocked)
     val five = PheromoneTrails.adjust(base, ExplorationDestination.NectarMeadow.id, 5 * u)
     val assigned = PheromoneTrails.adjust(five, ExplorationDestination.NectarMeadow.id, 5 * u)
     val (gain, cost) =
@@ -158,6 +167,17 @@ class SecondPrestigeSuite extends FunSuite {
       PheromoneTrails.nominal(ExplorationDestination.NectarMeadow, 10 * u, colony.upgrades)
     assertEquals(gain * 4L, oldGain * 5L)
     assert(Math.abs(cost * 4L - oldCost * 5L) <= 4L)
+    val forecast = PheromoneTrails
+      .forecast(
+        assigned.ants,
+        assigned.exploration,
+        assigned.upgrades,
+        assigned.basicResources,
+        assigned.statistics
+      )
+      .head
+    assertEquals(forecast.cargo.sugar, gain)
+    assertEquals(forecast.sugarCost, cost)
     val next = PheromoneTrails.tick(assigned)
     assertEquals(
       next.basicResources.sugar.amount - assigned.basicResources.sugar.amount,

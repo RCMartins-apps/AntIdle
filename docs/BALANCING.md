@@ -46,6 +46,14 @@ The editor checks for unknown references and dependency cycles before saving.
 in the current editor build.
 **Revert edits** resets unsaved changes to the last loaded or saved values.
 
+In **Upgrades → selected upgrade → Bonuses**, **Scout travel time reduction**
+applies to new reveal and search departures. Reductions add together up to 90%,
+then existing crew size and outpost support adjust the time. **Collection trail
+efficiency** adds percentage points to the 60% base rate up to 100%. It scales
+both yield and supply use on safe trails. Scout Wayfinding and Trail Logistics
+use these same effects. Active scouts keep their scheduled return, and trail
+guide requirements and finite deposits continue to use their existing rules.
+
 ### Brood pacing research
 
 **Queen laying time reduction** subtracts percentage points from the base

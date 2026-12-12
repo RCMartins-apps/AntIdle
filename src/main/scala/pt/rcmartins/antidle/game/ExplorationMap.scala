@@ -2,7 +2,7 @@ package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
-import pt.rcmartins.antidle.game.balance.ExplorationBalance
+import pt.rcmartins.antidle.game.balance.{ExplorationBalance, UpgradeBalance}
 
 /** Handcrafted first ring. Knowledge belongs to scout surveys, not worker hauls. */
 object ExplorationMap {
@@ -116,10 +116,7 @@ object ExplorationMap {
       supported: Boolean = false,
       siteId: String = "surroundings"
   ): Long = {
-    val percent =
-      if (upgrades(UpgradesData.UpgradeType.ScoutWayfinding).unlocked)
-        MilestoneResearch.ScoutDurationPercent
-      else 100L
+    val percent = UpgradeBalance.scoutDurationPercent(upgrades)
     val stationPercent = if (supported && !reveal) 60L else 100L
     val denominator = Math.max(1, count).toLong * 10000L
     val baseTicks =
