@@ -500,6 +500,18 @@ def check_lineage(browser, origin, output):
         picker.select_option('satellite-nests')
         expect(page.locator('#satellite-nests-requires')).to_have_value('shared-paths')
         expect(page.get_by_label('DNA per founding')).to_have_value('2')
+        page.locator('#new-understanding').click()
+        page.locator('#rule-name').fill('Packed provisions')
+        page.get_by_text('Add to draft', exact=True).click()
+        page.get_by_label('Starting Protein').fill('12')
+        if output:
+            page.locator('#custom-packed-provisions-amount').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'custom-understanding.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        picker.select_option('custom-packed-provisions')
+        expect(page.get_by_label('Starting Protein')).to_have_value('12')
         assert page.evaluate('document.documentElement.scrollWidth') == 390
     finally:
         page.close()

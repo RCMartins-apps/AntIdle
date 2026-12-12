@@ -23,6 +23,8 @@
   <main class="chamber-workspace">
     <form id="lineage-editor" class="inspector chamber-editor" hidden>
       <label><span id="lineage-understanding-label">Understanding</span><select id="lineage-understanding" aria-labelledby="lineage-understanding-label"></select></label>
+      <button type="button" id="new-understanding">+ New Understanding</button>
+      <div id="custom-understanding"></div>
       <p id="lineage-warning" data-catalog-warning role="status" hidden></p>
       <div id="lineage-fields" class="chamber-bonus-list"></div>
       <div id="dependency"></div>
@@ -57,5 +59,14 @@
       <button type="button" class="primary stale-review-apply">Reapply selected edits</button>
     </div>
   </dialog>
+    <dialog id="create-understanding" class="draft-review">
+      <form id="new-rule">
+        <h2>New Understanding</h2>
+        <label>Name <input required maxlength="64" id="rule-name"></label>
+        <label>ID <input required maxlength="72" pattern="custom-[a-z0-9]+(-[a-z0-9]+)*" id="rule-id"></label>
+        <button type="button" id="cancel-rule">Cancel</button>
+        <button type="submit" class="primary">Add to draft</button>
+      </form>
+    </dialog>
 </body>
 </html>
