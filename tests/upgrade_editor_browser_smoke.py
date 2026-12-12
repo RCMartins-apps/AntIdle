@@ -315,6 +315,7 @@ def check_explore(browser, origin, catalog_path, output):
         save_changes(page)
         expect(page.locator('#status')).to_contain_text('Saved Explore settings')
         page.reload()
+        page.get_by_text('Discoveries', exact=True).click()
         picker.select_option('wild-aphids')
         expect(page.get_by_label('Source site')).to_have_value('rotten-log')
         expect(page.get_by_label('Completed searches')).to_have_value('2')
