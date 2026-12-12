@@ -20,7 +20,7 @@ Sugar Collectors and Aphid Tenders, not resource hauls or trail efficiency.
 The first colony can learn Shared Paths (1 DNA) at its first founding. The second
 introductory Understanding is Beyond the Woodland (1 DNA), requiring Shared Paths
 and two completed foundings including the one being planned. It opens three
-handcrafted distance-two sites after the six original reveals, in fixed order.
+handcrafted distance-two sites that compete for discovery with other eligible sites.
 Banked DNA may also buy an available Understanding outside the founding flow,
 for compatibility with existing lineages. Preview choices are not saved purchases.
 

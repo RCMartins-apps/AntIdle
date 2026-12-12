@@ -185,7 +185,7 @@ object Strategy {
       val crew = Math.min(3, (ScoutProgression.available(a, e) / u).toInt)
       val study = ExplorationMap
         .availableSites(a)
-        .take(e.revealedSites)
+        .filter(site => ExplorationMap.revealed(e, site.id))
         .find(site => ExplorationMap.canScout(d, site.id, crew))
       val routes =
         List(ScavengeWater, CollectResin, SeedGathering, NectarMeadow, WoodlandEdge, RottenLog)

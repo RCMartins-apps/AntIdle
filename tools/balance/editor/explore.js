@@ -155,12 +155,24 @@ const mapLayout = {
       input.step = '1';
       input.value = coordinate;
     }
+    const priority = document.createElement('input');
+    priority.type = 'number';
+    priority.step = '1';
+    priority.min = '-2147483648';
+    priority.max = '2147483647';
+    priority.required = true;
+    priority.value = hex.discoveryPriority ?? 1;
+    const hint = document.createElement('small');
+    hint.id = 'priority-hint';
+    hint.textContent = 'Higher priorities reveal first. Ties are shuffled per colony.';
+    priority.setAttribute('aria-describedby', hint.id);
     const gate = document.createElement('select');
     gate.append(new Option('Local Exploration', 'local'), new Option('Beyond the Woodland', 'outer'));
     gate.value = hex.beyondWoodland ? 'outer' : 'local';
     const message = document.createElement('p');
     message.setAttribute('role', 'status');
     function coordinates() {
+      if (!priority.validity.valid) throw new Error('Enter a whole discovery priority within the 32-bit integer range.');
       const pair = [q.valueAsNumber, r.valueAsNumber];
       if (!pair.every(Number.isInteger) || Math.max(...pair.map(Math.abs), Math.abs(pair[0] + pair[1])) > 20 ||
           pair.every(value => value === 0)) throw new Error('Choose a coordinate in rings 1–20.');
@@ -176,7 +188,7 @@ const mapLayout = {
       return control;
     }
     controls.append(layoutInput('q coordinate', q), layoutInput('r coordinate', r),
-      layoutInput('Unlock gate', gate), layoutInput('New hex ID', id));
+      layoutInput('Unlock gate', gate), layoutInput('Discovery priority', priority), layoutInput('New hex ID', id));
     const actions = document.createElement('div');
     actions.className = 'draft-review-actions';
     const check = (a, b, skip) => {
@@ -186,28 +198,17 @@ const mapLayout = {
     actions.append(button('Update selected hex', () => {
       const [a, b] = coordinates();
       check(a, b, hex.id);
-      change(() => Object.assign(hex, {q: a, r: b, beyondWoodland: gate.value === 'outer'}));
+      change(() => Object.assign(hex, {q: a, r: b, beyondWoodland: gate.value === 'outer', discoveryPriority: priority.valueAsNumber}));
     }), button('Add hex', () => {
       const [a, b] = coordinates();
       check(a, b);
       if (!/^[a-z][a-z0-9-]{0,62}$/.test(id.value) || id.value === 'surroundings' || catalog.sites[id.value])
         throw new Error('Enter a unique stable hex ID.');
       change(draft => {
-        draft.layout.push({id: id.value, q: a, r: b, routes: [], beyondWoodland: gate.value === 'outer'});
+        draft.layout.push({id: id.value, q: a, r: b, routes: [], beyondWoodland: gate.value === 'outer', discoveryPriority: priority.valueAsNumber});
         draft.sites[id.value] = {searchSeconds: 180, knowledge: 10000};
       }, id.value);
     }));
-    const order = document.createElement('div');
-    order.className = 'draft-review-actions';
-    const index = catalog.layout.indexOf(hex);
-    for (const [label, offset] of [['Reveal earlier', -1], ['Reveal later', 1]]) {
-      const move = button(label, () => change(draft => {
-        const next = index + offset;
-        [draft.layout[next], draft.layout[index]] = [draft.layout[index], draft.layout[next]];
-      }));
-      move.disabled = index + offset < 0 || index + offset >= catalog.layout.length;
-      order.append(move);
-    }
     const list = document.createElement('div');
     const assigned = catalog.layout.flatMap(entry => entry.routes);
     for (const route of new Set(assigned)) {
@@ -268,6 +269,7 @@ const mapLayout = {
           else {
             q.value = entry.q;
             r.value = entry.r;
+            priority.value = 1;
             id.focus();
           }
         };
@@ -282,19 +284,18 @@ const mapLayout = {
       }
       map.append(tile);
     }
-    panel.replaceChildren(map, controls, actions, order, routes, list, message, routeEditor(catalog, hex, change, metadata));
+    panel.replaceChildren(map, controls, hint, actions, routes, list, message, routeEditor(catalog, hex, change, metadata));
   },
   changes(saved, catalog, metadata) {
-    const describe = (hex, index) => hex ? [
+    const describe = hex => hex ? [
       position(hex),
       hex.beyondWoodland ? 'Beyond the Woodland' : 'Local Exploration',
-      'Position ' + (index + 1),
+      'Discovery priority ' + (hex.discoveryPriority ?? 1),
       hex.routes.map(id => routeLabel(metadata, id)).join(', ') || 'No collection routes',
     ].join(' · ') : 'Not present';
-    const layout = catalog.layout.flatMap((hex, index) => {
-      const oldIndex = saved.layout.findIndex(item => item.id === hex.id);
-      const before = describe(saved.layout[oldIndex], oldIndex);
-      const after = describe(hex, index);
+    const layout = catalog.layout.flatMap(hex => {
+      const before = describe(saved.layout.find(item => item.id === hex.id));
+      const after = describe(hex);
       return before === after ? [] : [{site: hex.id, id: hex.id, record: position(hex),
         label: 'Map layout', key: 'q', before, after}];
     });

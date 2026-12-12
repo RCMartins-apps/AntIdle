@@ -91,8 +91,13 @@ game, and Workshop comparisons run each variant with its own catalog.
 
 Open **Explore → Map layout** to select a placed or empty hex. Give a new
 hex a stable ID, choose its coordinates and unlock gate, then add it to the
-draft. Use **Reveal earlier** and **Reveal later** to order hexes within a
-gate. Existing collection routes can be moved between sites. The game retains
+draft. Set **Discovery priority** and click **Update selected hex** to change an
+existing site. Higher integers reveal first among unlocked, unexplored sites.
+With priorities 3, 2, 1, 1, 1, 1 the first two sites are fixed and the last four
+are shuffled per colony. Omitted priorities default to 1. The simulator uses
+the same seed and selection rules as the game.
+
+Existing collection routes can be moved between sites. The game retains
 revealed hex IDs and the destination of a new reveal mission across layout edits.
 Keep shipped IDs because missions and discoveries depend on them.
 
@@ -203,7 +208,7 @@ Paths below start at `src/main/scala/pt/rcmartins/antidle/`.
 
 | Change | Definition |
 | --- | --- |
-| Map coordinates and reveal order | `game/ExplorationMap.scala` |
+| Map coordinates and discovery priority | Colony Workshop → Explore → Map layout |
 | Site Search times, finite Knowledge, safe deposits and collection times | `src/main/balance/exploration.json` |
 | Upgrade price, title/help or reveal prerequisites | Offline upgrade editor, with defaults in `game/balance/UpgradeBalance.scala` |
 | Stable upgrade/save identity and display order | `model/UpgradesData.scala`; preserve existing `name` values |

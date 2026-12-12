@@ -442,6 +442,7 @@ def check_game(page, width, url):
     load_game(page, game)
     select_tab(page, 'Explore')
     # A fresh ring reveals through scout-only missions, with identical mobile/desktop rules.
+    game['world']['saveSeed'] = 0  # This scenario studies (0, -1) first.
     game['exploration'].update(revealedSites=0, surveys={}, depleted={}, explorationParties=[])
     load_game(page, game)
     select_tab(page, 'Explore')
