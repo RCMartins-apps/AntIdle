@@ -22,6 +22,7 @@ case class NestAttributes(
     aphidPlacesPerLevel: Int = 10, // Derived from current-colony research on reconciliation.
     aphids: Long = 0L, // Whole animals, not fixed-point worker units.
     aphidSheltersActive: Boolean = false,
+    @jsonExclude researchRoyalBroodSlots: Int = 0,
     aphidsInitialized: Boolean = false, // Missing in legacy saves; populate existing chambers once.
 ) {
 
@@ -31,7 +32,10 @@ case class NestAttributes(
   def maxEggsCount: Int = (maxEggs / u).min(Int.MaxValue).toInt
   def maxAntsCount: Int = (maxAnts / u).min(Int.MaxValue).toInt
 
-  def royalBroodSlots: Int = ChamberBonuses.slots(this, "royalBrood")
+  def royalBroodSlots: Int =
+    (ChamberBonuses.slots(this, "royalBrood").toLong + researchRoyalBroodSlots)
+      .min(Int.MaxValue)
+      .toInt
 
 }
 

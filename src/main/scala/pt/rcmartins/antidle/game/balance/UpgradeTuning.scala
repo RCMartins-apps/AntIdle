@@ -29,7 +29,7 @@ object UpgradeTuning {
     "resin" -> ResourceIcons.Resin,
   ).map { case (field, icon) => field -> CostIcon(icon.id, icon.path) }
 
-  case class Choice(value: String, label: String)
+  case class Choice(value: String, label: String, icon: Option[CostIcon] = None)
   object Choice {
     implicit val encoder: JsonEncoder[Choice] = DeriveJsonEncoder.gen[Choice]
   }
@@ -63,6 +63,16 @@ object UpgradeTuning {
 
   private val bonusKinds = List(
     BonusKind(
+      "layingTimeReduction",
+      "Queen laying time reduction",
+      List(BonusField("percent", "Reduction (%)", Json.Num(20), min = 1, max = 99))
+    ),
+    BonusKind(
+      "broodNurseCare",
+      "Brood Nurse care",
+      List(BonusField("percent", "Bonus (%)", Json.Num(50), min = 1, max = 100))
+    ),
+    BonusKind(
       "productionPercent",
       "Production bonus",
       List(
@@ -82,9 +92,20 @@ object UpgradeTuning {
     ),
     BonusKind(
       "storageCapacity",
-      "Protein storage",
+      "Storage capacity",
       List(
-        BonusField("resource", "Resource", Json.Str("protein"), List(Choice("protein", "Protein"))),
+        BonusField(
+          "resource",
+          "Resource",
+          Json.Str("protein"),
+          List(
+            Choice("protein", "Protein"),
+            Choice("sugar", "Sugar"),
+            Choice("water", "Water"),
+            Choice("resin", "Resin"),
+            Choice("tunnelingSpace", "Tunneling Space")
+          )
+        ),
         BonusField(
           "amount",
           "Added capacity",
@@ -102,7 +123,16 @@ object UpgradeTuning {
           "slot",
           "Slot type",
           Json.Str("expedition"),
-          List(Choice("expedition", "Expeditions"))
+          List(
+            Choice("expedition", "Expeditions"),
+            Choice(
+              "population",
+              "Colony slots",
+              Some(CostIcon(ResourceIcons.Colony.id, ResourceIcons.Colony.path))
+            ),
+            Choice("brood", "Brood places"),
+            Choice("royalBrood", "Royal Brood slots")
+          )
         ),
         BonusField("count", "Slots added", Json.Num(1), min = 1, max = 100)
       )

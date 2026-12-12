@@ -83,16 +83,33 @@ object UpgradeBonus {
   @jsonHint("storageCapacity")
   case class StorageCapacity(resource: String, amount: Long) extends UpgradeBonus {
     def description: String =
-      s"+${pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr(amount)} $resource storage capacity."
+      s"+${pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr(amount)} $resourceLabel storage capacity."
+
+    def resourceLabel: String = if (resource == "tunnelingSpace") "tunneling space" else resource
 
   }
 
   @jsonHint("slotCapacity")
   case class SlotCapacity(slot: String, count: Int) extends UpgradeBonus {
     def description: String =
-      if (slot == "expedition") s"+$count expedition ${if (count == 1) "slot" else "slots"}."
-      else s"$slot capacity"
+      slot match {
+        case "expedition" => s"+$count expedition ${if (count == 1) "slot" else "slots"}."
+        case "population" => s"+$count colony ${if (count == 1) "slot" else "slots"}."
+        case "brood"      => s"+$count brood ${if (count == 1) "place" else "places"}."
+        case "royalBrood" => s"+$count Royal Brood ${if (count == 1) "slot" else "slots"}."
+        case _            => s"$slot capacity"
+      }
 
+  }
+
+  @jsonHint("layingTimeReduction")
+  case class LayingTimeReduction(percent: Int) extends UpgradeBonus {
+    def description: String = s"−$percent% laying time for new worker and scout eggs."
+  }
+
+  @jsonHint("broodNurseCare")
+  case class BroodNurseCare(percent: Int) extends UpgradeBonus {
+    def description: String = s"+$percent% Brood Nurse care."
   }
 
   @jsonHint("layingSpeedPercent")
@@ -138,6 +155,16 @@ object UpgradeDefinition {
 object UpgradeBalance {
   def apply(upgrade: UpgradeType): UpgradeDefinition = definitions(upgrade)
 
+  def layingTimePercent(upgrades: UpgradesData): Long =
+    (100L - ownedBonuses(upgrades, definitions).collect {
+      case UpgradeBonus.LayingTimeReduction(percent) => percent.toLong
+    }.sum).max(1L)
+
+  def broodNurseCarePercent(upgrades: UpgradesData): Long =
+    100L + ownedBonuses(upgrades, definitions).collect {
+      case UpgradeBonus.BroodNurseCare(percent) => percent.toLong
+    }.sum
+
   private lazy val embedded: Map[UpgradeType, UpgradeDefinition] =
     UpgradeTuning
       .load(UpgradeOverrides.json)
@@ -169,15 +196,16 @@ object UpgradeBalance {
       .filter(id => upgrades.upgrades.get(id).exists(_.unlocked))
       .flatMap(id => catalog(id).bonuses)
 
-  def proteinCapacity(upgrades: UpgradesData): Long =
-    proteinCapacity(upgrades, definitions)
+  def storageCapacity(resource: String, upgrades: UpgradesData): Long =
+    storageCapacity(resource, upgrades, definitions)
 
-  private[balance] def proteinCapacity(
+  private[balance] def storageCapacity(
+      resource: String,
       upgrades: UpgradesData,
       catalog: Map[UpgradeType, UpgradeDefinition]
   ): Long =
     ownedBonuses(upgrades, catalog)
-      .collect { case UpgradeBonus.StorageCapacity("protein", amount) =>
+      .collect { case UpgradeBonus.StorageCapacity(`resource`, amount) =>
         BigInt(amount)
       }
       .sum

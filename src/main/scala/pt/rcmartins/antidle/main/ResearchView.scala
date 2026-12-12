@@ -6,11 +6,34 @@ import org.scalajs.dom.HTMLDivElement
 import pt.rcmartins.antidle.game._
 import pt.rcmartins.antidle.game.UINumbersUtils._
 import pt.rcmartins.antidle.game.Utils._
+import pt.rcmartins.antidle.game.balance.UpgradeBonus
 import pt.rcmartins.antidle.model.{ActionBonus, ActionCost}
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType
 
 private[main] object ResearchView {
   import MainForm.{actionButton, detailsTag, infoDetails, rememberDetails, summaryTag}
+
+  private def upgradeHelp(upgrade: UpgradeType): ReactiveHtmlElement[HTMLDivElement] = {
+    val definition = upgrade.definition
+    val introduction =
+      if (definition.help.isEmpty) upgrade.description
+      else upgrade.description.stripSuffix(definition.help)
+    div(
+      introduction,
+      definition.bonuses.map { bonus =>
+        val icon = bonus match {
+          case UpgradeBonus.SlotCapacity("population", _)        => Some(ResourceIcons.Colony)
+          case UpgradeBonus.SlotCapacity("brood", _)             => Some(ResourceIcons.Eggs)
+          case UpgradeBonus.SlotCapacity("royalBrood", _)        => Some(ResourceIcons.Queens)
+          case UpgradeBonus.StorageCapacity("tunnelingSpace", _) => Some(ResourceIcons.Tunneling)
+          case UpgradeBonus.StorageCapacity(resource, _)         => ResourceIcons.forLabel(resource)
+          case _                                                 => None
+        }
+        span(icon.map(ResourceIcons.icon), bonus.description, " ")
+      },
+      definition.description
+    )
+  }
 
   def render(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] = {
     val affordableOnly = Var(false)
@@ -31,7 +54,7 @@ private[main] object ResearchView {
         name = upgradeType.title,
         detailsId = Some(s"research.${upgradeType.name}"),
         enabledSignal = canPurchaseUpgradeSignal(upgradeType),
-        descriptionSignal = Val(Some(div(upgradeType.description))),
+        descriptionSignal = Val(Some(upgradeHelp(upgradeType))),
         costSignal = costSignal,
         bonusSignal = Val(ActionBonus.empty),
         onClickAction = _ => Actions.unlockUpgrade(upgradeType),
@@ -131,7 +154,7 @@ private[main] object ResearchView {
                   span(upgrade.title),
                   infoDetails(
                     upgrade.title,
-                    div(upgrade.description),
+                    upgradeHelp(upgrade),
                     Some(s"research.${upgrade.name}")
                   )
                 )

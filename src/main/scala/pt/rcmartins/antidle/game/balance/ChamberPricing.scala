@@ -125,7 +125,8 @@ object ChamberPricing {
       Some(("layingSpeedPercent", "", percent.toLong))
     case UpgradeBonus.ProductionPercent(source, percent) =>
       Some(("productionPercent", source, percent.toLong))
-    case _: UpgradeBonus.ScoutDurationReduction | _: UpgradeBonus.TrailEfficiency => None
+    case _: UpgradeBonus.ScoutDurationReduction | _: UpgradeBonus.TrailEfficiency |
+        _: UpgradeBonus.LayingTimeReduction | _: UpgradeBonus.BroodNurseCare => None
   }
 
   @jsonNoExtraFields

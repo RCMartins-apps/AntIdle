@@ -48,9 +48,7 @@ object BroodProgression {
       upgrades: UpgradesData = UpgradesData.initial
   ): Long = {
     val base = (if (ants.standardWorkersUnlocked) 20L else 5L) * TicksPerSecond
-    val percent =
-      if (upgrades(UpgradeType.QueensRhythm).unlocked) MilestoneResearch.LayingIntervalPercent
-      else 100L
+    val percent = balance.UpgradeBalance.layingTimePercent(upgrades)
     val denominator = 100L + ChamberBonuses.layingSpeed(nest)
     (base * percent + denominator - 1L) / denominator
   }
@@ -263,8 +261,7 @@ object BroodProgression {
   }
 
   def carePerNurse(upgrades: UpgradesData): Long =
-    2L * u * (if (upgrades(UpgradeType.NurseTraining).unlocked) MilestoneResearch.NurseCarePercent
-              else 100L) / 100L
+    2L * u * balance.UpgradeBalance.broodNurseCarePercent(upgrades) / 100L
 
   def nurseContribution(workers: Long, upgrades: UpgradesData, small: Boolean): Long =
     workers / u * carePerNurse(upgrades) / (if (small) 2L else 1L)
