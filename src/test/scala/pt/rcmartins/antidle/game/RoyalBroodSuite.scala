@@ -378,4 +378,19 @@ class RoyalBroodSuite extends FunSuite {
     assertEquals(PopulationAging.starveOne(worker).workers, 0L)
   }
 
+  test("royal catalog rejects stalled stages and invalid costs, and retains care targets") {
+    import balance.PopulationBalance
+    import zio.json._
+    val catalog = PopulationBalance.current
+    val queen = catalog("daughter-queen")
+    def check(r: PopulationBalance.Royal) = PopulationBalance.checked(
+      catalog.updated("daughter-queen", queen.copy(royal = Some(r))).toJson
+    )
+    val changed = PopulationBalance.royal.copy(larva = 1234, larvaWater = 40)
+    assertEquals(check(changed).toOption.get("daughter-queen").royal, Some(changed))
+    assert(check(changed.copy(nurses = 0)).isLeft)
+    assert(check(changed.copy(egg = 0)).isLeft)
+    assert(check(changed.copy(pupaSugar = -1)).isLeft)
+  }
+
 }
