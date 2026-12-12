@@ -171,7 +171,7 @@ object Prestige {
           ants = AntsData.initial.copy(lineage = lineage),
           basicResources = startingResources(lineage),
           statistics = StatisticsData.newColony(data.statistics),
-          exploration = ExplorationData.initial,
+          exploration = ExplorationData.fresh,
         )
         .addEvent(
           EventLog.important(

@@ -182,13 +182,13 @@ class EditorHandler(BaseHTTPRequestHandler):
                     self.server.comparison.set()
             self.send_json(HTTPStatus.OK, {})
             return
-        if self.path == '/api/explore/scout-preview':
+        if self.path in ('/api/explore/scout-preview', '/api/explore/rings'):
             try:
                 size = int(self.headers.get('Content-Length', '0'))
                 if not 0 < size <= 262144:
                     raise ValueError('Expected an exploration catalog of at most 256 KiB.')
                 data = read_catalog(self.server.bundle, self.rfile.read(size).decode(), '--validate-exploration')
-                self.send_json(HTTPStatus.OK, data['scoutPreview'])
+                self.send_json(HTTPStatus.OK, data['generated' if self.path.endswith('/rings') else 'scoutPreview'])
             except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
                 self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
             return

@@ -96,7 +96,10 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
       return row;
     }
     fieldsPanel.replaceChildren(...fields(site, metadata).map(numericRow));
-    structure?.extraFields?.(catalog, site, metadata, numericRow);
+    structure?.extraFields?.(catalog, site, metadata, numericRow, () => {
+      draftHistory.record(catalog, sitePicker.value);
+      refresh();
+    });
   }
 
   function showError(error) {

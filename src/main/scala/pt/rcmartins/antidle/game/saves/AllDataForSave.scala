@@ -29,41 +29,43 @@ case class AllDataForSave(
     events: Option[Seq[EventLog.Event]] = None,
 ) {
 
-  def toAllData: AllData = {
-    val loaded = AllData(
-      version = AllData.CurrentVersion,
-      // Older founded colonies have no record of their founding tick.
-      world =
-        if (world.colonyStartTick.isEmpty && ants.lineage.foundings > 0)
-          world.copy(colonyStartTick = Some(world.currentTick))
-        else world,
-      ants = ants,
-      basicResources = basicResources,
-      nestAttributes = if (version == 7) {
-        val chambers = nestAttributes.chambers
-        nestAttributes.copy(chambers =
-          chambers.copy(
-            queenChamber = Chamber.QueenChamber(Math.max(0, chambers.queenChamber.level - 1)),
-            foodStorageChamber =
-              Chamber.FoodStorageChamber(Math.max(0, chambers.foodStorageChamber.level - 1))
+  def toAllData: AllData =
+    pt.rcmartins.antidle.game.balance.ExplorationBalance.duringLoad(exploration.generatedTiles) {
+      val loaded = AllData(
+        version = AllData.CurrentVersion,
+        // Older founded colonies have no record of their founding tick.
+        world =
+          if (world.colonyStartTick.isEmpty && ants.lineage.foundings > 0)
+            world.copy(colonyStartTick = Some(world.currentTick))
+          else world,
+        ants = ants,
+        basicResources = basicResources,
+        nestAttributes = if (version == 7) {
+          val chambers = nestAttributes.chambers
+          nestAttributes.copy(chambers =
+            chambers.copy(
+              queenChamber = Chamber.QueenChamber(Math.max(0, chambers.queenChamber.level - 1)),
+              foodStorageChamber =
+                Chamber.FoodStorageChamber(Math.max(0, chambers.foodStorageChamber.level - 1))
+            )
           )
-        )
-      } else nestAttributes,
-      unlocks = unlocks,
-      upgrades = toUpgrades,
-      exploration = pt.rcmartins.antidle.game.ExplorationMap.reconcileReveals(exploration),
-      statistics = statistics,
-      events = events.filter(_.map(_.text) == messages).getOrElse(messages.map(EventLog.legacy)),
-    )
-    DefaultWorkerAssignment.normalize(
-      UpgradeVisibility.reconcile(
-        ResourceVisibility.reconcile(
-          PopulationAging.reconcile(
-            PheromoneTrails.migrateLegacy(
-              ExplorationProgression.migrateLegacySupplies(
-                ResourceVisibility.resetUnstartedFounding(
-                  CarcassProgression.reconcileDisabled(
-                    ChamberBonuses.reconcileCapacities(loaded)
+        } else nestAttributes,
+        unlocks = unlocks,
+        upgrades = toUpgrades,
+        exploration = pt.rcmartins.antidle.game.ExplorationMap.reconcileReveals(exploration),
+        statistics = statistics,
+        events = events.filter(_.map(_.text) == messages).getOrElse(messages.map(EventLog.legacy)),
+      )
+      DefaultWorkerAssignment.normalize(
+        UpgradeVisibility.reconcile(
+          ResourceVisibility.reconcile(
+            PopulationAging.reconcile(
+              PheromoneTrails.migrateLegacy(
+                ExplorationProgression.migrateLegacySupplies(
+                  ResourceVisibility.resetUnstartedFounding(
+                    CarcassProgression.reconcileDisabled(
+                      ChamberBonuses.reconcileCapacities(loaded)
+                    )
                   )
                 )
               )
@@ -71,8 +73,7 @@ case class AllDataForSave(
           )
         )
       )
-    )
-  }
+    }
 
   private def toUpgrades: UpgradesData = {
     UpgradesData(
