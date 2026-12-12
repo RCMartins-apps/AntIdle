@@ -219,7 +219,7 @@ request().then(data => {
 function tierChanges() {
   return Object.entries(catalog.milestones).flatMap(([metric, tiers]) => tiers.flatMap((tier, i) =>
     ['target', 'sugarPercent'].flatMap(key => {
-      const old = saved.milestones[metric][i][key];
+      const old = saved.milestones[metric][i]?.[key] ?? 'New tier';
       return old === tier[key] ? [] : [{record: metricTitles[metric], metric, group: tier.id, key,
         label: 'Tier ' + (i + 1) + (key === 'target' ? ' target' : ' sugar %'),
         before: String(old), after: String(tier[key]), icon: key === 'target' ? null : icons.sugar}];
@@ -264,6 +264,30 @@ function renderTiers() {
       panel.append(row);
     }
   });
+  function commitTiers() {
+    draftHistory.record(catalog);
+    renderTiers();
+    refresh();
+  }
+  if (tiers.length > saved.milestones[metric].length) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '× Remove last draft tier';
+    remove.onclick = () => { tiers.pop(); commitTiers(); };
+    panel.append(remove);
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = '+ Add tier';
+  add.disabled = tiers.length >= 32 || tiers.at(-1).target >= 2147483647;
+  add.onclick = () => {
+    const target = Math.min(2147483647, tiers.at(-1).target * 2);
+    const id = metric + '-custom-' + crypto.randomUUID();
+    tiers.push({id, target, sugarPercent: 1});
+    commitTiers();
+    document.getElementById(id + '-target').focus();
+  };
+  panel.append(add);
   sample.oninput = preview;
   preview();
 }
