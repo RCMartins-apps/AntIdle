@@ -37,8 +37,8 @@ private[main] object ExploreView {
 
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
 
-  private def mapCenterY(expanded: Boolean): Double =
-    if (expanded && !customLayout) 62.0 else 50.0
+  private def mapCenterY(expanded: Boolean): Int =
+    if (expanded && !customLayout) 62 else 50
 
   private var missionHighlight: Option[(HTMLButtonElement, SetTimeoutHandle)] = None
 
