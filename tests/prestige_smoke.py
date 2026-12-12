@@ -52,7 +52,7 @@ def check_prestige(page, width, url):
     shared_paths = page.locator('.lineage-understanding[data-understanding-id="shared-paths"]')
     expect(page.locator('.lineage-overview .resource-icon-dna')).to_be_visible()
     expect(shared_paths).to_contain_text('Available')
-    expect(shared_paths).to_contain_text('Automated collection')
+    expect(shared_paths).to_contain_text('collect continuously from safe routes')
     expect(page.locator('.lineage-understanding[data-understanding-id="beyond-woodland"]')).to_contain_text('Locked')
     page.get_by_role('button', name='Choose Understandings', exact=True).click()
     page.get_by_role('checkbox', name='Select Shared Paths', exact=True).check()

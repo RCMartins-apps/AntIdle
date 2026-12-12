@@ -9,6 +9,7 @@ const resources = {
   sugar: 'Sugar', protein: 'Protein', water: 'Water', resin: 'Resin',
   tunnelingSpace: 'Tunneling space', knowledge: 'Knowledge',
 };
+let metricTitles;
 let catalog, saved, unit, icons, revision, drafts;
 let stale = false, saving = false, dirty = false, recoveryFailed = false;
 const draftHistory = workshopDraftHistory(form, snapshot => {
@@ -77,6 +78,7 @@ function valueOf(data, field) {
 }
 
 function render() {
+  renderTiers();
   const entries = fields();
   for (const id of new Set(entries.map(field => field.group))) document.getElementById(id).replaceChildren();
   for (const field of entries) {
@@ -113,11 +115,11 @@ function reviewChanges() {
   function display(value, field) {
     return value == null && field.optional ? 'Unlimited' : reviewAmount(value ?? 0, field.scale);
   }
-  return fields().flatMap(field => {
+  return tierChanges().concat(fields().flatMap(field => {
     const before = display(valueOf(saved, field), field);
     const after = display(valueOf(catalog, field), field);
     return before === after ? [] : [{...field, before, after, icon: icons[field.icon ?? field.key]}];
-  });
+  }));
 }
 
 async function saveBase() {
@@ -147,16 +149,25 @@ async function saveBase() {
 
 request().then(data => {
   ({catalog, unit, icons, revision} = data);
+  metricTitles = Object.fromEntries(data.metrics);
+  const picker = document.getElementById('metric');
+  for (const [id, label] of data.metrics) picker.append(new Option(label, id));
+  picker.onchange = renderTiers;
   saved = structuredClone(catalog);
   drafts = workshopDrafts(data.workspace, endpoint);
   const recovered = drafts.recover();
   stale = Boolean(recovered && recovered.revision !== revision);
-  if (recovered && !stale) catalog = {...recovered.catalog, jobs: recovered.catalog.jobs ?? structuredClone(saved.jobs)};
+  if (recovered && !stale) catalog = {milestones: structuredClone(saved.milestones), ...recovered.catalog, jobs: recovered.catalog.jobs ?? structuredClone(saved.jobs)};
   draftHistory.reset(catalog);
   render();
   refresh(false);
   form.hidden = false;
   const link = new URLSearchParams(location.hash.slice(1));
+  if (!stale && Object.hasOwn(metricTitles, link.get('metric'))) {
+    picker.value = link.get('metric');
+    document.getElementById('milestones').open = true;
+    renderTiers();
+  }
   if (!stale) form.querySelector('#' + CSS.escape(link.get('field') ?? 'missing'))?.focus();
   workshopStaleDraft({
     entry: () => stale ? drafts.recover() : null,
@@ -167,14 +178,21 @@ request().then(data => {
       return typeof value === 'number' && field ? reviewAmount(value, field.scale) : JSON.stringify(value);
     },
     apply(merged) {
-      catalog = {...merged, jobs: merged.jobs ?? structuredClone(saved.jobs)};
+      catalog = {milestones: structuredClone(saved.milestones), ...merged, jobs: merged.jobs ?? structuredClone(saved.jobs)};
       stale = false;
       draftHistory.reset(catalog);
       render();
       refresh();
     },
   });
-  const review = workshopDraftReview(reviewChanges, field => document.getElementById(fieldId(field)).focus(), saveBase);
+  const review = workshopDraftReview(reviewChanges, field => {
+    if (field.metric) {
+      document.getElementById('milestones').open = true;
+      picker.value = field.metric;
+      renderTiers();
+    }
+    document.getElementById(fieldId(field)).focus();
+  }, saveBase);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!saving && !stale && dirty) review();
@@ -197,3 +215,55 @@ request().then(data => {
     event.returnValue = '';
   });
 }).catch(showError);
+
+function tierChanges() {
+  return Object.entries(catalog.milestones).flatMap(([metric, tiers]) => tiers.flatMap((tier, i) =>
+    ['target', 'sugarPercent'].flatMap(key => {
+      const old = saved.milestones[metric][i][key];
+      return old === tier[key] ? [] : [{record: metricTitles[metric], metric, group: tier.id, key,
+        label: 'Tier ' + (i + 1) + (key === 'target' ? ' target' : ' sugar %'),
+        before: String(old), after: String(tier[key]), icon: key === 'target' ? null : icons.sugar}];
+    })));
+}
+
+function renderTiers() {
+  const panel = document.getElementById('tiers');
+  const metric = document.getElementById('metric').value;
+  const tiers = catalog.milestones[metric];
+  const sample = document.getElementById('sample-total');
+  const output = document.getElementById('tier-preview');
+  function preview() {
+    const total = sample.valueAsNumber;
+    const earned = tiers.filter(tier => total >= tier.target);
+    const multiplier = earned.reduce((factor, tier) => factor * (100 + tier.sugarPercent) / 100, 1);
+    const next = tiers[earned.length];
+    output.textContent = !Number.isFinite(total) ? 'Enter a total.' :
+      tiers.some((tier, i) => i && tier.target <= tiers[i - 1].target) ? 'Targets must increase.' :
+      earned.length + ' earned · Sugar ×' + Number(multiplier.toFixed(6)) + (next ? ' · Next at ' + next.target : ' · Complete');
+  }
+  panel.replaceChildren();
+  tiers.forEach((tier, i) => {
+    for (const key of ['target', 'sugarPercent']) {
+      const target = key === 'target';
+      const row = document.createElement('label');
+      row.className = 'chamber-bonus-row';
+      const caption = document.createElement('span');
+      if (!target) caption.append(workshopResourceIcon(icons.sugar));
+      caption.append('Tier ' + (i + 1) + (target ? ' target' : ' sugar (%)'));
+      const input = document.createElement('input');
+      Object.assign(input, {type: 'number', required: true, min: target ? 1 : 0, max: target ? 2147483647 : 10,
+        id: tier.id + '-' + key, value: tier[key]});
+      input.oninput = event => {
+        if (!input.validity.valid) return;
+        tier[key] = input.valueAsNumber;
+        draftHistory.record(catalog, null, event);
+        preview();
+        refresh();
+      };
+      row.append(caption, input);
+      panel.append(row);
+    }
+  });
+  sample.oninput = preview;
+  preview();
+}

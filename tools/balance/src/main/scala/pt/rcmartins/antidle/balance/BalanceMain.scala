@@ -29,7 +29,9 @@ object BalanceMain {
   private case class ColonyBaseEditorFields(
       unit: Long,
       icons: Map[String, UpgradeTuning.CostIcon],
-      jobs: ColonyBase.Jobs
+      jobs: ColonyBase.Jobs,
+      milestones: Map[String, List[ColonyBase.Tier]],
+      metrics: List[List[String]]
   )
 
   implicit private val colonyBaseEditorEncoder: JsonEncoder[ColonyBaseEditorFields] =
@@ -156,6 +158,27 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--validate-lineage"))) {
+      import pt.rcmartins.antidle.game.{ResourceIcons, Prestige}
+      pt.rcmartins.antidle.game.balance.LineageBalance
+        .checked(fs.readFileSync(0, "utf8").asInstanceOf[String]) match {
+        case Left(error) =>
+          println(CatalogProblem(error).toJson); js.Dynamic.global.process.exitCode = 1
+        case Right(_) =>
+          val icon = ResourceIcons.Dna
+          println(
+            js.JSON.stringify(
+              js.Dynamic.literal(
+                icons =
+                  js.JSON.parse(Map("dna" -> UpgradeTuning.CostIcon(icon.id, icon.path)).toJson),
+                titles =
+                  js.JSON.parse(Prestige.understandings.map(u => u.id -> u.title).toMap.toJson)
+              )
+            )
+          )
+      }
+      return
+    }
     if (args.sameElements(Array("--validate-population"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       PopulationBalance.checked(candidate) match {
@@ -170,6 +193,37 @@ object BalanceMain {
         case Left(error) =>
           println(CatalogProblem(error).toJson)
           js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
+    if (args.sameElements(Array("--preview-trails"))) {
+      import pt.rcmartins.antidle.game.{ExplorationDestination, ExplorationHelper, PheromoneTrails}
+      import pt.rcmartins.antidle.model.UpgradesData
+      val raw = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      ExplorationBalance.checked(raw) match {
+        case Left(error) =>
+          println(CatalogProblem(error).toJson); js.Dynamic.global.process.exitCode = 1
+        case Right(d) =>
+          ExplorationBalance.withDraft(d) {
+            val t = d.trails
+            val rows = ExplorationDestination.all
+              .filter(route => d.siteForRoute(route.id).nonEmpty && route.id != "rival-food-cache")
+              .flatMap { route =>
+                (t.minWorkers to t.maxWorkers by t.step).map { count =>
+                  val workers = count * Constants.u
+                  val (gain, cost) = PheromoneTrails.nominal(route, workers, UpgradesData.initial)
+                  List(
+                    route.id,
+                    ExplorationHelper.resource(route),
+                    count.toString,
+                    (PheromoneTrails.requiredScouts(workers) / Constants.u).toString,
+                    (gain * Constants.TicksPerSecond).toString,
+                    (cost * Constants.TicksPerSecond).toString
+                  )
+                }
+              }
+            println(rows.toJson)
+          }
       }
       return
     }
@@ -248,7 +302,15 @@ object BalanceMain {
             "broodPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Eggs,
             "colonyPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Colony
           ).map { case (field, icon) => field -> UpgradeTuning.CostIcon(icon.id, icon.path) }
-          println(ColonyBaseEditorFields(Constants.u, icons, definition.jobs).toJson)
+          println(
+            ColonyBaseEditorFields(
+              Constants.u,
+              icons,
+              definition.jobs,
+              definition.milestones,
+              definition.goals.map(g => List(g.id, g.title))
+            ).toJson
+          )
         case Left(error) =>
           println(CatalogProblem(error).toJson)
           js.Dynamic.global.process.exitCode = 1
@@ -285,7 +347,7 @@ object BalanceMain {
       return
     }
     require(
-      Set(2, 4, 5, 6, 7)(args.length),
+      Set(2, 4, 5, 6, 7, 8)(args.length),
       "Usage: node main.js config.json output-directory [upgrades.json chambers.json [colony-base.json [exploration.json [population.json]]]] or --upgrade-catalog"
     )
     // The comparison runner launches one fresh engine process per catalog set.
@@ -297,8 +359,11 @@ object BalanceMain {
     }
     if (args.length >= 5)
       ColonyBase.useScenarioCatalog(fs.readFileSync(args(4), "utf8").asInstanceOf[String])
-    if (args.length == 7)
+    if (args.length >= 7)
       PopulationBalance.useScenarioCatalog(fs.readFileSync(args(6), "utf8").asInstanceOf[String])
+    if (args.length == 8)
+      pt.rcmartins.antidle.game.balance.LineageBalance
+        .useScenarioCatalog(fs.readFileSync(args(7), "utf8").asInstanceOf[String])
     val config = fs
       .readFileSync(args(0), "utf8")
       .asInstanceOf[String]

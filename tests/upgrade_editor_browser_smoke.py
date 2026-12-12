@@ -274,6 +274,33 @@ def check(browser, origin, tuning, output):
     phone.close()
 
 
+def check_milestones(browser, origin, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/colony-base')
+        page.get_by_text('Milestones', exact=True).click()
+        page.locator('#metric').select_option('workers')
+        page.locator('#workers-1-target').fill('25')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('strictly increasing', timeout=20000)
+        page.locator('#workers-1-target').fill('12')
+        page.locator('#workers-1-sugarPercent').fill('5')
+        page.locator('#sample-total').fill('12')
+        expect(page.locator('#tier-preview')).to_contain_text('1 earned · Sugar ×1.05 · Next at 25')
+        if output:
+            page.locator('#tier-preview').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'milestones-workshop.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+        page.reload()
+        page.get_by_text('Milestones', exact=True).click()
+        page.locator('#metric').select_option('workers')
+        expect(page.locator('#workers-1-target')).to_have_value('12')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
 def check_explore(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -434,6 +461,57 @@ def check_explore(browser, origin, catalog_path, output):
         expect(page.locator('#status')).to_contain_text('Saved Explore settings')
         page.reload()
         expect(page.get_by_label('Guarantee water')).to_be_checked()
+        page.get_by_text('Collection trails', exact=True).click()
+        page.get_by_label('Workers per guide', exact=True).fill('7')
+        page.get_by_label('Base efficiency (%)').fill('80')
+        page.get_by_label('Supply scaling (%)').fill('50')
+        page.get_by_role('button', name='Preview trail').click()
+        crew = page.get_by_role('combobox', name='Trail workers', exact=True)
+        expect(crew).to_be_visible(timeout=20000)
+        crew.select_option('10')
+        expect(page.locator('#trail-rates')).to_contain_text('2 guides')
+        if output:
+            page.locator('#trail-rates').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'trail-editor.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        expect(page.get_by_label('Workers per guide', exact=True)).to_have_value('7')
+    finally:
+        page.close()
+
+
+def check_lineage(browser, origin, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/lineage')
+        picker = page.locator('#lineage-understanding')
+        picker.select_option('shared-paths')
+        page.get_by_label('DNA per founding').fill('2')
+        page.get_by_label('DNA cost').fill('3')
+        page.get_by_text('Preview next founding').click()
+        expect(page.locator('#eligibility')).to_contain_text('Insufficient DNA')
+        page.get_by_label('Banked DNA').fill('1')
+        expect(page.locator('#eligibility')).to_contain_text('Available')
+        page.locator('#shared-paths-requires').select_option('beyond-woodland')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Circular', timeout=20000)
+        page.locator('#shared-paths-requires').select_option('')
+        picker.select_option('satellite-nests')
+        page.locator('#satellite-nests-requires').select_option('shared-paths')
+        page.get_by_label('Previous foundings').fill('2')
+        page.get_by_label('Prerequisite already learned').check()
+        expect(page.locator('#eligibility')).to_contain_text('Available')
+        if output:
+            page.locator('#eligibility').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'lineage-workshop.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        picker.select_option('satellite-nests')
+        expect(page.locator('#satellite-nests-requires')).to_have_value('shared-paths')
+        expect(page.get_by_label('DNA per founding')).to_have_value('2')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
     finally:
         page.close()
 
@@ -512,7 +590,9 @@ def main():
         shutil.copyfile(balance_dir / 'chambers.json', chambers)
         shutil.copyfile(balance_dir / 'exploration.json', exploration)
         shutil.copyfile(balance_dir / 'population.json', population)
-        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration, population=population) as server:
+        lineage = Path(directory) / 'lineage.json'
+        shutil.copyfile(balance_dir / 'lineage.json', lineage)
+        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration, population=population, lineage=lineage) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with sync_playwright() as playwright:
@@ -521,8 +601,17 @@ def main():
                     browser = playwright.chromium.launch(**launch)
                     try:
                         check(browser, server.origin, tuning, output)
+                        base = Path(directory) / 'milestone-base.json'
+                        shutil.copyfile(balance_dir / 'colony-base.json', base)
+                        with EditorServer(0, balance_bundle(), colony_base=base) as isolated:
+                            Thread(target=isolated.serve_forever, daemon=True).start()
+                            try:
+                                check_milestones(browser, isolated.origin, output)
+                            finally:
+                                isolated.shutdown()
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
+                        check_lineage(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')

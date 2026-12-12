@@ -1,7 +1,7 @@
 'use strict';
 
 function workshopDrafts(workspace, route) {
-  const routes = {'/api/catalog': 'Upgrades', '/api/chambers': 'Chambers', '/api/colony-base': 'Colony Base', '/api/explore': 'Explore', '/api/population': 'Population'};
+  const routes = {'/api/catalog': 'Upgrades', '/api/chambers': 'Chambers', '/api/colony-base': 'Colony Base', '/api/explore': 'Explore', '/api/population': 'Population', '/api/lineage': 'Lineage'};
   const key = name => 'antidle-workshop-draft-v1:' + workspace + ':' + name;
   const summary = document.getElementById('draft-summary');
 
