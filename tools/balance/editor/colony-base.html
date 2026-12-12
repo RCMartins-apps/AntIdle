@@ -39,6 +39,14 @@
         <div id="aphid-tender" class="chamber-bonus-list"></div>
         <p>Starter stock and relocation batches each use 10 aphids, independently of the tending ratio.</p>
       </section>
+      <details id="milestones">
+        <summary>Milestones</summary>
+        <p>Lifetime totals carry over. Raising a target can remove an earned bonus.</p>
+        <label>Metric<select id="metric"></select></label>
+        <div id="tiers" class="chamber-bonus-list"></div>
+        <label>Sample lifetime total<input type="number" min="0" value="0" id="sample-total"></label>
+        <output id="tier-preview" aria-live="polite"></output>
+      </details>
     </form>
     <section class="comparison" aria-label="Balance comparison">
       <button type="button" id="compare" disabled>Compare draft</button>

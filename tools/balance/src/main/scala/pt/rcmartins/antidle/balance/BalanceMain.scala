@@ -29,7 +29,9 @@ object BalanceMain {
   private case class ColonyBaseEditorFields(
       unit: Long,
       icons: Map[String, UpgradeTuning.CostIcon],
-      jobs: ColonyBase.Jobs
+      jobs: ColonyBase.Jobs,
+      milestones: Map[String, List[ColonyBase.Tier]],
+      metrics: List[List[String]]
   )
 
   implicit private val colonyBaseEditorEncoder: JsonEncoder[ColonyBaseEditorFields] =
@@ -277,7 +279,15 @@ object BalanceMain {
             "broodPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Eggs,
             "colonyPlaces" -> pt.rcmartins.antidle.game.ResourceIcons.Colony
           ).map { case (field, icon) => field -> UpgradeTuning.CostIcon(icon.id, icon.path) }
-          println(ColonyBaseEditorFields(Constants.u, icons, definition.jobs).toJson)
+          println(
+            ColonyBaseEditorFields(
+              Constants.u,
+              icons,
+              definition.jobs,
+              definition.milestones,
+              definition.goals.map(g => List(g.id, g.title))
+            ).toJson
+          )
         case Left(error) =>
           println(CatalogProblem(error).toJson)
           js.Dynamic.global.process.exitCode = 1

@@ -103,6 +103,10 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
   );
   groups = [
     ['Colony Base', [...stock, ...capacities, ...places]],
+    ['Milestones', base.metrics.map(([metric, title]) => ({
+      title, detail: 'Tier targets and permanent sugar rewards',
+      url: link('/colony-base', {metric, field: metric + '-1-target'}),
+    }))],
     ['Chambers', chamberBonuses],
     ['Upgrades', research],
     ['Explore', sites],

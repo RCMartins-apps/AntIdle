@@ -274,6 +274,33 @@ def check(browser, origin, tuning, output):
     phone.close()
 
 
+def check_milestones(browser, origin, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/colony-base')
+        page.get_by_text('Milestones', exact=True).click()
+        page.locator('#metric').select_option('workers')
+        page.locator('#workers-1-target').fill('25')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('strictly increasing', timeout=20000)
+        page.locator('#workers-1-target').fill('12')
+        page.locator('#workers-1-sugarPercent').fill('5')
+        page.locator('#sample-total').fill('12')
+        expect(page.locator('#tier-preview')).to_contain_text('1 earned · Sugar ×1.05 · Next at 25')
+        if output:
+            page.locator('#tier-preview').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'milestones-workshop.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+        page.reload()
+        page.get_by_text('Milestones', exact=True).click()
+        page.locator('#metric').select_option('workers')
+        expect(page.locator('#workers-1-target')).to_have_value('12')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
 def check_explore(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -513,6 +540,14 @@ def main():
                     browser = playwright.chromium.launch(**launch)
                     try:
                         check(browser, server.origin, tuning, output)
+                        base = Path(directory) / 'milestone-base.json'
+                        shutil.copyfile(balance_dir / 'colony-base.json', base)
+                        with EditorServer(0, balance_bundle(), colony_base=base) as isolated:
+                            Thread(target=isolated.serve_forever, daemon=True).start()
+                            try:
+                                check_milestones(browser, isolated.origin, output)
+                            finally:
+                                isolated.shutdown()
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)

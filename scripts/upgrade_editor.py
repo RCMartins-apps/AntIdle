@@ -121,6 +121,7 @@ class EditorServer(ThreadingHTTPServer):
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-colony-base')
             catalog = json.loads(source)
             catalog['jobs'] = metadata.pop('jobs')
+            catalog['milestones'] = metadata.pop('milestones')
             data = {**metadata, 'catalog': catalog}
         elif route == EXPLORE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')

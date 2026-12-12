@@ -25,7 +25,7 @@ object ColonyMilestones {
   ): Goal =
     Goal(id, title, tiers.map(_ * u), amount, resource = true)
 
-  val goals: List[Goal] = List(
+  private[game] val stock: List[Goal] = List(
     resource("sugar", "Sugar gathered", List(100, 1000, 10000, 100000, 1000000), _.sugarU.total),
     resource("protein", "Protein gathered", List(10, 100, 1000, 10000), _.proteinU.total),
     resource("knowledge", "Knowledge gathered", List(25, 100, 500, 1000), _.knowledgeU.total),
@@ -61,6 +61,17 @@ object ColonyMilestones {
     ),
     Goal("queens", "Daughter queens raised", List(1, 3, 10), _.daughterQueensMatured.total.toLong)
   )
+
+  import balance.ColonyBase
+  def goals: List[Goal] = ColonyBase.current.goals
+  private[game] def configure(catalog: ColonyBase.Definition): List[Goal] = stock.map { g =>
+    g.copy(targets = catalog.milestones(g.id).map(t => t.target * (if (g.resource) u else 1L)))
+  }
+
+  def reward(goal: Goal, target: Long): String = {
+    val percent = ColonyBase.current.milestones(goal.id)(goal.targets.indexOf(target)).sugarPercent
+    "×" + UINumbersUtils.decimalRatio(BigInt(100 + percent), BigInt(100))
+  }
 
   def peak(goal: Goal, stats: StatisticsData): Option[Long] = goal.id match {
     case "sugar"     => Some(stats.maxSugarU.total)
@@ -112,23 +123,36 @@ object ColonyMilestones {
 
   def bonus(stats: StatisticsData): Int = goals.map(_.completed(stats)).sum
   private lazy val ratios: Vector[(BigInt, BigInt)] =
-    Vector.tabulate(goals.map(_.targets.size).sum + 1)(n =>
+    Vector.tabulate(stock.map(_.targets.size).sum + 1)(n =>
       BigInt(101).pow(n) -> BigInt(100).pow(n)
     )
 
+  private[game] def ratio(
+      stats: StatisticsData,
+      catalog: ColonyBase.Definition
+  ): (BigInt, BigInt) = {
+    if (catalog.standardRewards) ratios(catalog.goals.map(_.completed(stats)).sum)
+    else
+      catalog.goals.foldLeft(BigInt(1) -> BigInt(1)) { case ((n, d), g) =>
+        val count = g.completed(stats)
+        val (a, b) = catalog.rewardRatios(g.id)(count)
+        (n * a, d * b)
+      }
+  }
+
   def multiplier(stats: StatisticsData): String = {
-    val (n, d) = ratios(bonus(stats))
+    val (n, d) = ratio(stats, ColonyBase.current)
     UINumbersUtils.decimalRatio(n, d)
   }
 
   def sugar(amount: Long, stats: StatisticsData): Long = {
-    val (n, d) = ratios(bonus(stats))
+    val (n, d) = ratio(stats, ColonyBase.current)
     if (amount <= 0L) amount else (BigInt(amount) * n / d).min(BigInt(Long.MaxValue)).toLong
   }
 
   // Deposit units needed for a retained enhanced yield, rounded up for overflow refunds.
   def baseSugar(retained: Long, stats: StatisticsData): Long = {
-    val (n, d) = ratios(bonus(stats))
+    val (n, d) = ratio(stats, ColonyBase.current)
     ((BigInt(Math.max(0L, retained)) * d + n - 1) / n).toLong
   }
 
