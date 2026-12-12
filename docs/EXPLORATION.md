@@ -197,4 +197,4 @@ are reproducible heuristic checks, not a claim about player enjoyment.
 
 Trail Logistics is outer-map colony research: efficiency rises from 60% to 75%,
 with supplies scaled by the same factor (+25%). Guide quotas and normal upkeep
-are unchanged. Current previews derive the percentage from research flags.
+are unchanged. Current previews use the owned Workshop trail efficiency bonuses. Additional bonuses add percentage points up to 100%.

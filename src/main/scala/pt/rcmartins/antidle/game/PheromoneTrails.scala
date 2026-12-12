@@ -2,15 +2,13 @@ package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.game.Constants._
+import pt.rcmartins.antidle.game.balance.UpgradeBalance
 
 /** Safe, continuous collection: shared finite deposits, no mission slots or extra rewards. */
 object PheromoneTrails {
   val EfficiencyPercent: Long = 60L
-  val LogisticsEfficiencyPercent: Long = 75L
-  def efficiency(upgrades: UpgradesData): Long = if (
-    upgrades(UpgradesData.UpgradeType.TrailLogistics).unlocked
-  ) LogisticsEfficiencyPercent
-  else EfficiencyPercent
+  def efficiency(upgrades: UpgradesData): Long =
+    UpgradeBalance.trailEfficiency(upgrades, EfficiencyPercent)
 
   val Capacity: Long = ExplorationProgression.MaxWorkers
   val Step: Long = ExplorationProgression.WorkerStep
