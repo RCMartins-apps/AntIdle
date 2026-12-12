@@ -2,19 +2,20 @@ package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
-import pt.rcmartins.antidle.game.balance.ChamberPricing
+import pt.rcmartins.antidle.game.balance.{ChamberPricing, ColonyBase}
 import pt.rcmartins.antidle.model.Chamber.ChamberType
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.AphidTending
 
 object AphidHusbandry {
-  val SugarPerWorkerSecond: Long = 8000L
-  val ProteinPerWorkerSecond: Long = 100L
+  def SugarPerWorkerSecond: Long = ColonyBase.current.jobs.aphidSugarPerSecond
+  def ProteinPerWorkerSecond: Long = ColonyBase.current.jobs.aphidProteinPerSecond
 
   def BasePlacesPerLevel: Int = ChamberPricing.slotsPerLevel(ChamberType.Aphid, "aphid")
   def ShelteredPlacesPerLevel: Int =
     BasePlacesPerLevel + ChamberPricing.slotsPerLevel(ChamberType.Aphid, "aphidShelters")
 
-  val AphidsPerTender: Long = 10L
+  def AphidsPerTender: Long = ColonyBase.current.jobs.aphidsPerTender
+  private val StarterAphids = 10L
   def housing(nest: NestAttributes): Long =
     ChamberBonuses.slots(nest, "aphid").toLong +
       (if (nest.aphidSheltersActive) ChamberBonuses.slots(nest, "aphidShelters") else 0L)
@@ -31,11 +32,11 @@ object AphidHusbandry {
     val stocked =
       if (!nest.aphidsInitialized) nest.copy(aphids = housing(nest), aphidsInitialized = true)
       else nest.copy(aphids = Math.max(0L, nest.aphids))
-    val first = stocked.aphids == 0L && housing(stocked) >= AphidsPerTender &&
+    val first = stocked.aphids == 0L && housing(stocked) >= StarterAphids &&
       data.upgrades(AphidTending).unlocked && DiscoveryProgression.WildAphids.found(
         data.exploration
       )
-    data.copy(nestAttributes = if (first) stocked.copy(aphids = AphidsPerTender) else stocked)
+    data.copy(nestAttributes = if (first) stocked.copy(aphids = StarterAphids) else stocked)
   }
 
   def workers(ants: AntsData, nest: NestAttributes, upgrades: UpgradesData): Long =
@@ -69,13 +70,16 @@ object AphidHusbandry {
       nest: NestAttributes,
       upgrades: UpgradesData,
       protein: Long
-  ): Long =
-    Prestige.sugar(
-      proteinPerTick(ants, nest, upgrades, protein) * sugarPerWorkerSecond(
-        upgrades,
-        nest
-      ) / ProteinPerWorkerSecond,
-      ants.lineage
-    )
+  ): Long = {
+    val sugarRate = sugarPerWorkerSecond(upgrades, nest)
+    val proteinRate = ProteinPerWorkerSecond
+    val produced =
+      if (proteinRate == 0L) workers(ants, nest, upgrades) * sugarRate / TicksPerSecond
+      else {
+        val fed = proteinPerTick(ants, nest, upgrades, protein)
+        fed / proteinRate * sugarRate + fed % proteinRate * sugarRate / proteinRate
+      }
+    Prestige.sugar(produced, ants.lineage)
+  }
 
 }

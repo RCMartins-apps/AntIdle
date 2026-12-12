@@ -3,11 +3,11 @@
   'use strict';
   const media = matchMedia('(max-width: 767px)');
   const groups = {
-    nest: { label: 'Nest', tabs: ['nest', 'tasks', 'chambers'] },
-    explore: { label: 'Explore', tabs: ['explore', 'discoveries', 'territory'], path: 'm12 2 9 5v10l-9 5-9-5V7ZM12 8l4 4-4 4-4-4Z' },
-    upgrades: { label: 'Upgrades', tabs: ['upgrades', 'purchased'], path: 'm12 3 8 8h-5v10H9V11H4Z' },
-    lineage: { label: 'Lineage', tabs: ['lineage', 'milestones'], path: 'm3 7 5 4 4-7 4 7 5-4-2 13H5ZM6 16h12' },
-    settings: { label: 'Settings', tabs: ['settings', 'wiki'], path: 'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z' }
+    nest: { label: 'Nest' },
+    explore: { label: 'Explore', path: 'm12 2 9 5v10l-9 5-9-5V7ZM12 8l4 4-4 4-4-4Z' },
+    upgrades: { label: 'Upgrades', path: 'm12 3 8 8h-5v10H9V11H4Z' },
+    lineage: { label: 'Lineage', path: 'm3 7 5 4 4-7 4 7 5-4-2 13H5ZM6 16h12' },
+    settings: { label: 'Settings', path: 'M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1 1-3ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z' }
   };
   const nestIcons = {
     nest: 'M20 14c0 5-3.6 8-8 8s-8-3-8-8S8 2 12 2s8 7 8 12ZM9 7l-2 4',
@@ -24,11 +24,6 @@
     if (!tabs || app.dataset.mobileNavigation) return;
     app.dataset.mobileNavigation = 'ready';
     const last = {}, scroll = {};
-    const labels = {nest: 'Brood', explore: 'Map', upgrades: 'Available', lineage: 'Founding'};
-    for (const [id, label] of Object.entries(labels)) {
-      const a = app.querySelector('#' + id + '-tab');
-      if (a) a.innerHTML = `<span class=desktop-tab-label>${a.textContent}</span><span class=mobile-tab-label>${label}</span>`;
-    }
     let current = 'nest', group = 'nest', changing = false, returnView = 'nest';
     let restoreFrame = 0;
     function restoreScroll(id) {
@@ -42,16 +37,27 @@
       });
     }
     const tab = id => app.querySelector('#' + id + '-tab');
-    let availableTabs = new Set(['nest', 'settings', 'wiki', 'milestones']);
+    const anchors = () => [...tabs.querySelectorAll('a[role=tab]')];
+    const idOf = anchor => anchor.id.slice(0, -4);
+    let availableTabs = new Set(anchors().map(idOf));
     const available = id => availableTabs.has(id);
-    const groupFor = id => id === 'milestones' && !available('lineage') ? 'settings' : Object.keys(groups).find(key => groups[key].tabs.includes(id)) || 'settings';
+    const groupFor = id => {
+      const spec = tab(id)?.dataset;
+      if (!spec) return 'settings';
+      return spec.navFallbackGroup && !available(spec.navGroup) ? spec.navFallbackGroup : spec.navGroup;
+    };
+    const panelTab = id => {
+      const anchor = tab(id);
+      return anchor && anchors().find(base =>
+        base.dataset.bsToggle === 'tab' && base.getAttribute('aria-controls') === anchor.getAttribute('aria-controls'));
+    };
     const nav = document.createElement('nav');
     nav.className = 'mobile-bottom-nav'; nav.setAttribute('aria-label', 'Main navigation');
     for (const [key, spec] of Object.entries(groups)) {
       const button = document.createElement('button');
       button.type = 'button'; button.dataset.destination = key;
       button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${key === 'nest' ? app.dataset.nestIconPath : spec.path}"/></svg><span>${spec.label}</span>`;
-      button.addEventListener('click', () => select(available(last[key]) ? last[key] : spec.tabs.find(available)));
+      button.addEventListener('click', () => select(available(last[key]) ? last[key] : anchors().map(idOf).find(id => available(id) && groupFor(id) === key)));
       nav.append(button);
     }
     app.append(nav);
@@ -62,26 +68,15 @@
         nav.querySelector(`[data-destination="${group}"]`)?.focus({preventScroll: true});
       }
     });
-    // Secondary views share their existing panels without duplicating controls/state.
-    function secondary(id, label, parent) {
-      const li = document.createElement('li'); li.className = 'nav-item';
-      const a = document.createElement('a'); a.id = id + '-tab'; a.href = '#' + parent + 'Content';
-      a.className = 'nav-link mobile-secondary'; a.setAttribute('role', 'tab'); a.setAttribute('aria-controls', parent + 'Content'); a.textContent = label;
-      a.addEventListener('click', event => { event.preventDefault(); select(id); });
-      li.append(a); tabs.append(li);
-    }
-    secondary('chambers', 'Chambers', 'nest'); secondary('purchased', 'Purchased', 'upgrades');
     let renderedView = current;
     function refresh() {
-      tab('chambers').parentElement.hidden = !available('chambers');
-      tab('purchased').parentElement.hidden = !available('purchased');
       group = groupFor(current);
       if (!available(current)) { select('nest'); return; }
-      for (const a of tabs.querySelectorAll('a[role=tab]')) {
-        const id = a.id.replace(/-tab$/, '');
-        if (labels[id] && !a.querySelector('.mobile-tab-label')) a.innerHTML = `<span class=desktop-tab-label>${a.textContent}</span><span class=mobile-tab-label>${labels[id]}</span>`;
+      for (const a of anchors()) {
+        const id = idOf(a);
         decorateNestTab(a, id);
-        a.parentElement.dataset.mobileGroup = id === 'milestones' && !available('lineage') ? 'settings' : groupFor(id);
+        if (a.classList.contains('mobile-secondary')) a.classList.toggle('disabled', !media.matches);
+        a.parentElement.dataset.mobileGroup = groupFor(id);
         if (media.matches) {
           a.setAttribute('aria-selected', String(id === current));
           a.classList.toggle('active', id === current);
@@ -96,7 +91,7 @@
       app.dataset.mobileSubtabs = String([...tabs.children].filter(li => !li.hidden && li.dataset.mobileGroup === group).length);
       for (const button of nav.children) {
         const key = button.dataset.destination;
-        button.hidden = !groups[key].tabs.some(id => available(id) && !['chambers', 'purchased', 'milestones'].includes(id));
+        button.hidden = !available(key);
         button.setAttribute('aria-current', key === group ? 'page' : 'false');
       }
     }
@@ -106,9 +101,9 @@
       if (groupFor(id) === 'settings' && group !== 'settings') returnView = current;
       current = id; group = groupFor(id); last[group] = id;
       if (id === 'purchased') { const purchased = app.querySelector('.purchased-upgrades'); if (purchased) purchased.open = true; }
-      const base = id === 'chambers' ? 'nest' : id === 'purchased' ? 'upgrades' : id;
+      const base = panelTab(id);
       changing = true;
-      bootstrap.Tab.getOrCreateInstance(tab(base)).show();
+      if (base) bootstrap.Tab.getOrCreateInstance(base).show();
       changing = false; refresh();
       restoreScroll(id);
     }
@@ -119,7 +114,7 @@
     });
     tabs.addEventListener('shown.bs.tab', event => {
       if (!changing) {
-        const id = event.target.id.replace(/-tab$/, '');
+        const id = idOf(event.target);
         if (groupFor(id) === 'settings' && group !== 'settings') returnView = current;
         current = id; group = groupFor(id); last[group] = id; refresh();
         restoreScroll(id);
@@ -128,15 +123,15 @@
     // Bootstrap ignores a click on an already-active base anchor; handle secondary→base too.
     tabs.addEventListener('click', event => {
       const a = event.target.closest('a[role=tab]');
-      if (media.matches && a && !a.classList.contains('mobile-secondary')) {
-        event.preventDefault(); event.stopPropagation(); select(a.id.replace(/-tab$/, ''));
+      if (media.matches && a) {
+        event.preventDefault(); event.stopPropagation(); select(idOf(a));
       }
     });
     media.addEventListener('change', () => {
-      const base = current === 'chambers' ? 'nest' : current === 'purchased' ? 'upgrades' : current;
+      const base = panelTab(current);
       if (!media.matches) {
-        for (const a of tabs.querySelectorAll('a[role=tab]')) {
-          const active = a === tab(base); a.classList.toggle('active', active);
+        for (const a of anchors()) {
+          const active = a === base; a.classList.toggle('active', active);
           a.setAttribute('aria-selected', String(active));
         }
       }
@@ -144,13 +139,13 @@
     });
     tabs.addEventListener('keydown', event => {
       if (!media.matches || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-      const visible = [...tabs.querySelectorAll('a[role=tab]')].filter(a => available(a.id.replace(/-tab$/, '')) && groupFor(a.id.replace(/-tab$/, '')) === group);
+      const visible = anchors().filter(a => available(idOf(a)) && groupFor(idOf(a)) === group);
       const index = visible.indexOf(document.activeElement);
       if (index < 0) return;
       event.preventDefault(); event.stopPropagation();
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? visible.length - 1 :
         (index + (event.key === 'ArrowRight' ? 1 : -1) + visible.length) % visible.length;
-      select(visible[next].id.replace(/-tab$/, '')); visible[next].focus({preventScroll: true});
+      select(idOf(visible[next])); visible[next].focus({preventScroll: true});
     }, true);
     app.addEventListener('antidle-tabs-changed', event => {
       availableTabs = new Set(event.detail);

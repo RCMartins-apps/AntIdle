@@ -214,15 +214,29 @@ def check(browser, origin, tuning, output):
     assert 'bonuses' not in json.loads(tuning.read_text())['ImproveSugarCollectorTask1']
     page.get_by_label('Add bonus', exact=True).select_option('slotCapacity')
     page.get_by_label('Slots added').fill('3')
-    save_changes(page)
+    page.get_by_label('Add bonus', exact=True).select_option('scoutDurationReduction')
+    page.get_by_label('Reduction (%)').fill('12')
+    page.get_by_label('Add bonus', exact=True).select_option('trailEfficiency')
+    page.get_by_label('Added percentage points').fill('20')
+    review = review_save(page)
+    expect(review).to_contain_text('Scout travel time reduction')
+    expect(review).to_contain_text('Collection trail efficiency')
+    review.get_by_role('button', name='Confirm save', exact=True).click()
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert json.loads(tuning.read_text())['ImproveSugarCollectorTask1']['bonuses'] == [
-        {'type': 'slotCapacity', 'slot': 'expedition', 'count': 3}
+        {'type': 'slotCapacity', 'slot': 'expedition', 'count': 3},
+        {'type': 'scoutDurationReduction', 'percent': 12},
+        {'type': 'trailEfficiency', 'points': 20},
     ]
     page.reload()
     page.get_by_label('Find an upgrade').fill('Foraging Techniques 1')
     page.get_by_label('Find an upgrade').press('Enter')
     expect(page.get_by_label('Slots added')).to_have_value('3')
+    expect(page.get_by_label('Reduction (%)')).to_have_value('12')
+    expect(page.get_by_label('Added percentage points')).to_have_value('20')
+    if output:
+        page.get_by_label('Reduction (%)').evaluate("(el) => el.scrollIntoView({block: 'center'})")
+        page.screenshot(path=str(output / 'exploration-upgrade-bonuses.png'))
     assert not errors, errors
     assert not unexpected_requests, unexpected_requests
     context.close()
@@ -260,6 +274,284 @@ def check(browser, origin, tuning, output):
     phone.close()
 
 
+def check_milestones(browser, origin, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/colony-base')
+        page.get_by_text('Milestones', exact=True).click()
+        page.locator('#metric').select_option('workers')
+        page.locator('#workers-1-target').fill('25')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('strictly increasing', timeout=20000)
+        page.locator('#workers-1-target').fill('12')
+        page.locator('#workers-1-sugarPercent').fill('5')
+        page.locator('#sample-total').fill('12')
+        expect(page.locator('#tier-preview')).to_contain_text('1 earned · Sugar ×1.05 · Next at 25')
+        if output:
+            page.locator('#tier-preview').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'milestones-workshop.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+        page.reload()
+        page.get_by_text('Milestones', exact=True).click()
+        page.locator('#metric').select_option('workers')
+        expect(page.locator('#workers-1-target')).to_have_value('12')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
+def check_explore(browser, origin, catalog_path, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/settings-index')
+        search = page.get_by_label('Search balance settings')
+        expect(search).to_be_enabled()
+        search.fill('finite knowledge')
+        page.get_by_role('link', name='(0, -1) · Finite Knowledge', exact=True).click()
+        knowledge = page.get_by_label('Finite Knowledge')
+        expect(page.locator('#explore-site option:checked')).to_have_text('(0, -1)')
+        expect(knowledge).to_be_focused()
+        expect(knowledge).to_have_value('800')
+        if output:
+            page.screenshot(path=str(output / 'explore-workshop-mobile.png'))
+        expect(page.get_by_label('Base search time (s)')).to_have_attribute('placeholder', '180')
+        expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_value('45')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+        knowledge.fill('1')
+        expect(page.locator('#knowledge-warning')).to_contain_text('Progression may stall')
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(knowledge).to_have_value('800')
+        expect(page.locator('#knowledge-warning')).to_be_hidden()
+        page.get_by_label('Base search time (s)').fill('90')
+        page.get_by_label('Collect Insects · Finite deposit').fill('240')
+        page.get_by_label('Collect Insects · Base trip time (s)').fill('25')
+        page.get_by_text('Scout missions', exact=True).click()
+        page.get_by_label('Reveal time (s)').fill('75')
+        page.get_by_label('Default search time (s)').fill('120')
+        page.get_by_label('Sugar per scout').fill('7')
+        page.get_by_label('Minimum scouts per mission').fill('2')
+        page.get_by_label('Maximum scouts per mission').fill('1')
+        expect(page.locator('#save')).to_be_disabled()
+        page.get_by_label('Maximum scouts per mission').fill('3')
+        page.get_by_role('button', name='Preview crews').click()
+        result = page.locator('#scout-result')
+        expect(result).to_contain_text('2 scouts · Reveal 37.6s · Search 45s · 14', timeout=20000)
+        expect(result).to_contain_text('3 scouts · Reveal 25s · Search 30s · 21')
+        expect(result).not_to_contain_text('1 scout ·')
+        if output:
+            result.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'scout-preview.png'))
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('Default → 90')
+        expect(dialog).to_contain_text('60 → 75')
+        expect(dialog).to_contain_text('45 → 25')
+        assert 'searchSeconds' not in json.loads(catalog_path.read_text())['sites']['woodland-edge']
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        after = json.loads(catalog_path.read_text())
+        assert after['scouts'] == dict(revealSeconds=75, searchSeconds=120, sugarPerScout=7, minCrew=2, maxCrew=3)
+        assert after['sites']['woodland-edge'] == {'knowledge': 8000000, 'searchSeconds': 90}
+        assert after['routes']['woodland-edge'] == {'deposit': 2400000, 'collectionSeconds': 25}
+        page.reload()
+        expect(page.get_by_label('Collect Insects · Finite deposit')).to_have_value('240')
+        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        expect(page.get_by_label('Finite Knowledge')).to_have_value('800')
+        expect(page.get_by_label('Base search time (s)')).to_have_attribute('placeholder', '120')
+        expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_count(0)
+        page.get_by_text('Map layout', exact=True).click()
+        priority = page.get_by_label('Discovery priority', exact=True)
+        expect(priority).to_have_value('1')
+        priority.fill('1.5')
+        page.get_by_role('button', name='Update selected hex').click()
+        expect(page.locator('#explore-layout')).to_contain_text('Enter a whole discovery priority')
+        priority.fill('3')
+        page.get_by_label('q coordinate').fill('2')
+        page.get_by_label('r coordinate').fill('-1')
+        page.get_by_label('New hex ID').fill('custom-water-hex')
+        page.get_by_label('Unlock gate').select_option('outer')
+        page.get_by_role('button', name='Add hex', exact=True).click()
+        expect(page.get_by_label('Site', exact=True)).to_have_value('custom-water-hex')
+        page.get_by_label('Finite Knowledge').fill('25')
+        page.get_by_role('button', name='Move Collect Water here', exact=True).click()
+        expect(page.get_by_text('Assigned routes: Collect Water')).to_be_visible()
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('(2, -1)')
+        expect(dialog).to_contain_text('Discovery priority 3')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        page.get_by_label('Site', exact=True).select_option('custom-water-hex')
+        expect(page.get_by_label('Finite Knowledge')).to_have_value('25')
+        saved_hex = next(hex_record for hex_record in json.loads(catalog_path.read_text())['layout']
+                         if hex_record['id'] == 'custom-water-hex')
+        assert saved_hex == {'id': 'custom-water-hex', 'q': 2, 'r': -1,
+                             'routes': ['scavenge-water'], 'beyondWoodland': True, 'discoveryPriority': 3}
+        layout = page.locator('details').filter(has=page.get_by_text('Map layout', exact=True))
+        if layout.get_attribute('open') is None:
+            page.get_by_text('Map layout', exact=True).click()
+        expect(priority).to_have_value('3')
+        if output:
+            priority.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'discovery-priority.png'))
+        page.get_by_label('Route ID', exact=True).fill('custom-water-pool')
+        page.get_by_label('Deposit per hex').fill('120')
+        page.get_by_role('button', name='Add route', exact=True).click()
+        expect(page.get_by_text('Assigned routes: Collect Water, custom-water-pool')).to_be_visible()
+        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        page.get_by_label('Route definition').select_option('custom-water-pool')
+        page.get_by_role('button', name='Attach to this hex').click()
+        expect(page.get_by_text('Assigned routes: custom-water-pool', exact=True)).to_be_visible()
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('custom-water-pool')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        route_catalog = json.loads(catalog_path.read_text())
+        assert route_catalog['routes']['custom-water-pool']['deposit'] == 1200000
+        assert {row['id'] for row in route_catalog['layout'] if 'custom-water-pool' in row['routes']} == {
+            'custom-water-hex', 'aphid-thicket'
+        }
+        page.reload()
+        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        expect(page.get_by_label('Collect water · Finite deposit')).to_have_value('120')
+        page.get_by_text('Map layout', exact=True).click()
+        page.get_by_text('Generation rules', exact=True).click()
+        page.get_by_role('button', name='Add ring').click()
+        page.get_by_label('Guarantee water').check()
+        page.get_by_label('Site count', exact=True).fill('12')
+        preview = page.get_by_role('button', name='Preview seed')
+        preview.click()
+        result = page.locator('#ring-result')
+        expect(result).to_contain_text('free coordinates', timeout=20000)
+        page.get_by_label('Site count', exact=True).fill('6')
+        preview.click()
+        expect(result.locator('div')).to_have_count(6, timeout=20000)
+        expect(result.locator('.resource-water').first).to_be_visible()
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+        if output:
+            result.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'ring-preview.png'))
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('Seed 42')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        expect(page.get_by_label('Guarantee water')).to_be_checked()
+        page.get_by_text('Collection trails', exact=True).click()
+        page.get_by_label('Workers per guide', exact=True).fill('7')
+        page.get_by_label('Base efficiency (%)').fill('80')
+        page.get_by_label('Supply scaling (%)').fill('50')
+        page.get_by_role('button', name='Preview trail').click()
+        crew = page.get_by_role('combobox', name='Trail workers', exact=True)
+        expect(crew).to_be_visible(timeout=20000)
+        crew.select_option('10')
+        expect(page.locator('#trail-rates')).to_contain_text('2 guides')
+        if output:
+            page.locator('#trail-rates').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'trail-editor.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        expect(page.get_by_label('Workers per guide', exact=True)).to_have_value('7')
+    finally:
+        page.close()
+
+
+def check_lineage(browser, origin, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/lineage')
+        picker = page.locator('#lineage-understanding')
+        picker.select_option('shared-paths')
+        page.get_by_label('DNA per founding').fill('2')
+        page.get_by_label('DNA cost').fill('3')
+        page.get_by_text('Preview next founding').click()
+        expect(page.locator('#eligibility')).to_contain_text('Insufficient DNA')
+        page.get_by_label('Banked DNA').fill('1')
+        expect(page.locator('#eligibility')).to_contain_text('Available')
+        page.locator('#shared-paths-requires').select_option('beyond-woodland')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Circular', timeout=20000)
+        page.locator('#shared-paths-requires').select_option('')
+        picker.select_option('satellite-nests')
+        page.locator('#satellite-nests-requires').select_option('shared-paths')
+        page.get_by_label('Previous foundings').fill('2')
+        page.get_by_label('Prerequisite already learned').check()
+        expect(page.locator('#eligibility')).to_contain_text('Available')
+        if output:
+            page.locator('#eligibility').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'lineage-workshop.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        picker.select_option('satellite-nests')
+        expect(page.locator('#satellite-nests-requires')).to_have_value('shared-paths')
+        expect(page.get_by_label('DNA per founding')).to_have_value('2')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
+def check_population(browser, origin, catalog_path, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/settings-index')
+        search = page.get_by_label('Search balance settings')
+        expect(search).to_be_enabled()
+        search.fill('scout larval care')
+        page.get_by_role('link', name='Scout · Larval care time').click()
+        care = page.get_by_label('Larval care time (s)', exact=True)
+        expect(care).to_be_focused()
+        expect(care).to_have_value('60')
+        upkeep = page.get_by_label('Adult upkeep · Sugar/s', exact=True)
+        expect(upkeep).to_have_value('0.2')
+        if output:
+            page.screenshot(path=str(output / 'population-workshop-mobile.png'))
+        care.fill('72')
+        upkeep.fill('0.17')
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(upkeep).to_have_value('0.2')
+        page.get_by_role('button', name='Redo', exact=True).click()
+        expect(upkeep).to_have_value('0.17')
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('60 → 72')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Population settings')
+        scout = json.loads(catalog_path.read_text())['scout']
+        assert scout['adultSugarPerSecond'] == 1700 and scout['larvaCare'] == 3600000
+        page.reload()
+        expect(care).to_have_value('72')
+        expect(upkeep).to_have_value('0.17')
+        page.locator('#population-caste').select_option('daughter-queen')
+        page.get_by_text('Royal Brood', exact=True).click()
+        preview = page.locator('#royal-preview')
+        expect(preview).to_contain_text('600s')
+        page.get_by_label('Nurses per slot').fill('0')
+        expect(page.locator('#save')).to_be_disabled()
+        page.get_by_label('Nurses per slot').fill('5')
+        page.get_by_label('Larva care (nurse-seconds)').fill('1200')
+        page.get_by_label('Larva · Water / nurse-second').fill('0.02')
+        expect(preview).to_contain_text('360s')
+        expect(preview).to_contain_text('1100 110 50')
+        if output:
+            preview.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'royal-preview.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Population settings')
+        page.reload()
+        page.locator('#population-caste').select_option('daughter-queen')
+        expect(page.get_by_label('Larva care (nurse-seconds)')).to_have_value('1200')
+        page.locator('#population-caste').select_option('scout')
+        page.get_by_label('Minimum adult lifespan (min)').fill('61')
+        expect(page.locator('#population-warning')).to_contain_text('exceeds its maximum')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Invalid care, feeding, upkeep or lifespan settings.')
+        assert json.loads(catalog_path.read_text())['scout']['minLifeMinutes'] == 45
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
 def main():
     output = Path(sys.argv[1]) if len(sys.argv) == 2 else None
     if output:
@@ -267,10 +559,16 @@ def main():
     with TemporaryDirectory() as directory:
         tuning = Path(directory) / 'upgrades.json'
         chambers = Path(directory) / 'chambers.json'
+        exploration = Path(directory) / 'exploration.json'
+        population = Path(directory) / 'population.json'
         balance_dir = Path(__file__).resolve().parents[1] / 'src/main/balance'
         shutil.copyfile(balance_dir / 'upgrades.json', tuning)
         shutil.copyfile(balance_dir / 'chambers.json', chambers)
-        with EditorServer(0, balance_bundle(), tuning, chambers) as server:
+        shutil.copyfile(balance_dir / 'exploration.json', exploration)
+        shutil.copyfile(balance_dir / 'population.json', population)
+        lineage = Path(directory) / 'lineage.json'
+        shutil.copyfile(balance_dir / 'lineage.json', lineage)
+        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration, population=population, lineage=lineage) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with sync_playwright() as playwright:
@@ -279,6 +577,17 @@ def main():
                     browser = playwright.chromium.launch(**launch)
                     try:
                         check(browser, server.origin, tuning, output)
+                        base = Path(directory) / 'milestone-base.json'
+                        shutil.copyfile(balance_dir / 'colony-base.json', base)
+                        with EditorServer(0, balance_bundle(), colony_base=base) as isolated:
+                            Thread(target=isolated.serve_forever, daemon=True).start()
+                            try:
+                                check_milestones(browser, isolated.origin, output)
+                            finally:
+                                isolated.shutdown()
+                        check_explore(browser, server.origin, exploration, output)
+                        check_population(browser, server.origin, population, output)
+                        check_lineage(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')

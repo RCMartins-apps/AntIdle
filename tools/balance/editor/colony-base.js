@@ -9,6 +9,7 @@ const resources = {
   sugar: 'Sugar', protein: 'Protein', water: 'Water', resin: 'Resin',
   tunnelingSpace: 'Tunneling space', knowledge: 'Knowledge',
 };
+let metricTitles;
 let catalog, saved, unit, icons, revision, drafts;
 let stale = false, saving = false, dirty = false, recoveryFailed = false;
 const draftHistory = workshopDraftHistory(form, snapshot => {
@@ -32,7 +33,7 @@ async function request(options) {
 function refresh(persist = true) {
   dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
   if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog, base: saved} : null);
-  document.getElementById('review-stale').hidden = !stale;
+  document.getElementById('review-stale').disabled = !stale;
   form.inert = stale || saving;
   save.disabled = stale || saving || !dirty;
   revert.disabled = saving || (!stale && !dirty);
@@ -50,7 +51,19 @@ function fields() {
     record: 'Base bonuses', group: 'base-bonuses', object: 'storage', key,
     label: name + ' storage', scale: unit, optional: key === 'knowledge',
   }));
-  return [...stock, ...storage,
+  const rate = (record, group, key, label, icon) => ({
+    record, group, object: 'jobs', key, label, icon, max: 1000, step: 5 / unit, scale: unit,
+  });
+  const jobs = [
+    rate('Sugar Collector', 'sugar-collector', 'sugarPerSecond', 'First worker output / s', 'sugar'),
+    rate('Sugar Collector', 'sugar-collector', 'sugarPenaltyPerSecond', 'Marginal output decrease per worker / s', 'sugar'),
+    rate('Water Collector', 'water-collector', 'waterPerSecond', 'Output per worker / s', 'water'),
+    rate('Aphid Tender', 'aphid-tender', 'aphidSugarPerSecond', 'Sugar produced per worker / s', 'sugar'),
+    rate('Aphid Tender', 'aphid-tender', 'aphidProteinPerSecond', 'Protein consumed per worker / s', 'protein'),
+    {record: 'Aphid Tender', group: 'aphid-tender', object: 'jobs', key: 'aphidsPerTender',
+      label: 'Aphids per worker', scale: 1, min: 1},
+  ];
+  return [...stock, ...storage, ...jobs,
     {record: 'Base bonuses', group: 'base-bonuses', key: 'broodPlaces', label: 'Brood places', scale: 1},
     {record: 'Base bonuses', group: 'base-bonuses', key: 'colonyPlaces', label: 'Colony places', scale: 1},
   ];
@@ -65,22 +78,24 @@ function valueOf(data, field) {
 }
 
 function render() {
-  for (const id of ['starting-stock', 'base-bonuses']) document.getElementById(id).replaceChildren();
-  for (const field of fields()) {
+  renderTiers();
+  const entries = fields();
+  for (const id of new Set(entries.map(field => field.group))) document.getElementById(id).replaceChildren();
+  for (const field of entries) {
     const row = document.createElement('label');
     row.className = 'chamber-bonus-row';
     const caption = document.createElement('span');
     caption.className = 'field-name';
-    const icon = icons[field.key];
+    const icon = icons[field.icon ?? field.key];
     if (icon) caption.append(workshopResourceIcon(icon));
     caption.append(field.label);
     const input = document.createElement('input');
     const value = valueOf(catalog, field);
     input.id = fieldId(field);
     input.type = 'number';
-    input.min = '0';
-    input.max = String(field.scale === 1 ? 2147483647 : Math.floor(Number.MAX_SAFE_INTEGER / unit));
-    input.step = String(1 / field.scale);
+    input.min = String(field.min ?? 0);
+    input.max = String(field.max ?? (field.scale === 1 ? 2147483647 : Math.floor(Number.MAX_SAFE_INTEGER / unit)));
+    input.step = String(field.step ?? (1 / field.scale));
     input.required = !field.optional;
     if (field.optional) input.placeholder = 'No limit';
     input.value = value == null && field.optional ? '' : String((value ?? 0) / field.scale);
@@ -100,11 +115,11 @@ function reviewChanges() {
   function display(value, field) {
     return value == null && field.optional ? 'Unlimited' : reviewAmount(value ?? 0, field.scale);
   }
-  return fields().flatMap(field => {
+  return tierChanges().concat(fields().flatMap(field => {
     const before = display(valueOf(saved, field), field);
     const after = display(valueOf(catalog, field), field);
-    return before === after ? [] : [{...field, before, after, icon: icons[field.key]}];
-  });
+    return before === after ? [] : [{...field, before, after, icon: icons[field.icon ?? field.key]}];
+  }));
 }
 
 async function saveBase() {
@@ -134,30 +149,50 @@ async function saveBase() {
 
 request().then(data => {
   ({catalog, unit, icons, revision} = data);
+  metricTitles = Object.fromEntries(data.metrics);
+  const picker = document.getElementById('metric');
+  for (const [id, label] of data.metrics) picker.append(new Option(label, id));
+  picker.onchange = renderTiers;
   saved = structuredClone(catalog);
   drafts = workshopDrafts(data.workspace, endpoint);
   const recovered = drafts.recover();
   stale = Boolean(recovered && recovered.revision !== revision);
-  if (recovered && !stale) catalog = recovered.catalog;
+  if (recovered && !stale) catalog = {milestones: structuredClone(saved.milestones), ...recovered.catalog, jobs: recovered.catalog.jobs ?? structuredClone(saved.jobs)};
   draftHistory.reset(catalog);
   render();
   refresh(false);
   form.hidden = false;
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (!stale && Object.hasOwn(metricTitles, link.get('metric'))) {
+    picker.value = link.get('metric');
+    document.getElementById('milestones').open = true;
+    renderTiers();
+  }
+  if (!stale) form.querySelector('#' + CSS.escape(link.get('field') ?? 'missing'))?.focus();
   workshopStaleDraft({
     entry: () => stale ? drafts.recover() : null,
     latest: () => saved,
-    format: (value, path) => value === null && path[0] === 'storage' ? 'Unlimited' :
-      typeof value === 'number' && ['startingStock', 'storage'].includes(path[0]) ?
-        reviewAmount(value, unit) : JSON.stringify(value),
+    format: (value, path) => {
+      if (value === null && path[0] === 'storage') return 'Unlimited';
+      const field = fields().find(field => field.object === path[0] && field.key === path[1]);
+      return typeof value === 'number' && field ? reviewAmount(value, field.scale) : JSON.stringify(value);
+    },
     apply(merged) {
-      catalog = merged;
+      catalog = {milestones: structuredClone(saved.milestones), ...merged, jobs: merged.jobs ?? structuredClone(saved.jobs)};
       stale = false;
       draftHistory.reset(catalog);
       render();
       refresh();
     },
   });
-  const review = workshopDraftReview(reviewChanges, field => document.getElementById(fieldId(field)).focus(), saveBase);
+  const review = workshopDraftReview(reviewChanges, field => {
+    if (field.metric) {
+      document.getElementById('milestones').open = true;
+      picker.value = field.metric;
+      renderTiers();
+    }
+    document.getElementById(fieldId(field)).focus();
+  }, saveBase);
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!saving && !stale && dirty) review();
@@ -180,3 +215,55 @@ request().then(data => {
     event.returnValue = '';
   });
 }).catch(showError);
+
+function tierChanges() {
+  return Object.entries(catalog.milestones).flatMap(([metric, tiers]) => tiers.flatMap((tier, i) =>
+    ['target', 'sugarPercent'].flatMap(key => {
+      const old = saved.milestones[metric][i][key];
+      return old === tier[key] ? [] : [{record: metricTitles[metric], metric, group: tier.id, key,
+        label: 'Tier ' + (i + 1) + (key === 'target' ? ' target' : ' sugar %'),
+        before: String(old), after: String(tier[key]), icon: key === 'target' ? null : icons.sugar}];
+    })));
+}
+
+function renderTiers() {
+  const panel = document.getElementById('tiers');
+  const metric = document.getElementById('metric').value;
+  const tiers = catalog.milestones[metric];
+  const sample = document.getElementById('sample-total');
+  const output = document.getElementById('tier-preview');
+  function preview() {
+    const total = sample.valueAsNumber;
+    const earned = tiers.filter(tier => total >= tier.target);
+    const multiplier = earned.reduce((factor, tier) => factor * (100 + tier.sugarPercent) / 100, 1);
+    const next = tiers[earned.length];
+    output.textContent = !Number.isFinite(total) ? 'Enter a total.' :
+      tiers.some((tier, i) => i && tier.target <= tiers[i - 1].target) ? 'Targets must increase.' :
+      earned.length + ' earned · Sugar ×' + Number(multiplier.toFixed(6)) + (next ? ' · Next at ' + next.target : ' · Complete');
+  }
+  panel.replaceChildren();
+  tiers.forEach((tier, i) => {
+    for (const key of ['target', 'sugarPercent']) {
+      const target = key === 'target';
+      const row = document.createElement('label');
+      row.className = 'chamber-bonus-row';
+      const caption = document.createElement('span');
+      if (!target) caption.append(workshopResourceIcon(icons.sugar));
+      caption.append('Tier ' + (i + 1) + (target ? ' target' : ' sugar (%)'));
+      const input = document.createElement('input');
+      Object.assign(input, {type: 'number', required: true, min: target ? 1 : 0, max: target ? 2147483647 : 10,
+        id: tier.id + '-' + key, value: tier[key]});
+      input.oninput = event => {
+        if (!input.validity.valid) return;
+        tier[key] = input.valueAsNumber;
+        draftHistory.record(catalog, null, event);
+        preview();
+        refresh();
+      };
+      row.append(caption, input);
+      panel.append(row);
+    }
+  });
+  sample.oninput = preview;
+  preview();
+}

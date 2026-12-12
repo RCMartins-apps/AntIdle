@@ -20,6 +20,51 @@ class UpgradeTuningSuite extends FunSuite {
     assert(UpgradeTuning.load("{}").isLeft)
   }
 
+  test("custom IDs support typed effects and are included in dependency validation") {
+    val custom = Custom("custom-protein-stores")
+    val definition = UpgradeDefinition(
+      "Protein Stores",
+      ActionCost.empty,
+      UpgradeRequirements(upgrades = List(StandardWorkers)),
+      "",
+      List(UpgradeBonus.StorageCapacity("protein", 250000L))
+    )
+    val added = catalog.updated(custom, definition)
+    assertEquals(UpgradeTuning.load(encode(added)).map(_(custom)), Right(definition))
+    val owned = UpgradesData(
+      UpgradesData.initial.upgrades
+        .updated(custom, pt.rcmartins.antidle.model.UpgradeData(show = true, unlocked = true))
+    )
+    assertEquals(UpgradeBalance.storageCapacity("protein", owned, added), 250000L)
+    assertEquals(UpgradeBalance.storageCapacity("protein", UpgradesData.initial, added), 0L)
+    val otherResources = List("sugar", "water", "resin", "tunnelingSpace")
+    val multi = added.updated(
+      custom,
+      definition.copy(bonuses =
+        otherResources.map(UpgradeBonus.StorageCapacity(_, 100000L)) :+
+          UpgradeBonus.StorageCapacity("water", 50000L)
+      )
+    )
+    val loaded = UpgradeTuning.load(encode(multi)).fold(error => fail(error), identity)
+    otherResources.foreach { resource =>
+      assertEquals(
+        UpgradeBalance.storageCapacity(resource, owned, loaded),
+        if (resource == "water") 150000L else 100000L
+      )
+    }
+    assertEquals(UpgradeBalance.storageCapacity("protein", owned, loaded), 0L)
+    val broken = added.updated(
+      custom,
+      definition.copy(requirements = UpgradeRequirements(upgrades = List(Custom("custom-missing"))))
+    )
+    assert(UpgradeTuning.load(encode(broken)).isLeft)
+    val loop = added.updated(
+      StandardWorkers,
+      catalog(StandardWorkers).copy(requirements = UpgradeRequirements(upgrades = List(custom)))
+    )
+    assert(UpgradeTuning.load(encode(loop)).left.toOption.exists(_.contains("Dependency cycle")))
+  }
+
   test("a catalog edit redirects an owned upgrade from sugar to protein") {
     val owned = UpgradesData.initial.unlock(ImproveSugarCollectorTask1)
     val edited = change(ImproveSugarCollectorTask1)(
@@ -59,16 +104,40 @@ class UpgradeTuningSuite extends FunSuite {
 
   test("the schema exposes expedition slots and owned upgrades stack their edited counts") {
     val editor = UpgradeTuning.catalog(encode(catalog)).fold(error => fail(error), identity)
-    assertEquals(editor.bonusKinds.map(_.id).toSet, Set("productionPercent", "slotCapacity"))
+    assert(
+      Set(
+        "productionPercent",
+        "storageCapacity",
+        "slotCapacity",
+        "layingTimeReduction",
+        "broodNurseCare",
+        "scoutDurationReduction",
+        "trailEfficiency"
+      )
+        .subsetOf(editor.bonusKinds.map(_.id).toSet)
+    )
     val edited = change(AdditionalExpeditionSlot)(
       _.copy(bonuses = List(UpgradeBonus.SlotCapacity("expedition", 3)))
     ).fold(error => fail(error), identity)
     val owned = UpgradesData.initial.unlock(AdditionalExpeditionSlot, CoordinatedExpeditions)
     assertEquals(UpgradeBalance.addedSlots("expedition", owned, edited), 4)
+    val multi = change(AdditionalExpeditionSlot)(
+      _.copy(bonuses =
+        List(
+          UpgradeBonus.SlotCapacity("population", 10),
+          UpgradeBonus.SlotCapacity("brood", 3),
+          UpgradeBonus.SlotCapacity("royalBrood", 2)
+        )
+      )
+    ).fold(error => fail(error), identity)
+    assertEquals(UpgradeBalance.addedSlots("population", owned, multi), 10)
+    assertEquals(UpgradeBalance.addedSlots("brood", owned, multi), 3)
+    assertEquals(UpgradeBalance.addedSlots("royalBrood", owned, multi), 2)
+    assertEquals(UpgradeBalance.addedSlots("royalBrood", UpgradesData.initial, multi), 0)
     assertEquals(UpgradeBalance.addedSlots("expedition", UpgradesData.initial, edited), 0)
     assert(
       change(AdditionalExpeditionSlot)(
-        _.copy(bonuses = List(UpgradeBonus.SlotCapacity("brood", 3)))
+        _.copy(bonuses = List(UpgradeBonus.SlotCapacity("unknown", 3)))
       ).isLeft
     )
     assert(
@@ -76,6 +145,50 @@ class UpgradeTuningSuite extends FunSuite {
         _.copy(bonuses = List(UpgradeBonus.SlotCapacity("expedition", 101)))
       ).isLeft
     )
+  }
+
+  test("custom exploration bonuses stack with shipped research and respect their caps") {
+    val custom = Custom("custom-exploration")
+    val definition = UpgradeDefinition(
+      "Exploration",
+      ActionCost.empty,
+      UpgradeRequirements(),
+      "",
+      List(UpgradeBonus.ScoutDurationReduction(10), UpgradeBonus.TrailEfficiency(12))
+    )
+    val edited = UpgradeTuning.load(encode(catalog.updated(custom, definition))).toOption.get
+    val shipped = UpgradesData.initial.unlock(ScoutWayfinding, TrailLogistics)
+    val owned = UpgradesData(
+      shipped.upgrades.updated(
+        custom,
+        pt.rcmartins.antidle.model.UpgradeData(show = true, unlocked = true)
+      )
+    )
+    assertEquals(UpgradeBalance.scoutDurationPercent(shipped, edited), 80L)
+    assertEquals(UpgradeBalance.trailEfficiency(shipped, 60L, edited), 75L)
+    assertEquals(UpgradeBalance.scoutDurationPercent(owned, edited), 70L)
+    assertEquals(UpgradeBalance.trailEfficiency(owned, 60L, edited), 87L)
+
+    val strong = definition.copy(bonuses =
+      List(UpgradeBonus.ScoutDurationReduction(90), UpgradeBonus.TrailEfficiency(40))
+    )
+    val capped = UpgradeTuning.load(encode(catalog.updated(custom, strong))).toOption.get
+    assertEquals(UpgradeBalance.scoutDurationPercent(owned, capped), 10L)
+    assertEquals(UpgradeBalance.trailEfficiency(owned, 60L, capped), 100L)
+    assert(
+      change(ScoutWayfinding)(
+        _.copy(bonuses = List(UpgradeBonus.ScoutDurationReduction(91)))
+      ).isLeft
+    )
+    assert(change(TrailLogistics)(_.copy(bonuses = List(UpgradeBonus.TrailEfficiency(0)))).isLeft)
+  }
+
+  test("shipped brood research preserves laying time and nurse output") {
+    val owned = UpgradesData.initial.unlock(QueensRhythm, NurseTraining)
+    assertEquals(UpgradeBalance.layingTimePercent(UpgradesData.initial), 100L)
+    assertEquals(UpgradeBalance.broodNurseCarePercent(UpgradesData.initial), 100L)
+    assertEquals(UpgradeBalance.layingTimePercent(owned), 80L)
+    assertEquals(UpgradeBalance.broodNurseCarePercent(owned), 150L)
   }
 
   test("renewable production targets are independent even when they yield the same resource") {

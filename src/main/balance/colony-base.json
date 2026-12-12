@@ -16,5 +16,13 @@
     "resin": 2000000
   },
   "broodPlaces": 2,
-  "colonyPlaces": 10
+  "colonyPlaces": 10,
+  "jobs": {
+    "sugarPerSecond": 4000,
+    "sugarPenaltyPerSecond": 50,
+    "waterPerSecond": 1500,
+    "aphidSugarPerSecond": 8000,
+    "aphidProteinPerSecond": 100,
+    "aphidsPerTender": 10
+  }
 }

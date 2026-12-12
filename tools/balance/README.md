@@ -71,7 +71,7 @@ python3 scripts/balance.py --out /tmp/pacing-after --policy balanced --seed 42 -
 ```
 
 The report highlights three intervals: colony start to the first small worker,
-the first revealed hex to the first completed Woodland Edge search, and Royal
+the first revealed hex to the first completed (0, -1) search, and Royal
 Nursery completion to the first daughter ready to found. Each row links to a
 normal save at the start of that interval. Replay it in the playtest slot
 at normal speed. The longest recorded wait describes that policy's missing

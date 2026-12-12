@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Population · Colony Workshop</title>
+  <link rel="stylesheet" href="/editor.css">
+  <script src="/draft-storage.js" defer></script>
+  <script src="/draft-history.js" defer></script>
+  <script src="/draft-review.js" defer></script>
+  <script src="/stale-draft.js" defer></script>
+  <script src="/validation.js" defer></script>
+  <script src="/comparison.js" defer></script>
+  <script src="/resource-icons.js" defer></script>
+  <script src="/record-editor.js" defer></script>
+  <script src="/population.js" defer></script>
+</head>
+<body>
+  <!-- workshop-header -->
+  <p id="draft-summary" hidden></p>
+  <p id="status" role="status" aria-live="polite">Loading population settings…</p>
+  <main class="chamber-workspace">
+    <form id="population-editor" class="inspector chamber-editor" hidden>
+      <label><span id="population-caste-label">Caste</span><select id="population-caste" aria-labelledby="population-caste-label"></select></label>
+      <p id="population-warning" data-catalog-warning role="status" hidden></p>
+      <div id="population-fields" class="chamber-bonus-list"></div>
+    </form>
+    <section class="comparison" aria-label="Balance comparison">
+      <button type="button" id="compare" disabled>Compare draft</button>
+      <button type="button" id="cancel-comparison" hidden>Cancel comparison</button>
+      <p id="comparison-status" aria-live="polite"></p>
+      <div id="comparison-result"></div>
+    </section>
+  </main>
+  <dialog class="draft-review" aria-labelledby="draft-review-title">
+    <h2 id="draft-review-title">Review changes before saving</h2>
+    <div class="draft-review-results"></div>
+    <div class="draft-review-actions">
+      <button type="button" class="draft-review-cancel" autofocus>Cancel</button>
+      <button type="button" class="primary draft-review-confirm">Confirm save</button>
+    </div>
+  </dialog>
+  <dialog id="stale-review" class="draft-review" aria-labelledby="stale-review-title">
+    <h2 id="stale-review-title">Review stale draft</h2>
+    <div class="draft-review-results stale-review-results"></div>
+    <div class="draft-review-actions">
+      <button type="button" class="stale-review-cancel" autofocus>Cancel</button>
+      <button type="button" class="primary stale-review-apply">Reapply selected edits</button>
+    </div>
+  </dialog>
+</body>
+</html>

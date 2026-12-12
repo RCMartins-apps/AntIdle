@@ -126,7 +126,7 @@ object UpgradesData {
     implicit val decoder: JsonDecoder[UpgradeType] = DeriveJsonDecoder.gen[UpgradeType]
     implicit val encoder: JsonEncoder[UpgradeType] = DeriveJsonEncoder.gen[UpgradeType]
 
-    val all: Seq[UpgradeType] = Seq(
+    val builtIn: Seq[UpgradeType] = Seq(
       StandardWorkers,
       UnlockQueensChamber,
       ImproveSugarCollectorTask1,
@@ -160,9 +160,25 @@ object UpgradesData {
       TerritoryGuards,
     )
 
+    final case class Custom(name: String) extends UpgradeType
+
+    def fromCatalogId(name: String): Option[UpgradeType] =
+      builtIn
+        .find(_.name == name)
+        .orElse(
+          Option.when(name.matches("custom-[a-z0-9]+(?:-[a-z0-9]+)*") && name.length <= 72)(
+            Custom(name)
+          )
+        )
+
+    def all: Seq[UpgradeType] = UpgradeBalance.orderedIds
+
+    def ordered(ids: Iterable[UpgradeType]): Seq[UpgradeType] =
+      builtIn ++ ids.collect { case id: Custom => id }.toList.sortBy(_.name)
+
   }
 
-  val initial: UpgradesData =
+  lazy val initial: UpgradesData =
     UpgradesData(UpgradeType.all.map(_ -> UpgradeData.empty).toMap)
 
 }

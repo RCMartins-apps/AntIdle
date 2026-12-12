@@ -146,7 +146,7 @@ private[main] object WikiView {
         sectionTag(
           h5("Royal Brood"),
           p(
-            "Up to five Royal Nurses tend one daughter queen. Full staffing takes about 10 minutes. Care pauses when supplies run out and keeps its progress."
+            "Royal Nurses tend a daughter queen through the egg, larva and pupa stages. Care pauses when supplies run out and keeps its progress."
           ),
           p("Once the daughter queen matures, open Lineage to review founding the next colony.")
         )

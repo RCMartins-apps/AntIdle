@@ -1,6 +1,7 @@
 package pt.rcmartins.antidle.game.balance
 
 import zio.json._
+import pt.rcmartins.antidle.game.Constants.{u, TicksPerSecond}
 
 object ColonyBase {
   final case class Resources(
@@ -20,12 +21,47 @@ object ColonyBase {
     implicit val codec: JsonCodec[Resources] = DeriveJsonCodec.gen[Resources]
   }
 
+  @jsonNoExtraFields
+  final case class Jobs(
+      sugarPerSecond: Long = 4000L,
+      sugarPenaltyPerSecond: Long = 50L,
+      waterPerSecond: Long = 1500L,
+      aphidSugarPerSecond: Long = 8000L,
+      aphidProteinPerSecond: Long = 100L,
+      aphidsPerTender: Int = 10
+  )
+
+  object Jobs {
+    implicit val codec: JsonCodec[Jobs] = DeriveJsonCodec.gen[Jobs]
+  }
+
+  final case class Tier(id: String, target: Long, sugarPercent: Int)
+  object Tier { implicit val codec: JsonCodec[Tier] = DeriveJsonCodec.gen[Tier] }
+  lazy val defaults: Map[String, List[Tier]] =
+    pt.rcmartins.antidle.game.ColonyMilestones.stock.map { goal =>
+      goal.id -> goal.targets.zipWithIndex.map { case (n, i) =>
+        Tier(s"${goal.id}-${i + 1}", if (goal.resource) n / u else n, 1)
+      }
+    }.toMap
+
+  @jsonNoExtraFields
   final case class Definition(
       startingStock: Resources,
       storage: Resources,
       broodPlaces: Int,
-      colonyPlaces: Int
-  )
+      colonyPlaces: Int,
+      jobs: Jobs = Jobs(),
+      milestones: Map[String, List[Tier]] = defaults
+  ) {
+    lazy val goals = pt.rcmartins.antidle.game.ColonyMilestones.configure(this)
+    lazy val standardRewards = milestones.values.forall(_.forall(_.sugarPercent == 1))
+    lazy val rewardRatios = milestones.map { case (id, tiers) =>
+      id -> tiers.scanLeft(BigInt(1) -> BigInt(1)) { case ((n, d), t) =>
+        (n * (100 + t.sugarPercent), d * 100)
+      }
+    }
+
+  }
 
   object Definition {
     implicit val codec: JsonCodec[Definition] = DeriveJsonCodec.gen[Definition]
@@ -35,7 +71,34 @@ object ColonyBase {
     json.fromJson[Definition].flatMap { definition =>
       val stock = definition.startingStock.amounts(0L)
       val storage = definition.storage.amounts(Long.MaxValue)
-      if (stock.exists(_ < 0L) || storage.exists(_ < 0L))
+      val jobs = definition.jobs
+      val rates = List(
+        jobs.sugarPerSecond,
+        jobs.sugarPenaltyPerSecond,
+        jobs.waterPerSecond,
+        jobs.aphidSugarPerSecond,
+        jobs.aphidProteinPerSecond
+      )
+      if (
+        definition.milestones.keySet != defaults.keySet || definition.milestones.exists {
+          case (id, tiers) =>
+            tiers.map(_.id) != defaults(id).map(_.id) || tiers
+              .map(_.target) != tiers.map(_.target).sorted.distinct ||
+              tiers.exists(t =>
+                t.target < 1 || t.target > Int.MaxValue || t.sugarPercent < 0 || t.sugarPercent > 10
+              )
+        }
+      )
+        Left(
+          "Keep all milestone IDs, strictly increasing positive targets and sugar rewards from 0 to 10%."
+        )
+      else if (rates.exists(rate => rate < 0L || rate > 1000L * u))
+        Left("Job rates must be between 0 and 1000 resources per second")
+      else if (rates.exists(_ % TicksPerSecond != 0L))
+        Left("Job rates must use increments of 0.0005 resources per second")
+      else if (jobs.aphidsPerTender <= 0)
+        Left("Aphids per tender must be positive")
+      else if (stock.exists(_ < 0L) || storage.exists(_ < 0L))
         Left("Starting stock and storage must be nonnegative")
       else if (stock.zip(storage).exists { case (amount, limit) => amount > limit })
         Left("Starting stock must fit in base storage")

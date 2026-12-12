@@ -347,4 +347,33 @@ class CollectionTrailsSuite extends FunSuite {
     assert(predicted.units > 0L)
   }
 
+  test("trail draft rounds guides and applies preview rates, resizing saved crews safely") {
+    import balance.ExplorationBalance
+    val current = ExplorationBalance.current
+    val draft = current.copy(trails = ExplorationBalance.Trails(6, 18, 3, 7, 80, 50))
+    val original = assign(colony, NectarMeadow, 25)
+    assert(ExplorationBalance.checked(draft.toJson).isRight)
+    assert(
+      ExplorationBalance.checked(draft.copy(trails = draft.trails.copy(step = 5)).toJson).isLeft
+    )
+    ExplorationBalance.withDraft(draft) {
+      import PheromoneTrails._
+      val first = adjust(colony, NectarMeadow.id, Step)
+      assertEquals(workers(first.ants), 6 * u)
+      assertEquals(guides(first.ants, first.exploration), u)
+      val second = adjust(first, NectarMeadow.id, Step)
+      assertEquals(guides(second.ants, second.exploration), 2 * u)
+      val (reward, cost) = nominal(NectarMeadow, 9 * u, second.upgrades)
+      val next = tick(second)
+      assertEquals(
+        next.basicResources.sugar.amount - second.basicResources.sugar.amount,
+        reward - cost
+      )
+      val restored = reconcile(load(original))
+      assertEquals(workers(restored.ants), 18 * u)
+      assertEquals(guides(restored.ants, restored.exploration), 3 * u)
+      assertEquals(restored.exploration.depleted, original.exploration.depleted)
+    }
+  }
+
 }

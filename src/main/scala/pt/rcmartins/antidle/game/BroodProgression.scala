@@ -1,6 +1,7 @@
 package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.model._
+import pt.rcmartins.antidle.game.balance.PopulationBalance
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType
 
@@ -47,9 +48,7 @@ object BroodProgression {
       upgrades: UpgradesData = UpgradesData.initial
   ): Long = {
     val base = (if (ants.standardWorkersUnlocked) 20L else 5L) * TicksPerSecond
-    val percent =
-      if (upgrades(UpgradeType.QueensRhythm).unlocked) MilestoneResearch.LayingIntervalPercent
-      else 100L
+    val percent = balance.UpgradeBalance.layingTimePercent(upgrades)
     val denominator = 100L + ChamberBonuses.layingSpeed(nest)
     (base * percent + denominator - 1L) / denominator
   }
@@ -84,8 +83,12 @@ object BroodProgression {
     data.copy(ants =
       data.ants.copy(
         layingCooldown = ticks,
-        eggsAndLarvae =
-          data.ants.eggsAndLarvae :+ AntBrood.Developing(data.currentTick, kind, laying = true)
+        eggsAndLarvae = data.ants.eggsAndLarvae :+ AntBrood.Developing(
+          data.currentTick,
+          kind,
+          laying = true,
+          development = Some(PopulationBalance.development(kind))
+        )
       )
     )
 
@@ -251,15 +254,14 @@ object BroodProgression {
       val larvalCare =
         Math.max(0L, Math.min(brood.larvaEnd - brood.eggEnd, progress - brood.eggEnd))
       ActionCost(
-        sugar = 20L * u * larvalCare / (brood.larvaEnd - brood.eggEnd),
-        protein = 2L * u * larvalCare / (brood.larvaEnd - brood.eggEnd)
+        sugar = brood.profile.sugar * larvalCare / (brood.larvaEnd - brood.eggEnd),
+        protein = brood.profile.protein * larvalCare / (brood.larvaEnd - brood.eggEnd)
       )
     }
   }
 
   def carePerNurse(upgrades: UpgradesData): Long =
-    2L * u * (if (upgrades(UpgradeType.NurseTraining).unlocked) MilestoneResearch.NurseCarePercent
-              else 100L) / 100L
+    2L * u * balance.UpgradeBalance.broodNurseCarePercent(upgrades) / 100L
 
   def nurseContribution(workers: Long, upgrades: UpgradesData, small: Boolean): Long =
     workers / u * carePerNurse(upgrades) / (if (small) 2L else 1L)

@@ -59,24 +59,40 @@ object Actions {
   def purchaseUnderstanding(id: String): Unit =
     actionUpdater.writer.onNext(Prestige.purchase(_, id))
 
-  def foundDaughterColony(selected: Seq[String] = Nil, drySeason: Boolean = false): Unit =
-    saves.SaveLoad.withWriteLock {
-      actionUpdater.writer.onNext { data =>
-        val next = Prestige.found(data, selected, drySeason)
-        if (next == data) data
-        else
-          saves.SaveLoad.saveToLocalStorage(next) match {
-            case Left(saves.SaveLoad.Conflict) => data
-            case result =>
-              Utils.pause = true
-              scala.scalajs.js.timers.setTimeout(0) {
-                saves.SaveLoad.reloadDataFromLoadedSave(next, messageAlert = None)
-                result.left.foreach(saves.SaveLoad.showError)
-              }
-              next
-          }
-      }
+  def foundDaughterColony(
+      selected: Seq[String],
+      drySeason: Boolean,
+      onResult: Either[String, Unit] => Unit
+  ): Unit = {
+    def reject(message: String): Unit = {
+      scala.scalajs.js.timers.setTimeout(0)(onResult(Left(message)))
+      ()
     }
+    saves.SaveLoad.withWriteLock(
+      actionUpdater.writer.onNext { data =>
+        Prestige.reviewBlocker(data, selected, drySeason) match {
+          case Some(reason) =>
+            reject(reason)
+            data
+          case None =>
+            val next = Prestige.found(data, selected, drySeason)
+            saves.SaveLoad.saveToLocalStorage(next) match {
+              case Left(error) =>
+                reject(s"${error.message} The colony was preserved.")
+                data
+              case Right(_) =>
+                Utils.pause = true
+                scala.scalajs.js.timers.setTimeout(0) {
+                  saves.SaveLoad.reloadDataFromLoadedSave(next, messageAlert = None)
+                  onResult(Right(()))
+                }
+                next
+            }
+        }
+      },
+      () => reject("Could not access the colony save. Try again.")
+    )
+  }
 
   def claimTerritory(workers: Int, guards: Int): Unit =
     actionUpdater.writer.onNext(TerritoryProgression.claim(_, workers, guards))

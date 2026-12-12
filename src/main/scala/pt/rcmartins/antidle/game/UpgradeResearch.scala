@@ -16,9 +16,20 @@ object UpgradeResearch {
 
   def purchase(data: AllData, upgrade: UpgradeType): AllData =
     if (!canPurchase(data, upgrade)) data
-    else
+    else {
+      val purchased =
+        data.spendResources(upgrade.cost).copy(upgrades = data.upgrades.unlock(upgrade))
+      val withSlots =
+        if (
+          upgrade.definition.bonuses.exists {
+            case balance.UpgradeBonus.SlotCapacity("population" | "brood" | "royalBrood", _) => true
+            case _ => false
+          }
+        ) ChamberBonuses.reconcileSlotCapacities(purchased)
+        else purchased
       UpgradeVisibility
-        .reconcile(data.spendResources(upgrade.cost).copy(upgrades = data.upgrades.unlock(upgrade)))
+        .reconcile(withSlots)
         .addEvent(EventLog.important(s"Research completed: ${upgrade.title}."))
+    }
 
 }

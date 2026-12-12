@@ -1,26 +1,34 @@
 package pt.rcmartins.antidle.game
 
 import pt.rcmartins.antidle.game.Constants._
-import pt.rcmartins.antidle.game.balance.UpgradeBalance
+import pt.rcmartins.antidle.game.balance.{ColonyBase, UpgradeBalance}
 import pt.rcmartins.antidle.model.{AntTask, AntsData, Lineage, NestAttributes, UpgradesData}
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType._
 
 object Foraging {
-  val ProductiveCollectors: Long =
-    (defaultTaskCollectSugarTick - 1L) / sugarCollectorPenaltyTick + 1L
+  private def baseRate: Long = ColonyBase.current.jobs.sugarPerSecond / TicksPerSecond
 
-  private def penaltyPerTick(upgrades: UpgradesData): Long =
-    if (upgrades(EstablishedTrails).unlocked) sugarCollectorPenaltyTick * 4L / 5L
-    else sugarCollectorPenaltyTick
+  private def penaltyPerTick(upgrades: UpgradesData): Long = {
+    val penalty = ColonyBase.current.jobs.sugarPenaltyPerSecond / TicksPerSecond
+    if (upgrades(EstablishedTrails).unlocked) penalty * 4L / 5L else penalty
+  }
 
-  def productiveCollectors(upgrades: UpgradesData): Long =
-    (defaultTaskCollectSugarTick - 1L) / penaltyPerTick(upgrades) + 1L
+  def ProductiveCollectors: Long = productiveCollectors(UpgradesData.initial)
 
-  // Sum the positive marginal yields: 0.400, 0.395, 0.390... 0.005 sugar/s.
-  // Extra collectors never reduce total output or create negative production.
+  def productiveCollectors(upgrades: UpgradesData): Long = {
+    val penalty = penaltyPerTick(upgrades)
+    if (baseRate == 0L) 0L
+    else if (penalty == 0L) Long.MaxValue
+    else (baseRate - 1L) / penalty + 1L
+  }
+
+  // Sum positive marginal yields. Extra collectors never reduce total output.
   def basePerTick(collectors: Long, upgrades: UpgradesData = UpgradesData.initial): Long = {
     val count = Math.max(0L, Math.min(collectors, productiveCollectors(upgrades)))
-    count * defaultTaskCollectSugarTick - penaltyPerTick(upgrades) * count * (count - 1L) / 2L
+    val penalty = penaltyPerTick(upgrades)
+    if (count == 0L) 0L
+    else if (penalty == 0L) (BigInt(count) * baseRate).min(Long.MaxValue).toLong
+    else count * (2L * baseRate - penalty * (count - 1L)) / 2L
   }
 
   def productionPerTick(

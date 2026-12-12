@@ -86,6 +86,39 @@ def check(page, width, url):
     print(f'PASS compact resources {width}px: live values, reveal rules, capacity, depletion warning, disclosure memory and resize', flush=True)
 
 
+def check_worker_visibility(page, url):
+    page.goto(url, wait_until='networkidle')
+    game = save_game(page)
+    game['ants'].update(workers=0, smallWorkers=3 * UNIT, tasks=[])
+    standard_workers = next(upgrade for upgrade in game['upgrades']['upgrades']
+                            if upgrade['name'] == 'StandardWorkers')
+    panel = page.locator('.resources-column .game-panel')
+    rows = panel.locator('.resource-row')
+    workers = rows.filter(has=page.get_by_text('Workers', exact=True))
+    small_workers = rows.filter(has=page.get_by_text('Small workers', exact=True))
+    ants = rows.filter(has=page.get_by_text('Ants', exact=True))
+
+    def check(purchased):
+        standard_workers['unlocked'] = purchased
+        load_game(page, game)
+        expect(small_workers).to_be_visible()
+        expect(ants).to_be_visible()
+        if purchased:
+            expect(workers).to_be_visible()
+        else:
+            expect(workers).to_have_count(0)
+        collapse = page.get_by_role('button', name='Collapse resource details', exact=True)
+        if collapse.is_visible():
+            collapse.click()
+            compact_workers = page.locator('.compact-resources [data-resource="Workers"]')
+            expect(compact_workers).to_have_count(0)
+            expect(page.locator('.compact-resources [data-resource="Ants"]')).to_be_visible()
+
+    check(False)
+    check(True)
+    check(False)
+
+
 def check_timing_layout(page, width, url):
     # A common wider Linux font reproduces CI's bold-number wrap even on hosts
     # whose default UI font is narrower. Keep all geometry assertions unchanged.
@@ -298,6 +331,9 @@ if __name__ == '__main__':
                         page = context.new_page()
                         check(page,width,f'http://127.0.0.1:{server.server_port}')
                         page.close()
+                    workers_page = context.new_page()
+                    check_worker_visibility(workers_page, f'http://127.0.0.1:{server.server_port}')
+                    workers_page.close()
                     check_catchup(context.new_page(),width,f'http://127.0.0.1:{server.server_port}')
                     timing_page = context.new_page()
                     check_timing_layout(timing_page,width,f'http://127.0.0.1:{server.server_port}')
