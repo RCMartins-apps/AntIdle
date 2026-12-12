@@ -29,6 +29,7 @@ object BalanceIdentity {
       "chambers" -> chambers.toJsonAST.toOption.get,
       "colonyBase" -> colonyBase.toJsonAST.toOption.get,
       "exploration" -> exploration.toJsonAST.toOption.get,
+      "lineage" -> LineageBalance.current.toJsonAST.toOption.get,
       "population" -> population.toJsonAST.toOption.get
     )
     val bytes = canonical(catalog).toJson.getBytes(UTF_8)

@@ -1,0 +1,9 @@
+{
+  "founding": {"reward": 1},
+  "understandings": {
+    "shared-paths": {"cost": 1, "minimumFoundings": 1},
+    "beyond-woodland": {"cost": 1, "minimumFoundings": 2, "requires": "shared-paths"},
+    "satellite-nests": {"cost": 1, "minimumFoundings": 3, "requires": "beyond-woodland"},
+    "founding-provisions": {"cost": 1, "minimumFoundings": 4, "requires": "satellite-nests"}
+  }
+}

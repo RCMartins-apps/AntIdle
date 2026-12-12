@@ -44,7 +44,7 @@ function render() {
   if (!results.childElementCount) status.textContent = 'No matching settings.';
 }
 
-Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore', '/api/population'].map(catalog)).then(([base, chambers, upgrades, explore, population]) => {
+Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore', '/api/population', '/api/lineage'].map(catalog)).then(([base, chambers, upgrades, explore, population, lineage]) => {
   const stock = Object.keys(base.catalog.startingStock).map(key => ({
     title: 'Starting ' + label(key), url: link('/colony-base', {field: 'starting-stock-' + key}),
   }));
@@ -107,6 +107,13 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
     ['Upgrades', research],
     ['Explore', sites],
     ['Population', castes],
+    ['Lineage', [
+      {title: 'DNA per founding', url: link('/lineage', {field: 'founding-reward'})},
+      ...Object.entries(lineage.titles).map(([site, title]) => ({
+        title, detail: 'Understanding cost, minimum foundings and prerequisite', keywords: 'DNA',
+        url: link('/lineage', {site, field: site + '-cost'}),
+      })),
+    ]],
     ['Calculated in game', [{
       title: 'Total protein storage capacity',
       detail: 'Calculated from base storage, eligible chamber bonuses and purchased research.',

@@ -95,7 +95,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
       row.append(caption, input);
       return row;
     }
-    fieldsPanel.replaceChildren(...fields(site, metadata).map(numericRow));
+    fieldsPanel.replaceChildren(...(structure?.visibleFields ?? fields)(site, metadata).map(numericRow));
     structure?.extraFields?.(catalog, site, metadata, numericRow, () => {
       draftHistory.record(catalog, sitePicker.value);
       refresh();

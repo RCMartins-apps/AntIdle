@@ -430,6 +430,41 @@ def check_explore(browser, origin, catalog_path, output):
         page.close()
 
 
+def check_lineage(browser, origin, output):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    try:
+        page.goto(origin + '/lineage')
+        picker = page.locator('#lineage-understanding')
+        picker.select_option('shared-paths')
+        page.get_by_label('DNA per founding').fill('2')
+        page.get_by_label('DNA cost').fill('3')
+        page.get_by_text('Preview next founding').click()
+        expect(page.locator('#eligibility')).to_contain_text('Insufficient DNA')
+        page.get_by_label('Banked DNA').fill('1')
+        expect(page.locator('#eligibility')).to_contain_text('Available')
+        page.locator('#shared-paths-requires').select_option('beyond-woodland')
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Circular', timeout=20000)
+        page.locator('#shared-paths-requires').select_option('')
+        picker.select_option('satellite-nests')
+        page.locator('#satellite-nests-requires').select_option('shared-paths')
+        page.get_by_label('Previous foundings').fill('2')
+        page.get_by_label('Prerequisite already learned').check()
+        expect(page.locator('#eligibility')).to_contain_text('Available')
+        if output:
+            page.locator('#eligibility').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'lineage-workshop.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        picker.select_option('satellite-nests')
+        expect(page.locator('#satellite-nests-requires')).to_have_value('shared-paths')
+        expect(page.get_by_label('DNA per founding')).to_have_value('2')
+        assert page.evaluate('document.documentElement.scrollWidth') == 390
+    finally:
+        page.close()
+
+
 def check_population(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -504,7 +539,9 @@ def main():
         shutil.copyfile(balance_dir / 'chambers.json', chambers)
         shutil.copyfile(balance_dir / 'exploration.json', exploration)
         shutil.copyfile(balance_dir / 'population.json', population)
-        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration, population=population) as server:
+        lineage = Path(directory) / 'lineage.json'
+        shutil.copyfile(balance_dir / 'lineage.json', lineage)
+        with EditorServer(0, balance_bundle(), tuning, chambers, exploration=exploration, population=population, lineage=lineage) as server:
             Thread(target=server.serve_forever, daemon=True).start()
             try:
                 with sync_playwright() as playwright:
@@ -515,6 +552,7 @@ def main():
                         check(browser, server.origin, tuning, output)
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
+                        check_lineage(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')

@@ -24,8 +24,10 @@ EXPLORE = '/api/explore'
 EXPLORE_TUNING = ROOT / 'src/main/balance/exploration.json'
 POPULATION = '/api/population'
 POPULATION_TUNING = ROOT / 'src/main/balance/population.json'
-CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE, EXPLORE, POPULATION)
-CATALOG_NAMES = dict(zip(CATALOG_ROUTES, ('Upgrades', 'Chambers', 'Colony Base', 'Explore', 'Population')))
+LINEAGE = '/api/lineage'
+LINEAGE_TUNING = ROOT / 'src/main/balance/lineage.json'
+CATALOG_ROUTES = (CATALOG, CHAMBERS, COLONY_BASE, EXPLORE, POPULATION, LINEAGE)
+CATALOG_NAMES = dict(zip(CATALOG_ROUTES, ('Upgrades', 'Chambers', 'Colony Base', 'Explore', 'Population', 'Lineage')))
 FILES = {
     '/': ('index.html', 'text/html'),
     '/settings-index': ('settings-index.html', 'text/html'),
@@ -35,6 +37,8 @@ FILES = {
     '/colony-base': ('colony-base.html', 'text/html'),
     '/colony-base.js': ('colony-base.js', 'text/javascript'),
     '/record-editor.js': ('record-editor.js', 'text/javascript'),
+    '/lineage': ('lineage.html', 'text/html'),
+    '/lineage.js': ('lineage.js', 'text/javascript'),
     '/population': ('population.html', 'text/html'),
     '/population.js': ('population.js', 'text/javascript'),
     '/explore': ('explore.html', 'text/html'),
@@ -56,7 +60,7 @@ def workshop_page(path, content):
     header = (ASSETS / 'header.html').read_bytes()
     active_link = f'href="{path}"'.encode('ascii')
     header = header.replace(active_link, active_link + b' aria-current="page"')
-    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor', '/explore': 'explore-editor', '/population': 'population-editor'}
+    forms = {'/chambers': 'chamber-editor', '/colony-base': 'colony-base-editor', '/explore': 'explore-editor', '/population': 'population-editor', '/lineage': 'lineage-editor'}
     form = forms.get(path)
     save = f'type="submit" form="{form}"' if form else 'type="button"'
     header = header.replace(b'{{save-attributes}}', save.encode('ascii'))
@@ -97,12 +101,12 @@ def atomic_write(path, contents):
 
 
 class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING, population=POPULATION_TUNING):
+    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING, population=POPULATION_TUNING, lineage=LINEAGE_TUNING):
         super().__init__(('127.0.0.1', port), EditorHandler)
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
-        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration, population)))
+        self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration, population, lineage)))
         self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
         self.write_lock = Lock()
         self.comparison_lock = Lock()
@@ -129,6 +133,9 @@ class EditorServer(ThreadingHTTPServer):
             catalog.setdefault('scouts', metadata['scouts'])
             catalog.setdefault('trails', dict(minWorkers=5, maxWorkers=50, step=5, workersPerGuide=10, efficiency=60, supplies=100))
             data = {**metadata, 'catalog': catalog}
+        elif route == LINEAGE:
+            metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-lineage')
+            data = {**metadata, 'catalog': json.loads(source)}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             data = {**metadata, 'catalog': json.loads(source)}

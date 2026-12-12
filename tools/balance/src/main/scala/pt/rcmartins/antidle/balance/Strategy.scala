@@ -154,17 +154,12 @@ object Strategy {
     def first(candidates: (() => Option[Decision])*): Option[Decision] =
       candidates.iterator.map(_()).collectFirst { case Some(decision) => decision }
 
-    val foundingUnderstanding =
-      if (!a.lineage.sharedPaths) Seq(Prestige.SharedPaths.id)
-      else if (!a.lineage.beyondWoodland && a.lineage.foundings >= 1)
-        Seq(Prestige.BeyondWoodland.id)
-      else if (
-        Prestige.SatelliteNests.available(
-          a.lineage.copy(foundings = a.lineage.foundings + 1)
-        ) && !a.lineage.satelliteNests
-      )
-        Seq(Prestige.SatelliteNests.id)
-      else Nil
+    // Bank DNA if no eligible purchase fits this founding.
+    def foundingUnderstanding: Seq[String] =
+      Prestige.understandings
+        .find(u => !u.owned(a.lineage) && Prestige.plan(d, Seq(u.id)).nonEmpty)
+        .map(_.id)
+        .toList
     val orders = p.upgradeOrder.flatMap(name => UpgradeType.all.find(_.name == name)) ++
       (if (a.lineage.beyondWoodland) Seq(AphidShelters, TrailLogistics, CoordinatedExpeditions)
        else Nil)
