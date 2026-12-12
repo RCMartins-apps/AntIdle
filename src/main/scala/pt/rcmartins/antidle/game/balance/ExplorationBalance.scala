@@ -14,7 +14,37 @@ object ExplorationBalance {
   }
 
   @jsonNoExtraFields
-  case class Route(deposit: Long, collectionSeconds: Int)
+  case class Route(
+      deposit: Long,
+      collectionSeconds: Int,
+      cargo: Option[RouteCargo] = None,
+      minimumWorkers: Option[Int] = None,
+      minimumScouts: Option[Int] = None,
+      sugarPerWorker: Option[Long] = None,
+      requiredDiscovery: Option[String] = None
+  )
+
+  @jsonNoExtraFields
+  case class RouteCargo(resource: String, amount: Long)
+
+  object RouteCargo {
+    implicit val codec: JsonCodec[RouteCargo] = DeriveJsonCodec.gen[RouteCargo]
+  }
+
+  private val cargoResources = Set("sugar", "protein", "water", "resin")
+
+  private def routeProblem(route: Route): Option[String] =
+    if (route.cargo.exists(cargo => !cargoResources(cargo.resource) || cargo.amount < u || cargo.amount > MaxAmount))
+      Some("Cargo must specify a supported resource and a positive amount.")
+    else if (route.minimumWorkers.exists(count => count < 5 || count > 50 || count % 5 != 0))
+      Some("Minimum workers must be between 5 and 50 in steps of 5.")
+    else if (route.minimumScouts.exists(count => count < 0 || count > 3))
+      Some("Minimum scouts must be between 0 and 3.")
+    else if (route.sugarPerWorker.exists(amount => amount < 0L || amount > MaxAmount / u))
+      Some("Sugar supplies per worker are out of range.")
+    else if (route.requiredDiscovery.exists(id => !pt.rcmartins.antidle.game.DiscoveryProgression.all.exists(_.id == id)))
+      Some("Choose an existing discovery prerequisite.")
+    else None
 
   object Route {
     implicit val codec: JsonCodec[Route] = DeriveJsonCodec.gen[Route]
@@ -57,6 +87,11 @@ object ExplorationBalance {
               case (id, route) if route.deposit < 0L || route.deposit > MaxAmount =>
                 s"$id: Deposit must be between 0 and ${MaxAmount / u}."
             }
+          )
+          .orElse(
+            definition.routes.toList.sortBy(_._1).iterator
+              .flatMap { case (id, route) => routeProblem(route).map(problem => s"$id: $problem") }
+              .nextOption()
           )
           .toLeft(definition)
     }
