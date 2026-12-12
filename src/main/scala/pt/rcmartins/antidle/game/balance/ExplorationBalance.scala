@@ -91,7 +91,8 @@ object ExplorationBalance {
       sites: Map[String, Site],
       routes: Map[String, Route],
       layout: List[Hex] = Nil,
-      scouts: Scouts = Scouts()
+      scouts: Scouts = Scouts(),
+      generation: Option[OuterRings.Settings] = None
   ) {
     lazy val hexes: List[Hex] = if (layout.isEmpty) ExplorationMap.stockLayout else layout
 
@@ -151,7 +152,10 @@ object ExplorationBalance {
         Left(s"Scout times must be between 1 and $MaxSeconds seconds.")
       else if (
         ids.distinct.size != ids.size || ids
-          .exists(id => !id.matches("[a-z][a-z0-9-]{0,62}") || id == "surroundings")
+          .exists(id =>
+            !id.matches("[a-z][a-z0-9-]{0,62}") || id == "surroundings" || id
+              .startsWith("generated-")
+          )
       )
         Left("Map hex IDs must be unique stable slugs.")
       else if (coordinates.distinct.size != coordinates.size || coordinates.contains((0, 0)))
@@ -215,6 +219,7 @@ object ExplorationBalance {
               .nextOption()
           )
           .toLeft(definition)
+          .flatMap(d => generated(d).map(_ => d))
     }
 
   // Match the shipped first-ring budget, including optional purchases that can compete for it.
@@ -236,10 +241,29 @@ object ExplorationBalance {
 
   private var scenario: Option[Definition] = None
 
-  def current: Definition = scenario.getOrElse(embedded)
+  def generated(d: Definition): Either[String, List[OuterRings.Tile]] =
+    d.generation.fold[Either[String, List[OuterRings.Tile]]](Right(Nil))(OuterRings.generate(d, _))
+
+  private def base = scenario.getOrElse(embedded)
+  def freshTiles: List[OuterRings.Tile] =
+    generated(base).fold(e => throw new IllegalArgumentException(e), identity)
+
+  private var active: Option[Definition] = None
+  def activate(tiles: List[OuterRings.Tile]): Unit = {
+    active = Some(OuterRings.applyTo(base, tiles))
+  }
+
+  def duringLoad[A](tiles: List[OuterRings.Tile])(f: => A): A = {
+    val previous = active
+    try { activate(tiles); f }
+    finally active = previous
+  }
+
+  def current: Definition = active.getOrElse { activate(freshTiles); active.get }
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "An exploration scenario catalog is already active")
+    active = None
     scenario = Some(
       checked(json).fold(error => throw new IllegalArgumentException(error), identity)
     )

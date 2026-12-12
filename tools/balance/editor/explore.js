@@ -146,7 +146,8 @@ function scoutFields(metadata) {
 }
 
 const mapLayout = {
-  extraFields(catalog, site, metadata, numericRow) {
+  extraFields(catalog, site, metadata, numericRow, record) {
+    renderRings(catalog, metadata, record);
     document.getElementById('scout-fields').replaceChildren(...scoutFields(metadata).map(numericRow));
     const result = document.getElementById('scout-result');
     const preview = document.getElementById('preview-scouts');
@@ -181,6 +182,7 @@ const mapLayout = {
     min.setCustomValidity(min.valueAsNumber > max.valueAsNumber ? 'Minimum cannot exceed maximum.' : '');
     document.getElementById(site + '-searchSeconds').placeholder = String(catalog.scouts.searchSeconds);
     document.getElementById('scout-result').replaceChildren();
+    document.getElementById("ring-result").replaceChildren();
   },
   normalize(catalog, metadata) {
     return {layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
@@ -363,6 +365,8 @@ const mapLayout = {
       return before === after ? [] : [{...field, before: String(before), after: String(after),
         icon: metadata.icons[field.icon], site: document.getElementById('explore-site').value}];
     });
+    const before = describeRings(saved.generation), after = describeRings(catalog.generation);
+    if (before !== after) layout.push({site: catalog.layout[0].id, id: catalog.layout[0].id, record: "Map layout", label: "Generation rules", key: "q", before, after});
     return [...scouts, ...layout, ...routes];
   },
 };
@@ -383,3 +387,101 @@ workshopRecordEditor({
   fields,
   warningText: explorationWarning,
 });
+
+const ringResources = ['sugar', 'protein', 'water', 'resin'];
+
+function describeRings(settings) {
+  if (!settings) return 'Authored only';
+  return ['Seed ' + settings.seed, ...settings.rings.map(r =>
+    'Ring ' + r.ring + ' × ' + r.count + ' · Knowledge ' + r.minKnowledge + '–' + r.maxKnowledge +
+    ' · Deposit ' + r.minDeposit + '–' + r.maxDeposit + ' · ' +
+    ringResources.map(k => k + ' ' + r.weights[k] + (r.guaranteed.includes(k) ? ' required' : '')).join(', ')
+  )].join(' / ');
+}
+
+function renderRings(catalog, metadata, record) {
+  const panel = document.getElementById('rings');
+  const output = document.getElementById('ring-result');
+  panel.replaceChildren();
+  const settings = catalog.generation;
+  function action(label, run) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = run;
+    return button;
+  }
+  function numberField(obj, key, label, min, max, icon) {
+    const input = document.createElement('input');
+    Object.assign(input, {type: 'number', required: true, min, max, value: obj[key]});
+    input.oninput = () => {
+      if (input.validity.valid) obj[key] = input.valueAsNumber;
+      record();
+    };
+    return layoutInput(label, input, icon);
+  }
+  function refreshRules() {
+    renderRings(catalog, metadata, record);
+    record();
+  }
+  const add = action('Add ring', () => {
+    const rules = catalog.generation ??= {seed: 42, rings: []};
+    let ring = 2;
+    while (rules.rings.some(r => r.ring === ring)) ring++;
+    rules.rings.push({ring, count: 6, minKnowledge: 100, maxKnowledge: 500,
+      minDeposit: 500, maxDeposit: 2000, weights: {sugar: 1, protein: 1, water: 1, resin: 1}, guaranteed: []});
+    refreshRules();
+  });
+  if (!settings) {
+    panel.append('Authored sites only. ', add);
+    return;
+  }
+  panel.append('New colonies only. Each site has one collection route. ', numberField(settings, 'seed', 'Seed', -2147483648, 2147483647));
+  for (const rule of settings.rings) {
+    const fields = document.createElement('div');
+    fields.className = 'fields';
+    fields.append(numberField(rule, 'ring', 'Outer ring', 2, 20), numberField(rule, 'count', 'Site count', 1, 120));
+    for (const key of ['Knowledge', 'Deposit']) {
+      for (const bound of ['min', 'max']) fields.append(numberField(rule, bound + key,
+        key + ' ' + bound, 1, metadata.maxAmount / metadata.unit, key === 'Knowledge' ? metadata.icons.knowledge : null));
+    }
+    for (const key of ringResources) {
+      const required = document.createElement('input');
+      required.type = 'checkbox';
+      required.checked = rule.guaranteed.includes(key);
+      required.onchange = () => {
+        rule.guaranteed = required.checked ? [...rule.guaranteed, key] : rule.guaranteed.filter(k => k !== key);
+        record();
+      };
+      fields.append(numberField(rule.weights, key, key + ' weight', 0, 1000, metadata.icons[key]),
+        layoutInput('Guarantee ' + key, required, metadata.icons[key]));
+    }
+    panel.append(fields, action('Remove ring', () => {
+      settings.rings = settings.rings.filter(r => r !== rule);
+      if (!settings.rings.length) delete catalog.generation;
+      refreshRules();
+    }));
+  }
+  add.disabled = settings.rings.length >= 19;
+  const preview = action('Preview seed', async () => {
+    if (!preview.form.reportValidity()) return;
+    const snapshot = JSON.stringify(catalog);
+    output.textContent = 'Generating…';
+    try {
+      const response = await fetch('/api/explore/rings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: snapshot});
+      const data = await response.json();
+      if (!preview.isConnected || snapshot !== JSON.stringify(catalog)) return;
+      if (!response.ok) throw new Error(data.error);
+      output.replaceChildren('Generated · seed ' + settings.seed);
+      for (const tile of data) {
+        const row = document.createElement('div');
+        row.append(position(tile) + ' · ', workshopResourceIcon(metadata.icons[tile.resource]),
+          String(tile.deposit), ' · ', workshopResourceIcon(metadata.icons.knowledge), String(tile.knowledge));
+        output.append(row);
+      }
+    } catch (error) {
+      if (preview.isConnected && snapshot === JSON.stringify(catalog)) output.textContent = error.message;
+    }
+  });
+  panel.append(add, preview);
+}

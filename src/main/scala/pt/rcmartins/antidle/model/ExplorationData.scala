@@ -18,6 +18,7 @@ case class ExplorationData(
     collectionTrails: List[CollectionTrail] = Nil,
     territory: Territory = Territory(),
     surveyOrder: Option[SurveyOrder] = None,
+    generatedTiles: List[pt.rcmartins.antidle.game.balance.OuterRings.Tile] = Nil,
     revealedHexIds: Option[Set[String]] = None,
 )
 
@@ -34,5 +35,7 @@ object ExplorationData {
   implicit val encoder: JsonEncoder[ExplorationData] = DeriveJsonEncoder.gen[ExplorationData]
 
   val initial: ExplorationData = ExplorationData()
+  def fresh: ExplorationData =
+    initial.copy(generatedTiles = pt.rcmartins.antidle.game.balance.ExplorationBalance.freshTiles)
 
 }

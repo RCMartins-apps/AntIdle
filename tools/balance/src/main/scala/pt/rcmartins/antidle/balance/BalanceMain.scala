@@ -57,6 +57,7 @@ object BalanceMain {
       layout: List[ExplorationBalance.Hex],
       scouts: ExplorationBalance.Scouts,
       ticksPerSecond: Int,
+      generated: List[pt.rcmartins.antidle.game.balance.OuterRings.Tile],
       scoutPreview: Map[String, List[List[Long]]],
       discoveries: Map[String, String],
       icons: Map[String, UpgradeTuning.CostIcon]
@@ -209,6 +210,7 @@ object BalanceMain {
               definition.hexes,
               definition.scouts,
               Constants.TicksPerSecond,
+              ExplorationBalance.generated(definition).toOption.get,
               definition.hexes.map { hex =>
                 import pt.rcmartins.antidle.game.ExplorationMap
                 hex.id -> (definition.scouts.minCrew to definition.scouts.maxCrew).toList.map {
