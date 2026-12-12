@@ -38,6 +38,17 @@ def check_chambers(page, width, url):
         expect(panel.locator(".action-description")).to_have_count(0)
         for bonus in bonuses:
             expect(panel.locator(".action-result")).to_contain_text(bonus)
+        icon = panel.locator(".action-result .resource-icon-colony")
+        if name == "Expand Nest":
+            expect(icon).to_be_visible()
+            expect(icon).to_have_attribute("aria-hidden", "true")
+            expect(icon.locator("..")).to_have_text("+10 colony slots")
+            nest = page.locator('.mobile-bottom-nav [data-destination="nest"] svg path')
+            expect(icon.locator("path")).to_have_attribute("d", nest.first.get_attribute("d"))
+            panel.locator(".action-result").evaluate("el => el.scrollIntoView({block: 'center', behavior: 'instant'})")
+            panel.locator(".action-result").screenshot(path=f"/tmp/346-bonus-{width}.png")
+        else:
+            expect(icon).to_have_count(0)
         assert_fits(page, width)
         if width == 390 and name == "Nursery Chamber":
             panel.screenshot(path="/tmp/nursery-bonuses-390.png")

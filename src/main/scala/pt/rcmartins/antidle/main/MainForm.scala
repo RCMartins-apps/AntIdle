@@ -2753,7 +2753,12 @@ object MainForm {
             s"−${prettyTimeFromTicks(ticks)} laying time"
           ),
           ifGreater0(bonus.maxEggs)(prettyNumberSimple("+", _, " brood places")),
-          ifGreater0(bonus.maxAnts)(prettyNumberSimple("+", _, " colony slots")),
+          ifGreater0(bonus.maxAnts)(value =>
+            span(
+              ResourceIcons.icon(ResourceIcons.Colony),
+              prettyNumberSimple("+", value, " colony slots")
+            )
+          ),
           ifGreater0(if (CarcassProgression.enabled) bonus.maxCarcasses.toLong else 0L)(value =>
             s"+$value carcass ${if (value == 1) "slot" else "slots"}"
           ),
