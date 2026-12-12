@@ -69,8 +69,8 @@ class CatalogError(ValueError):
         self.response = response
 
 
-def read_catalog(bundle, source, command='--upgrade-catalog'):
-    result = subprocess.run(['node', str(bundle), command], input=source,
+def read_catalog(bundle, source, command='--upgrade-catalog', *args):
+    result = subprocess.run(['node', str(bundle), command, *args], input=source,
                             capture_output=True, text=True, encoding='utf-8', timeout=20)
     try:
         data = json.loads(result.stdout)
@@ -125,6 +125,15 @@ class EditorServer(ThreadingHTTPServer):
         elif route == EXPLORE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')
             catalog = json.loads(source)
+            catalog.setdefault('discoveries', metadata['gates'])
+            users = {}
+            for entry in json.loads(self.catalog_path(CATALOG).read_bytes()).values():
+                gate = entry.get('requirements', {}).get('discovery')
+                if gate:
+                    if gate not in metadata['discoveries']:
+                        raise ValueError(f"{gate} is required by {entry['title']}.")
+                    users.setdefault(gate, []).append(entry['title'])
+            metadata['researchUsers'] = users
             catalog.setdefault('layout', metadata['layout'])
             catalog.setdefault('scouts', metadata['scouts'])
             data = {**metadata, 'catalog': catalog}
@@ -132,7 +141,7 @@ class EditorServer(ThreadingHTTPServer):
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             data = {**metadata, 'catalog': json.loads(source)}
         else:
-            data = read_catalog(self.bundle, source.decode('utf-8'))
+            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)))
         return self.response(data, source)
 
     def response(self, data, source):

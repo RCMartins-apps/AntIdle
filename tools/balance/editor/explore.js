@@ -77,7 +77,7 @@ function routeEditor(catalog, hex, change, metadata) {
     for (const name of ['water', 'sugar', 'protein', 'resin']) resource.append(new Option(name, name));
     resource.value = route?.cargo?.resource ?? 'water';
     const gate = document.createElement('select');
-    gate.append(new Option('None', ''), ...Object.entries(metadata.discoveries).map(([key, label]) => new Option(label, key)));
+    gate.append(new Option('None', ''), ...catalog.discoveries.map(d => new Option(d.title, d.id)));
     gate.value = route?.requiredDiscovery ?? '';
     const addNumber = (label, value, min, max, step = 1, icon) => {
       const input = document.createElement('input');
@@ -185,9 +185,10 @@ const mapLayout = {
     document.getElementById("ring-result").replaceChildren();
   },
   normalize(catalog, metadata) {
-    return {layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
+    return {discoveries: structuredClone(metadata.gates), layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
   },
   render(catalog, selected, change, select, metadata) {
+    renderDiscoveries(catalog, metadata, change);
     const panel = document.getElementById('explore-layout');
     const hex = catalog.layout.find(entry => entry.id === selected);
     const controls = document.createElement('div');
@@ -367,6 +368,14 @@ const mapLayout = {
     });
     const before = describeRings(saved.generation), after = describeRings(catalog.generation);
     if (before !== after) layout.push({site: catalog.layout[0].id, id: catalog.layout[0].id, record: "Map layout", label: "Generation rules", key: "q", before, after});
+    for (const id of new Set([...saved.discoveries, ...catalog.discoveries].map(d => d.id))) {
+      const summary = data => {
+        const d = data.discoveries.find(item => item.id === id);
+        return d ? [d.title, position(data.layout.find(h => h.id === d.destination)), d.trips + ' searches', d.effect].filter(Boolean).join(' · ') : 'Absent';
+      };
+      const before = summary(saved), after = summary(catalog);
+      if (before !== after) layout.push({site: catalog.layout[0].id, id, record: id, label: 'Discovery', key: 'id', before, after});
+    }
     return [...scouts, ...layout, ...routes];
   },
 };
@@ -484,4 +493,71 @@ function renderRings(catalog, metadata, record) {
     }
   });
   panel.append(add, preview);
+}
+
+function renderDiscoveries(catalog, metadata, change) {
+  const panel = document.getElementById('discovery-editor');
+  const previous = panel.querySelector('select')?.value;
+  const picker = document.createElement('select');
+  const gates = catalog.discoveries;
+  picker.append(...gates.map(g => new Option(g.title, g.id)), new Option('New discovery', ''));
+  if (previous !== undefined && gates.some(g => g.id === previous)) picker.value = previous;
+  const forms = document.createElement('div');
+  panel.replaceChildren(layoutInput('Discovery record', picker), forms);
+  picker.onchange = () => {
+    const current = gates.find(g => g.id === picker.value);
+    const fixed = current && !current.id.startsWith('custom-');
+    const id = document.createElement('input');
+    id.value = current?.id ?? 'custom-';
+    id.readOnly = Boolean(current);
+    const title = document.createElement('input');
+    title.value = current?.title ?? '';
+    title.maxLength = 80;
+    const source = document.createElement('select');
+    source.append(...catalog.layout.map(h => new Option(position(h), h.id)));
+    source.value = current?.destination ?? document.getElementById('explore-site').value;
+    const searches = document.createElement('select');
+    searches.append(...[1, 2, 3].map(n => new Option(String(n), String(n))));
+    searches.value = String(current?.trips ?? 1);
+    const effect = document.createElement('select');
+    effect.append(new Option('Prerequisite only', ''), ...gates.filter(g => !g.id.startsWith('custom-')).map(g => new Option(g.title, g.id)));
+    effect.value = fixed ? current.id : current?.effect ?? '';
+    effect.disabled = Boolean(fixed);
+    const users = [...(metadata.researchUsers[id.value] ?? [])];
+    for (const [key, route] of Object.entries(catalog.routes)) {
+      const fallback = {'seed-gathering': 'seed-cache', 'scavenge-water': 'dew-plants', 'collect-resin': 'resin-seep'};
+      if ((route.requiredDiscovery ?? fallback[key]) === id.value) users.push(routeLabel(metadata, key));
+    }
+    users.push(...gates.filter(g => g.effect === id.value).map(g => g.title));
+    const message = document.createElement('p');
+    message.setAttribute('role', 'status');
+    message.textContent = current ? 'Used by ' + [...(fixed ? ['built-in unlock'] : []), ...users].join(', ').replace(/^$/, 'no routes or research') : '';
+    const apply = document.createElement('button');
+    apply.type = 'button';
+    apply.textContent = current ? 'Update discovery' : 'Add discovery';
+    apply.onclick = () => {
+      if (!current && (!/^custom-[a-z0-9-]{1,56}$/.test(id.value) || gates.some(g => g.id === id.value))) {
+        message.textContent = 'Use a unique custom- ID with lowercase letters, digits and hyphens.';
+        return;
+      }
+      if (!title.value.trim()) { message.textContent = 'Enter a display label.'; return; }
+      const edited = {id: id.value, title: title.value.trim(), destination: source.value, trips: Number(searches.value),
+        ...(!fixed && effect.value ? {effect: effect.value} : {})};
+      picker.append(new Option(edited.title, edited.id));
+      picker.value = edited.id;
+      change(() => current ? gates.splice(gates.indexOf(current), 1, edited) : gates.push(edited));
+    };
+    forms.replaceChildren(layoutInput('Discovery ID', id), layoutInput('Display label', title),
+      layoutInput('Source site', source), layoutInput('Completed searches', searches),
+      layoutInput('Unlock effect', effect), message, apply);
+    if (current && !fixed) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Remove discovery';
+      remove.disabled = users.length > 0;
+      remove.onclick = () => change(() => gates.splice(gates.indexOf(current), 1));
+      forms.append(remove);
+    }
+  };
+  picker.onchange();
 }

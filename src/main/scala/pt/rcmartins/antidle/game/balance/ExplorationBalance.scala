@@ -6,6 +6,20 @@ import pt.rcmartins.antidle.model.{Lineage, NestAttributes}
 import zio.json._
 
 object ExplorationBalance {
+  import pt.rcmartins.antidle.game.DiscoveryProgression
+  @jsonNoExtraFields
+  case class Gate(
+      id: String,
+      title: String,
+      destination: String,
+      trips: Int,
+      effect: Option[String] = None
+  )
+
+  object Gate { implicit val codec: JsonCodec[Gate] = DeriveJsonCodec.gen[Gate] }
+  def defaults: List[Gate] =
+    DiscoveryProgression.stock.map(d => Gate(d.id, d.title, d.destination, d.trips))
+
   @jsonNoExtraFields
   case class Scouts(
       revealSeconds: Int = 60,
@@ -62,7 +76,7 @@ object ExplorationBalance {
 
   private val cargoResources = Set("sugar", "protein", "water", "resin")
 
-  private def routeProblem(route: Route): Option[String] =
+  private def routeProblem(route: Route, gates: List[Gate]): Option[String] =
     if (
       route.cargo.exists(cargo =>
         !cargoResources(cargo.resource) || cargo.amount < u || cargo.amount > MaxAmount
@@ -77,7 +91,7 @@ object ExplorationBalance {
       Some("Sugar supplies per worker are out of range.")
     else if (
       route.requiredDiscovery
-        .exists(id => !pt.rcmartins.antidle.game.DiscoveryProgression.all.exists(_.id == id))
+        .exists(id => !gates.exists(_.id == id))
     )
       Some("Choose an existing discovery prerequisite.")
     else None
@@ -92,8 +106,17 @@ object ExplorationBalance {
       routes: Map[String, Route],
       layout: List[Hex] = Nil,
       scouts: Scouts = Scouts(),
+      discoveries: List[Gate] = defaults,
       generation: Option[OuterRings.Settings] = None
   ) {
+    lazy val discoveriesResolved: List[DiscoveryProgression.Discovery] = discoveries.map { g =>
+      val description = DiscoveryProgression.stock
+        .find(_.id == g.effect.getOrElse(g.id))
+        .map(_.description)
+        .getOrElse("")
+      DiscoveryProgression.Discovery(g.id, g.title, g.destination, g.trips, description, g.effect)
+    }
+
     lazy val hexes: List[Hex] = if (layout.isEmpty) ExplorationMap.stockLayout else layout
 
     // Preserve the original route ID on its primary hex for existing saves.
@@ -144,7 +167,20 @@ object ExplorationBalance {
       val routes = layout.flatMap(_.routes)
       val stockRoutes = stock.flatMap(_.routes).toSet
       val rules = definition.scouts
-      if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
+      val gates = definition.discoveries
+      val fixed = defaults.map(_.id).toSet
+      if (gates.map(_.id).distinct.size != gates.size || !fixed.subsetOf(gates.map(_.id).toSet))
+        Left("Keep all shipped discovery IDs and use unique custom IDs.")
+      else if (
+        gates.exists(g =>
+          !g.id.matches("[a-z][a-z0-9-]{0,62}") || g.title.trim.isEmpty || g.title.length > 80 ||
+            !ids.contains(g.destination) || g.trips < 1 || g.trips > 3
+        )
+      )
+        Left("Discoveries need a stable ID, label, authored site and 1–3 searches.")
+      else if (gates.exists(g => g.effect.exists(id => !fixed(id) || fixed(g.id))))
+        Left("Only custom discoveries can grant an additional shipped unlock.")
+      else if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
         Left("Scout crew must be between 1 and 3, with minimum no greater than maximum.")
       else if (rules.sugarPerScout < 0 || rules.sugarPerScout > MaxAmount / u)
         Left("Sugar per scout is outside the supported range.")
@@ -215,7 +251,9 @@ object ExplorationBalance {
             definition.routes.toList
               .sortBy(_._1)
               .iterator
-              .flatMap { case (id, route) => routeProblem(route).map(problem => s"$id: $problem") }
+              .flatMap { case (id, route) =>
+                routeProblem(route, definition.discoveries).map(problem => s"$id: $problem")
+              }
               .nextOption()
           )
           .toLeft(definition)
