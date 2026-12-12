@@ -20,6 +20,7 @@ object BalanceMain {
   private case class ChamberEditorFields(
       unit: Long,
       bonusFields: List[ChamberPricing.BonusField],
+      gates: Map[String, String],
       icons: Map[String, UpgradeTuning.CostIcon]
   )
 
@@ -107,7 +108,7 @@ object BalanceMain {
       )
       saved <- ChamberPricing.checked(request.saved)
       draft <- ChamberPricing.checked(request.draft)
-      before <- saved.get(request.chamber).toRight(CatalogProblem("Choose a known chamber."))
+      before = saved.getOrElse(request.chamber, ChamberPricing.Definition(Map.empty))
       after <- draft.get(request.chamber).toRight(CatalogProblem("Choose a known chamber."))
     } yield {
       def amount(definition: ChamberPricing.Definition, level: Int): String = {
@@ -326,6 +327,9 @@ object BalanceMain {
             ChamberEditorFields(
               Constants.u,
               ChamberPricing.bonusFields,
+              pt.rcmartins.antidle.game.balance.UpgradeBalance.orderedIds
+                .map(t => t.name -> t.title)
+                .toMap,
               UpgradeTuning.costIcons
             ).toJson
           )

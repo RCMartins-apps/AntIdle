@@ -1874,7 +1874,7 @@ object MainForm {
           "Egg orders" -> s"${a.queuedEggs} → 0",
           "Resource visibility" -> "Fresh start"
         ) ++
-          Seq(
+          (Seq[ChamberType](
             ChamberType.Nest,
             ChamberType.Queen,
             ChamberType.FoodStorage,
@@ -1882,7 +1882,8 @@ object MainForm {
             ChamberType.Aphid,
             ChamberType.Replete,
             ChamberType.RoyalNursery
-          ).map(kind =>
+          ) ++ pt.rcmartins.antidle.game.balance.ChamberPricing.customKinds
+            .filter(k => Construction.level(data.nestAttributes.chambers, k) > 0)).map(kind =>
             kind.name -> s"${Construction.level(data.nestAttributes.chambers, kind)} → ${Construction
                 .level(fresh.nestAttributes.chambers, kind)}"
           )

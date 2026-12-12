@@ -26,6 +26,11 @@ object Chamber {
     implicit val decoder: JsonDecoder[ChamberType] = DeriveJsonDecoder.gen[ChamberType]
     implicit val encoder: JsonEncoder[ChamberType] = DeriveJsonEncoder.gen[ChamberType]
 
+    final case class Custom(id: String) extends ChamberType {
+      override def toString: String = id
+      def name: String = pt.rcmartins.antidle.game.balance.ChamberPricing.customTitle(id)
+    }
+
     case object Nest extends ChamberType {
       val name: String = "Expand Nest"
     }
@@ -59,6 +64,8 @@ object Chamber {
     }
 
   }
+
+  final case class CustomChamber(chamberType: ChamberType.Custom, level: Int) extends Chamber
 
   case class NestChamber(
       level: Int,

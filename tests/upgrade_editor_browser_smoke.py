@@ -470,6 +470,36 @@ def check_explore(browser, origin, catalog_path, output):
         page.close()
 
 
+def check_custom_chamber(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 840})
+        page.goto(origin + '/chambers')
+        key = 'custom-resin-vault-' + str(width)
+        page.locator('#create-chamber').click()
+        page.locator('#new-name').fill('Resin Vault')
+        page.locator('#new-id').fill(key)
+        page.get_by_role('button', name='Add to draft', exact=True).click()
+        page.locator('#chamber-order').fill('30')
+        page.locator('#chamber-gate').select_option(index=1)
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(page.locator('#chamber-gate')).to_have_value('')
+        page.get_by_role('button', name='Redo', exact=True).click()
+        required = page.locator('#chamber-gate').input_value()
+        assert required
+        page.screenshot(path=str(output / f'custom-chamber-{width}.png'))
+        page.locator('#price-preview summary').click()
+        page.locator('#preview-resource').select_option('sugar')
+        expect(page.locator('#price-preview-result tbody tr').first.locator('td').last).to_have_text('10', timeout=20000)
+        with page.expect_response(lambda r: r.request.method == 'PUT') as response:
+            save_changes(page)
+        assert response.value.ok, response.value.text()
+        page.reload()
+        page.locator('#chamber').select_option(key)
+        expect(page.locator('#chamber-gate')).to_have_value(required)
+        expect(page.locator('#chamber-order')).to_have_value('30')
+        page.close()
+
+
 def check_lineage(browser, origin, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -613,6 +643,7 @@ def main():
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
+                        check_custom_chamber(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')

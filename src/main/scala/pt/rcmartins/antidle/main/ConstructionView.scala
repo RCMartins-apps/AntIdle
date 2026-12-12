@@ -245,6 +245,13 @@ private[main] object ConstructionView {
             }
             .distinct,
         ),
+        balance.ChamberPricing.customKinds.map { kind =>
+          child.maybe <-- standardBuyChamber(
+            kind.name,
+            kind,
+            upgradesSignal.map(u => balance.ChamberPricing.available(kind, u)).distinct
+          )
+        },
       ),
     )
   }

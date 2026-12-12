@@ -15,7 +15,7 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.ProteinStorage
 
 object ChamberBonuses {
   val ProteinStorageResearchCapacity: Long = 100L * Constants.u
-  private val kinds = List(
+  private val shipped: List[ChamberType] = List(
     ChamberType.Nest,
     ChamberType.Queen,
     ChamberType.FoodStorage,
@@ -26,13 +26,16 @@ object ChamberBonuses {
     ChamberType.RoyalNursery
   )
 
+  private def kinds(nest: NestAttributes): List[ChamberType] =
+    if (nest.chambers.customLevels.isEmpty) shipped else shipped ++ ChamberPricing.customKinds
+
   private def paidLevels(nest: NestAttributes, kind: ChamberType): Int = {
     val level = Math.max(0, Construction.level(nest.chambers, kind))
     if (kind == ChamberType.RoyalNursery) Math.min(1, level) else level
   }
 
   private def sum(nest: NestAttributes)(value: ChamberType => Long): Long =
-    kinds.foldLeft(0L) { (result, kind) =>
+    kinds(nest).foldLeft(0L) { (result, kind) =>
       val levels = paidLevels(nest, kind)
       val rate = if (levels > 0) value(kind) else 0L
       if (rate == 0L) result
@@ -44,7 +47,7 @@ object ChamberBonuses {
     sum(nest)(ChamberPricing.capacityBonus(_, resource))
 
   def storageByChamber(nest: NestAttributes, resource: String): List[(ChamberType, Long)] =
-    kinds.flatMap { kind =>
+    kinds(nest).flatMap { kind =>
       val amount =
         contribution(ChamberPricing.capacityBonus(kind, resource), paidLevels(nest, kind))
       Option.when(amount > 0L)(kind -> amount)
@@ -235,6 +238,11 @@ object ChamberBonuses {
       chamberType: ChamberType
   ) =
     chamberType match {
+      case c @ ChamberType.Custom(id) =>
+        chambers.copy(customLevels =
+          chambers.customLevels
+            .updated(id, (Construction.level(chambers, c).toLong + 1).min(Int.MaxValue).toInt)
+        )
       case ChamberType.Nest         => chambers.modify(_.nestChamber.level).using(_ + 1)
       case ChamberType.Queen        => chambers.modify(_.queenChamber.level).using(_ + 1)
       case ChamberType.FoodStorage  => chambers.modify(_.foodStorageChamber.level).using(_ + 1)

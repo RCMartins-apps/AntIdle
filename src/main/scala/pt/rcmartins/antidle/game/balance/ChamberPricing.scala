@@ -131,7 +131,13 @@ object ChamberPricing {
   }
 
   @jsonNoExtraFields
-  case class Definition(costs: Map[String, Price], bonuses: List[UpgradeBonus] = Nil)
+  case class Definition(
+      costs: Map[String, Price],
+      bonuses: List[UpgradeBonus] = Nil,
+      title: Option[String] = None,
+      order: Int = 0,
+      requires: Option[String] = None
+  )
 
   object Definition {
     implicit val codec: JsonCodec[Definition] = DeriveJsonCodec.gen[Definition]
@@ -142,7 +148,8 @@ object ChamberPricing {
 
   def checked(json: String): Either[CatalogProblem, Map[String, Definition]] =
     json.fromJson[Map[String, Definition]].left.map(CatalogProblem(_)).flatMap { catalog =>
-      if (catalog.keySet != chambers) Left(CatalogProblem("Expected every known chamber ID"))
+      if (!chambers.subsetOf(catalog.keySet))
+        Left(CatalogProblem("Expected every known chamber ID"))
       else {
         val invalid = catalog.toList
           .sortBy(_._1)
@@ -157,7 +164,20 @@ object ChamberPricing {
                     field.kind == kind && field.target == target && value >= 0L && value <= field.max
                   )
                 }
-            if (invalidBonus)
+            val custom = !chambers(chamber)
+            if (
+              custom && (!chamber.matches("custom-[a-z0-9]+(-[a-z0-9]+)*") || chamber.length > 72 ||
+                !definition.title
+                  .exists(t => t.trim.nonEmpty && t.length <= 64) || definition.order < 0 ||
+                !definition.costs.values.exists(_.base > 0) || bonuses.isEmpty ||
+                definition.requires.exists(id => !UpgradeBalance.orderedIds.exists(_.name == id)))
+            )
+              Iterator(
+                CatalogProblem(
+                  s"$chamber needs a stable ID, name, valid research gate, positive opening price and bonus."
+                )
+              )
+            else if (invalidBonus)
               Iterator(
                 CatalogProblem(
                   s"Invalid or repeated bonus for $chamber",
@@ -209,6 +229,32 @@ object ChamberPricing {
     )
   }
 
+  private[game] def withDraft[A](catalog: Map[String, Definition])(f: => A): A = {
+    val previous = scenarioDefinitions
+    scenarioDefinitions = Some(catalog)
+    try f
+    finally scenarioDefinitions = previous
+  }
+
+  def customTitle(id: String): String = prices.get(id).flatMap(_.title).getOrElse(id)
+  def customKinds: List[ChamberType.Custom] = prices.keysIterator
+    .filterNot(chambers)
+    .toList
+    .sortBy(id => (prices(id).order, id))
+    .map(ChamberType.Custom(_))
+
+  def available(
+      kind: ChamberType.Custom,
+      upgrades: pt.rcmartins.antidle.model.UpgradesData
+  ): Boolean =
+    prices
+      .get(kind.id)
+      .exists(
+        _.requires.forall(id =>
+          UpgradeBalance.orderedIds.exists(t => t.name == id && upgrades(t).unlocked)
+        )
+      )
+
   def cost(kind: ChamberType, level: Int): ActionCost = {
     val rules = prices(kind.toString).costs
     def forResource(id: String): Long = rules.get(id).fold(0L)(_.at(level))
@@ -222,7 +268,8 @@ object ChamberPricing {
     )
   }
 
-  def bonuses(kind: ChamberType): List[UpgradeBonus] = prices(kind.toString).bonuses
+  def bonuses(kind: ChamberType): List[UpgradeBonus] =
+    prices.get(kind.toString).toList.flatMap(_.bonuses)
 
   def capacityBonus(kind: ChamberType, resource: String): Long =
     bonuses(kind)
