@@ -17,6 +17,11 @@ Sugar Collectors and Aphid Tenders, not resource hauls or trail efficiency.
    the colony reset, then found. The final action revalidates the live state and
    applies learning, DNA payment and reset atomically. No browser confirm dialog.
 
+Lineage only opens the founding steps when a daughter queen and the current
+lineage are eligible. The final review only shows reset acknowledgement for a
+valid plan. Going back or changing the plan clears acknowledgement. A rejected
+save or an eligibility change preserves the colony and the selected Understandings.
+
 The first colony can learn Shared Paths (1 DNA) at its first founding. The second
 introductory Understanding is Beyond the Woodland (1 DNA), requiring Shared Paths
 and two completed foundings including the one being planned. It opens three

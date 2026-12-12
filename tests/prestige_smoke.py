@@ -30,6 +30,20 @@ def check_prestige(page, width, url):
     game['statistics']['sugarU'] = {'thisRun': 100 * UNIT, 'total': 300 * UNIT}
     for upgrade in game['upgrades']['upgrades']:
         upgrade.update(show=False, unlocked=upgrade['name'] in ['DefaultWorkers', 'AphidTending'])
+    blocked = copy.deepcopy(game)
+    blocked['ants']['daughterQueens'] = 0
+    blocked['nestAttributes']['chambers']['royalNurseryChamber']['level'] = 1
+    load_game(page, blocked)
+    select_tab(page, 'Lineage')
+    expect(page.locator('.founding-step')).to_contain_text('Raise a daughter queen first.')
+    expect(page.get_by_role('button', name='Choose Understandings', exact=True)).to_have_count(0)
+    expect(page.get_by_role('checkbox', name='Confirm colony reset', exact=True)).to_have_count(0)
+    if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
+        artifacts = Path(os.environ['ANTIDLE_ARTIFACTS'])
+        artifacts.mkdir(parents=True, exist_ok=True)
+        page.locator('.founding-step').screenshot(path=str(artifacts / 'founding-blocked-390.png'))
+    page.get_by_role('button', name='View Royal Brood', exact=True).click()
+    expect(page.locator('.nest-royal-nursery')).to_be_visible()
     # Existing banked DNA can be spent after backing out of a draft without leaving it invalid.
     banked = copy.deepcopy(game)
     banked['ants']['lineage'].update(foundings=1, dna=1)
@@ -72,6 +86,24 @@ def check_prestige(page, width, url):
     found = page.get_by_role('button', name='Found daughter colony', exact=True)
     expect(found).to_be_disabled()
     page.get_by_role('checkbox', name='Confirm colony reset', exact=True).check()
+    page.get_by_role('button', name='Back to Understandings', exact=True).click()
+    page.get_by_role('button', name='Review founding', exact=True).click()
+    expect(page.get_by_role('checkbox', name='Confirm colony reset', exact=True)).not_to_be_checked()
+    expect(found).to_be_disabled()
+    confirm = page.get_by_role('checkbox', name='Confirm colony reset', exact=True)
+    confirm.check()
+    original_save = page.evaluate("localStorage.getItem('save')")
+    page.evaluate("localStorage.setItem('save', 'changed-by-another-tab')")
+    found.click()
+    expect(page.get_by_text('A newer colony save exists', exact=True)).to_be_visible()
+    page.clock.run_for(10)
+    expect(page.locator('.founding-step')).to_contain_text('Another tab changed this colony save.')
+    expect(page.locator('.selected-understandings')).to_contain_text('Shared Paths')
+    expect(confirm).not_to_be_checked()
+    expect(found).to_be_disabled()
+    assert page.evaluate("localStorage.getItem('save')") == 'changed-by-another-tab'
+    page.evaluate("value => localStorage.setItem('save', value)", original_save)
+    confirm.check()
     found.click()
     page.clock.run_for(1)
     expand_resources(page)
