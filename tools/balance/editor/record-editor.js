@@ -155,7 +155,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
     drafts = workshopDrafts(data.workspace, endpoint);
     const recovered = drafts.recover();
     stale = Boolean(recovered && recovered.revision !== revision);
-    if (recovered && !stale) catalog = recovered.catalog;
+    if (recovered && !stale) catalog = structure?.normalize(recovered.catalog, data) ?? recovered.catalog;
     draftHistory.reset(catalog);
     entries = records(data, catalog);
     sitePicker.replaceChildren(...entries.map(entry => new Option(entry.label, entry.id)));
@@ -178,7 +178,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
         return typeof value === 'number' && field ? reviewAmount(value, scale(field)) : JSON.stringify(value);
       },
       apply(merged) {
-        catalog = merged;
+        catalog = structure?.normalize(merged, metadata) ?? merged;
         stale = false;
         draftHistory.reset(catalog);
         render();

@@ -33,6 +33,9 @@ function layoutInput(label, input) {
 }
 
 const mapLayout = {
+  normalize(catalog, metadata) {
+    return catalog.layout ? catalog : {...catalog, layout: structuredClone(metadata.layout)};
+  },
   render(catalog, selected, change, select) {
     const panel = document.getElementById('explore-layout');
     const hex = catalog.layout.find(entry => entry.id === selected);
