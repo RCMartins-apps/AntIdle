@@ -172,6 +172,37 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--preview-trails"))) {
+      import pt.rcmartins.antidle.game.{ExplorationDestination, ExplorationHelper, PheromoneTrails}
+      import pt.rcmartins.antidle.model.UpgradesData
+      val raw = fs.readFileSync(0, "utf8").asInstanceOf[String]
+      ExplorationBalance.checked(raw) match {
+        case Left(error) =>
+          println(CatalogProblem(error).toJson); js.Dynamic.global.process.exitCode = 1
+        case Right(d) =>
+          ExplorationBalance.withDraft(d) {
+            val t = d.trails
+            val rows = ExplorationDestination.all
+              .filter(route => d.siteForRoute(route.id).nonEmpty && route.id != "rival-food-cache")
+              .flatMap { route =>
+                (t.minWorkers to t.maxWorkers by t.step).map { count =>
+                  val workers = count * Constants.u
+                  val (gain, cost) = PheromoneTrails.nominal(route, workers, UpgradesData.initial)
+                  List(
+                    route.id,
+                    ExplorationHelper.resource(route),
+                    count.toString,
+                    (PheromoneTrails.requiredScouts(workers) / Constants.u).toString,
+                    (gain * Constants.TicksPerSecond).toString,
+                    (cost * Constants.TicksPerSecond).toString
+                  )
+                }
+              }
+            println(rows.toJson)
+          }
+      }
+      return
+    }
     if (args.sameElements(Array("--validate-exploration"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ExplorationBalance.checked(candidate) match {

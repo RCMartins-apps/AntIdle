@@ -6,13 +6,18 @@ import pt.rcmartins.antidle.game.balance.UpgradeBalance
 
 /** Safe, continuous collection: shared finite deposits, no mission slots or extra rewards. */
 object PheromoneTrails {
-  val EfficiencyPercent: Long = 60L
+  private def rules = balance.ExplorationBalance.current.trails
+  def EfficiencyPercent: Long = rules.efficiency
   def efficiency(upgrades: UpgradesData): Long =
     UpgradeBalance.trailEfficiency(upgrades, EfficiencyPercent)
 
-  val Capacity: Long = ExplorationProgression.MaxWorkers
-  val Step: Long = ExplorationProgression.WorkerStep
-  private val GuideCapacity: Long = 10L * u
+  def Capacity: Long = rules.maxWorkers * u
+  def Step: Long = rules.step * u
+  def Minimum: Long = rules.minWorkers * u
+  private def legalTarget(count: Long): Long =
+    if (count < Minimum) 0L else Minimum + (Math.min(count, Capacity) - Minimum) / Step * Step
+
+  private def GuideCapacity: Long = rules.workersPerGuide * u
   def requiredScouts(workers: Long): Long =
     (Math.max(0L, workers) + GuideCapacity - 1L) / GuideCapacity * u
 
@@ -56,18 +61,21 @@ object PheromoneTrails {
   }
 
   def nextTarget(exploration: ExplorationData, destination: String): Long =
-    Math.min(Capacity, target(exploration, destination) + Step)
+    Math.min(Capacity, Math.max(Minimum, target(exploration, destination) + Step))
+
+  private def adjusted(old: Long, delta: Long): Long =
+    if (old == 0 && delta > 0) Minimum else if (old == Minimum && delta < 0) 0L else old + delta
 
   def canAdjust(data: AllData, destination: String, delta: Long): Boolean = {
     val old = target(data.exploration, destination)
-    val next = old + delta
+    val next = adjusted(old, delta)
     data.ants.lineage.sharedPaths && data.unlocks.tabs.exploreTabUnlocked &&
       (delta == Step || delta == -Step) && next >= 0L && next <= Capacity &&
-      (if (delta < 0L) old >= Step
+      (if (delta < 0L) old >= Minimum
        else
          route(destination).exists(
            eligible(data.exploration, _)
-         ) && data.ants.availableWorkersCount >= Step &&
+         ) && data.ants.availableWorkersCount >= next - old &&
            scoutsAvailableFor(data.ants, data.exploration, destination) >= requiredScouts(next))
   }
 
@@ -76,12 +84,12 @@ object PheromoneTrails {
     else {
       val data = AgingJobReplacement.cancel(initial, AntTask.TrailForager)
       val old = target(data.exploration, destination)
-      val next = old + delta
+      val next = adjusted(old, delta)
       val targets = data.exploration.collectionTrails.filterNot(_.destination == destination) ++
         Option.when(next > 0L)(CollectionTrail(destination, next))
       val ants =
         if (delta > 0L)
-          data.ants.unlockTask(AntTask.TrailForager).addToTask(AntTask.TrailForager, delta)
+          data.ants.unlockTask(AntTask.TrailForager).addToTask(AntTask.TrailForager, next - old)
         else
           data.ants.removeFromTask(
             AntTask.TrailForager,
@@ -96,7 +104,9 @@ object PheromoneTrails {
   }
 
   def maximize(initial: AllData, destination: String): AllData =
-    (1L to Capacity / Step).foldLeft(initial) { (data, _) => adjust(data, destination, Step) }
+    (0L to (Capacity - Minimum) / Step).foldLeft(initial) { (data, _) =>
+      adjust(data, destination, Step)
+    }
 
   def recall(initial: AllData, destination: String): AllData = {
     val data = AgingJobReplacement.cancel(initial, AntTask.TrailForager)
@@ -124,8 +134,8 @@ object PheromoneTrails {
           .toList
           .sortBy(_._1)
           .flatMap { case (id, entries) =>
-            val count = Math.min(Capacity, Math.max(0L, entries.head.workers)) / Step * Step
-            Option.when(count >= Step && route(id).exists(eligible(data.exploration, _)))(
+            val count = legalTarget(entries.head.workers)
+            Option.when(count >= Minimum && route(id).exists(eligible(data.exploration, _)))(
               CollectionTrail(id, count)
             )
           }
@@ -136,10 +146,10 @@ object PheromoneTrails {
     val supported = trails.flatMap { trail =>
       val assigned = Math.min(trail.workers, availableWorkers)
       availableWorkers -= assigned
-      val count = Math.min(trail.workers, availableScouts * GuideCapacity)
+      val count = legalTarget(Math.min(trail.workers, availableScouts * GuideCapacity))
       availableScouts -= requiredScouts(count) / u
       retainedWorkers += Math.min(assigned, count)
-      Option.when(count >= Step)(trail.copy(workers = count))
+      Option.when(count >= Minimum)(trail.copy(workers = count))
     }
     val excess = Math.max(0L, workers(data.ants) - retainedWorkers)
     val ready = data.copy(
@@ -171,9 +181,9 @@ object PheromoneTrails {
       workers,
       ExplorationProgression.suppliesRank(upgrades)
     ) * efficiency(upgrades) / denominator
-    val cost = (ExplorationHelper.cost(workers, route).sugar * efficiency(
-      upgrades
-    ) + denominator - 1L) / denominator
+    val raw = ExplorationHelper.cost(workers, route).sugar * efficiency(upgrades)
+    val scaled = raw / 100 * rules.supplies + raw % 100 * rules.supplies / 100
+    val cost = (scaled + denominator - 1L) / denominator
     (gain, cost)
   }
 
@@ -207,9 +217,9 @@ object PheromoneTrails {
       route(trail.destination).filter(eligible(exploration, _)).map { destination =>
         val assigned = Math.min(trail.workers, availableWorkers)
         availableWorkers -= assigned
-        val supported = Math.min(trail.workers, availableScouts / u * GuideCapacity)
+        val supported = legalTarget(Math.min(trail.workers, availableScouts / u * GuideCapacity))
         val active = Math.min(assigned, supported)
-        val guided = supported >= Step
+        val guided = supported >= Minimum
         availableScouts = Math.max(0L, availableScouts - requiredScouts(supported))
         val (maximum, supply) = nominal(destination, active, upgrades)
         val key = ExplorationHelper.resource(destination)
