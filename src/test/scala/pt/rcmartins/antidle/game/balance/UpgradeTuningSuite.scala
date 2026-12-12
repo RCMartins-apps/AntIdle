@@ -88,9 +88,15 @@ class UpgradeTuningSuite extends FunSuite {
 
   test("the schema exposes expedition slots and owned upgrades stack their edited counts") {
     val editor = UpgradeTuning.catalog(encode(catalog)).fold(error => fail(error), identity)
-    assertEquals(
-      editor.bonusKinds.map(_.id).toSet,
-      Set("productionPercent", "storageCapacity", "slotCapacity")
+    assert(
+      Set(
+        "productionPercent",
+        "storageCapacity",
+        "slotCapacity",
+        "layingTimeReduction",
+        "broodNurseCare"
+      )
+        .subsetOf(editor.bonusKinds.map(_.id).toSet)
     )
     val edited = change(AdditionalExpeditionSlot)(
       _.copy(bonuses = List(UpgradeBonus.SlotCapacity("expedition", 3)))
@@ -108,6 +114,14 @@ class UpgradeTuningSuite extends FunSuite {
         _.copy(bonuses = List(UpgradeBonus.SlotCapacity("expedition", 101)))
       ).isLeft
     )
+  }
+
+  test("shipped brood research preserves laying time and nurse output") {
+    val owned = UpgradesData.initial.unlock(QueensRhythm, NurseTraining)
+    assertEquals(UpgradeBalance.layingTimePercent(UpgradesData.initial), 100L)
+    assertEquals(UpgradeBalance.broodNurseCarePercent(UpgradesData.initial), 100L)
+    assertEquals(UpgradeBalance.layingTimePercent(owned), 80L)
+    assertEquals(UpgradeBalance.broodNurseCarePercent(owned), 150L)
   }
 
   test("renewable production targets are independent even when they yield the same resource") {

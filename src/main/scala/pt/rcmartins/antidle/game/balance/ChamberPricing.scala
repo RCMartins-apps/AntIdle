@@ -118,6 +118,8 @@ object ChamberPricing {
   )
 
   private def bonusValue(bonus: UpgradeBonus): (String, String, Long) = bonus match {
+    case UpgradeBonus.LayingTimeReduction(percent) => ("layingTimeReduction", "", percent.toLong)
+    case UpgradeBonus.BroodNurseCare(percent)      => ("broodNurseCare", "", percent.toLong)
     case UpgradeBonus.StorageCapacity(resource, amount) => ("storageCapacity", resource, amount)
     case UpgradeBonus.SlotCapacity(slot, count)         => ("slotCapacity", slot, count.toLong)
     case UpgradeBonus.LayingSpeedPercent(percent) => ("layingSpeedPercent", "", percent.toLong)
