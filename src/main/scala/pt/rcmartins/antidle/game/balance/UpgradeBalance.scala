@@ -50,10 +50,10 @@ object UpgradeRequirements {
 
   implicit private val upgradeIdListDecoder: JsonDecoder[List[UpgradeType]] =
     implicitly[JsonDecoder[List[String]]].mapOrFail { ids =>
-      val registry = UpgradeType.all.iterator.map(upgrade => upgrade.name -> upgrade).toMap
-      ids.find(id => !registry.contains(id)) match {
+      val parsed = ids.map(UpgradeType.fromCatalogId)
+      ids.zip(parsed).collectFirst { case (id, None) => id } match {
         case Some(id) => Left(s"Unknown upgrade: $id")
-        case None     => Right(ids.map(registry))
+        case None     => Right(parsed.flatten)
       }
     }
 
@@ -82,20 +82,53 @@ object UpgradeBonus {
 
   @jsonHint("storageCapacity")
   case class StorageCapacity(resource: String, amount: Long) extends UpgradeBonus {
-    def description: String = s"$resource storage capacity"
+    def description: String =
+      s"+${pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr(amount)} $resourceLabel storage capacity."
+
+    def resourceLabel: String = if (resource == "tunnelingSpace") "tunneling space" else resource
+
   }
 
   @jsonHint("slotCapacity")
   case class SlotCapacity(slot: String, count: Int) extends UpgradeBonus {
     def description: String =
-      if (slot == "expedition") s"+$count expedition ${if (count == 1) "slot" else "slots"}."
-      else s"$slot capacity"
+      slot match {
+        case "expedition" => s"+$count expedition ${if (count == 1) "slot" else "slots"}."
+        case "population" => s"+$count colony ${if (count == 1) "slot" else "slots"}."
+        case "brood"      => s"+$count brood ${if (count == 1) "place" else "places"}."
+        case "royalBrood" => s"+$count Royal Brood ${if (count == 1) "slot" else "slots"}."
+        case _            => s"$slot capacity"
+      }
 
+  }
+
+  @jsonHint("layingTimeReduction")
+  case class LayingTimeReduction(percent: Int) extends UpgradeBonus {
+    def description: String = s"−$percent% laying time for new worker and scout eggs."
+  }
+
+  @jsonHint("broodNurseCare")
+  case class BroodNurseCare(percent: Int) extends UpgradeBonus {
+    def description: String = s"+$percent% Brood Nurse care."
   }
 
   @jsonHint("layingSpeedPercent")
   case class LayingSpeedPercent(percent: Int) extends UpgradeBonus {
     def description: String = s"+$percent% laying speed per added level"
+  }
+
+  @jsonHint("scoutDurationReduction")
+  case class ScoutDurationReduction(percent: Int) extends UpgradeBonus {
+    def description: String =
+      s"−$percent% scout reveal and search time on new departures. Total research reduction caps at 90%."
+
+  }
+
+  @jsonHint("trailEfficiency")
+  case class TrailEfficiency(points: Int) extends UpgradeBonus {
+    def description: String =
+      s"+$points percentage points to collection trail yield and supply use, up to 100% of the manual haul rate."
+
   }
 
   implicit val jsonCodec: JsonCodec[UpgradeBonus] = DeriveJsonCodec.gen[UpgradeBonus]
@@ -122,6 +155,16 @@ object UpgradeDefinition {
 object UpgradeBalance {
   def apply(upgrade: UpgradeType): UpgradeDefinition = definitions(upgrade)
 
+  def layingTimePercent(upgrades: UpgradesData): Long =
+    (100L - ownedBonuses(upgrades, definitions).collect {
+      case UpgradeBonus.LayingTimeReduction(percent) => percent.toLong
+    }.sum).max(1L)
+
+  def broodNurseCarePercent(upgrades: UpgradesData): Long =
+    100L + ownedBonuses(upgrades, definitions).collect {
+      case UpgradeBonus.BroodNurseCare(percent) => percent.toLong
+    }.sum
+
   private lazy val embedded: Map[UpgradeType, UpgradeDefinition] =
     UpgradeTuning
       .load(UpgradeOverrides.json)
@@ -131,21 +174,43 @@ object UpgradeBalance {
       )
 
   private var scenarioDefinitions: Option[Map[UpgradeType, UpgradeDefinition]] = None
+  private lazy val embeddedOrder = UpgradeType.ordered(embedded.keys)
+  private var scenarioOrder: Option[Seq[UpgradeType]] = None
 
   def definitions: Map[UpgradeType, UpgradeDefinition] = scenarioDefinitions.getOrElse(embedded)
+  def orderedIds: Seq[UpgradeType] = scenarioOrder.getOrElse(embeddedOrder)
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenarioDefinitions.isEmpty, "An upgrade scenario catalog is already active")
-    scenarioDefinitions = Some(
+    val loaded =
       UpgradeTuning.load(json).fold(error => throw new IllegalArgumentException(error), identity)
-    )
+    scenarioDefinitions = Some(loaded)
+    scenarioOrder = Some(UpgradeType.ordered(loaded.keys))
   }
 
   private def ownedBonuses(
       upgrades: UpgradesData,
       catalog: Map[UpgradeType, UpgradeDefinition]
   ): Iterator[UpgradeBonus] =
-    UpgradeType.all.iterator.filter(upgrades(_).unlocked).flatMap(id => catalog(id).bonuses)
+    (if (catalog eq definitions) orderedIds else UpgradeType.ordered(catalog.keys)).iterator
+      .filter(id => upgrades.upgrades.get(id).exists(_.unlocked))
+      .flatMap(id => catalog(id).bonuses)
+
+  def storageCapacity(resource: String, upgrades: UpgradesData): Long =
+    storageCapacity(resource, upgrades, definitions)
+
+  private[balance] def storageCapacity(
+      resource: String,
+      upgrades: UpgradesData,
+      catalog: Map[UpgradeType, UpgradeDefinition]
+  ): Long =
+    ownedBonuses(upgrades, catalog)
+      .collect { case UpgradeBonus.StorageCapacity(`resource`, amount) =>
+        BigInt(amount)
+      }
+      .sum
+      .min(Long.MaxValue)
+      .toLong
 
   def addedSlots(slot: String, upgrades: UpgradesData): Int =
     addedSlots(slot, upgrades, definitions)
@@ -158,6 +223,30 @@ object UpgradeBalance {
     ownedBonuses(upgrades, catalog).collect { case UpgradeBonus.SlotCapacity(`slot`, count) =>
       count
     }.sum
+
+  def scoutDurationPercent(upgrades: UpgradesData): Long =
+    scoutDurationPercent(upgrades, definitions)
+
+  private[balance] def scoutDurationPercent(
+      upgrades: UpgradesData,
+      catalog: Map[UpgradeType, UpgradeDefinition]
+  ): Long =
+    100L - ownedBonuses(upgrades, catalog)
+      .collect { case UpgradeBonus.ScoutDurationReduction(percent) => percent.toLong }
+      .sum
+      .min(90L)
+
+  def trailEfficiency(upgrades: UpgradesData, base: Long): Long =
+    trailEfficiency(upgrades, base, definitions)
+
+  private[balance] def trailEfficiency(
+      upgrades: UpgradesData,
+      base: Long,
+      catalog: Map[UpgradeType, UpgradeDefinition]
+  ): Long =
+    (base + ownedBonuses(upgrades, catalog).collect { case UpgradeBonus.TrailEfficiency(points) =>
+      points.toLong
+    }.sum).min(100L)
 
   def production(amount: Long, source: String, upgrades: UpgradesData): Long =
     production(amount, source, upgrades, definitions)

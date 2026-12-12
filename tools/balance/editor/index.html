@@ -16,29 +16,14 @@
   <script src="/editor.js" defer></script>
 </head>
 <body>
-  <header class="header">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">↟</span>
-      <div><p>Ant Idle</p><h1>Colony Workshop</h1></div>
-    </div>
-    <div class="header-actions">
-      <a href="/chambers">Chambers</a>
-      <a href="/colony-base">Colony Base</a>
-      <div class="history-actions" role="group" aria-label="Draft history">
-        <button id="undo" type="button" disabled>Undo</button>
-        <button id="redo" type="button" disabled>Redo</button>
-      </div>
-      <button id="review-stale" type="button" hidden>Review stale draft</button>
-      <button id="revert" type="button" disabled>Revert edits</button>
-      <button id="save" class="primary" type="button" disabled>Save changes</button>
-    </div>
-  </header>
+  <!-- workshop-header -->
   <p id="draft-summary" hidden></p>
   <p id="status" role="status" aria-live="polite">Loading upgrade definitions…</p>
-  <main>
+  <main class="upgrade-workspace">
     <section class="workspace" aria-labelledby="tree-title">
       <div class="toolbar">
         <div class="tree-title"><h2 id="tree-title">Upgrade tree</h2><span id="matches"></span></div>
+        <button id="new-upgrade" type="button" disabled>+ New upgrade</button>
         <input id="search" type="search" placeholder="Find an upgrade…" aria-label="Find an upgrade" disabled>
         <div class="tree-layout">
           <label for="tree-columns">Per row</label>
@@ -91,6 +76,18 @@
       <button type="button" class="stale-review-cancel" autofocus>Cancel</button>
       <button type="button" class="primary stale-review-apply">Reapply selected edits</button>
     </div>
+  </dialog>
+  <dialog id="new-upgrade-dialog" class="draft-review" aria-labelledby="new-upgrade-title">
+    <form id="new-upgrade-form">
+      <h2 id="new-upgrade-title">New upgrade</h2>
+      <label>Name <input id="new-upgrade-name" required autofocus></label>
+      <label>ID <input id="new-upgrade-id" required pattern="custom-[a-z0-9]+(-[a-z0-9]+)*" maxlength="72"></label>
+      <small>Keep the ID stable across renames so saves retain ownership.</small>
+      <div class="draft-review-actions">
+        <button id="cancel-new-upgrade" type="button">Cancel</button>
+        <button type="submit" class="primary">Add to draft</button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>

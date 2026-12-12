@@ -3,6 +3,7 @@ package pt.rcmartins.antidle.main
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.{svg => _, _}
+import scala.scalajs.js.timers.{clearTimeout, setTimeout, SetTimeoutHandle}
 import pt.rcmartins.antidle.game.ActionBlockers.{Requirement => ActionRequirement}
 import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.game.UINumbersUtils._
@@ -14,11 +15,58 @@ import pt.rcmartins.antidle.model._
 private[main] object ExploreView {
   import MainForm.{actionButton, actionCosts, activityStatus, infoHeading}
 
-  private def mapHexWidth(expanded: Boolean): Double = if (expanded) 27.0 else 36.0
+  private def customLayout: Boolean =
+    pt.rcmartins.antidle.game.balance.ExplorationBalance.current.hexes != ExplorationMap.stockLayout
+
+  private def mapSites(expanded: Boolean): Vector[ExplorationMap.Site] =
+    ExplorationMap.availableSites(AntsData(lineage = Lineage(beyondWoodland = expanded)))
+
+  private def mapHexWidth(expanded: Boolean): Double = {
+    val stockWidth = if (expanded) 27.0 else 36.0
+    if (!customLayout) stockWidth
+    else {
+      val sites = mapSites(expanded)
+      val maxX = sites.map(site => math.abs(.75 * site.q)).maxOption.getOrElse(0.0)
+      val maxY = sites.map(site => math.abs(site.r + site.q / 2.0)).maxOption.getOrElse(0.0)
+      math.min(
+        stockWidth,
+        math.min(100.0 / (2 * maxX + 1), 100.0 / ((2 * maxY + 1) * math.sqrt(3) / 2))
+      )
+    }
+  }
+
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
 
-  private def hexLabel(site: ExplorationMap.Site): String =
-    s"Ring ${site.distance} · (${site.q}, ${site.r})"
+  private def mapCenterY(expanded: Boolean): Int =
+    if (expanded && !customLayout) 62 else 50
+
+  private var missionHighlight: Option[(HTMLButtonElement, SetTimeoutHandle)] = None
+
+  private def viewMissionOnMap(siteId: String): Unit = {
+    Option(document.getElementById("explore-tab")).collect { case tab: HTMLElement =>
+      tab.click()
+    }
+    Option(document.querySelector(s"#exploreContent .map-hex[data-site='$siteId']"))
+      .collect { case hex: HTMLButtonElement if !hex.disabled => hex }
+      .foreach { hex =>
+        hex.click()
+        window.requestAnimationFrame { _ =>
+          hex.focus()
+          hex.scrollIntoView()
+          missionHighlight.foreach { case (previous, timer) =>
+            clearTimeout(timer)
+            previous.classList.remove("mission-highlight")
+          }
+          hex.classList.add("mission-highlight")
+          val timer = setTimeout(1000) {
+            hex.classList.remove("mission-highlight")
+            missionHighlight = None
+          }
+          missionHighlight = Some((hex, timer))
+        }
+        ()
+      }
+  }
 
   def missionRoster(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] =
     div(
@@ -46,6 +94,11 @@ private[main] object ExploreView {
               val scouts = party.scouts / u
               val workers = party.amountWorkers / u
               val raid = party.mission == "haul" && RaidProgression.isRaid(route)
+              val destination = party.mission match {
+                case "reveal" => None
+                case "haul"   => ExplorationMap.siteForRoute(party.destination)
+                case _        => ExplorationMap.allSites.find(_.id == party.destination)
+              }
               val cargo = List(
                 ("sugar", party.cargo.sugar),
                 ("protein", party.cargo.protein),
@@ -62,19 +115,29 @@ private[main] object ExploreView {
                 className := "map-mission py-2",
                 div(
                   className := "d-flex flex-wrap justify-content-between gap-1",
-                  b(
-                    party.mission match {
-                      case "aphids" => s"Relocating ${party.aphids} aphids"
-                      case "reveal" => "Exploring surroundings"
-                      case "study" =>
-                        s"Searching ${hexLabel(ExplorationMap.site(party.destination))}"
-                      case _ =>
-                        val action = if (raid) "Raiding" else "Collecting"
-                        val site = ExplorationMap
-                          .siteForRoute(party.destination)
-                          .orElse(ExplorationMap.allSites.find(_.id == party.destination))
-                        site.fold(s"$action near the nest")(s => s"$action ${hexLabel(s)}")
-                    }
+                  span(
+                    className := "d-inline-flex align-items-center gap-1",
+                    b(
+                      party.mission match {
+                        case "aphids" => s"Relocating ${party.aphids} aphids"
+                        case "reveal" => "Exploring surroundings"
+                        case "study" =>
+                          s"Searching ${ExplorationMap.site(party.destination).label}"
+                        case _ =>
+                          val action = if (raid) "Raiding" else "Collecting"
+                          destination.fold(s"$action near the nest")(s => s"$action ${s.label}")
+                      }
+                    ),
+                    destination.map(site =>
+                      button(
+                        typ := "button",
+                        className := "mission-map-link",
+                        aria.label := s"View on map · ${site.label}",
+                        title := "View on map",
+                        span(aria.hidden := true, "↗"),
+                        onClick --> (_ => viewMissionOnMap(site.id))
+                      )
+                    )
                   ),
                   span(
                     className := "mission-time",
@@ -234,7 +297,7 @@ private[main] object ExploreView {
               case (count, upgrades, stationSupport) =>
                 prettyTimeFromTicks(
                   ExplorationMap
-                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport)
+                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport, id)
                 )
             }
           )
@@ -345,7 +408,10 @@ private[main] object ExploreView {
           )
         }),
     )
-    def trailControls(route: ExplorationDestination): ReactiveHtmlElement[HTMLDivElement] =
+    def trailControls(
+        route: ExplorationDestination,
+        siteLabel: String
+    ): ReactiveHtmlElement[HTMLDivElement] =
       div(
         className := "collection-trail mt-2",
         dataAttr("route") := route.id,
@@ -391,7 +457,7 @@ private[main] object ExploreView {
             className := "btn btn-outline-primary",
             minHeight.px := 44,
             "−5",
-            aria.label := s"Remove 5 trail workers from ${route.name}",
+            aria.label := s"Remove 5 trail workers from $siteLabel",
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, -PheromoneTrails.Step)),
             onClick --> (_ => Actions.assignTrailWorkers(route.id, -PheromoneTrails.Step))
@@ -407,7 +473,7 @@ private[main] object ExploreView {
             className := "btn btn-outline-primary",
             minHeight.px := 44,
             "+5",
-            aria.label := s"Assign 5 trail workers to ${route.name}",
+            aria.label := s"Assign 5 trail workers to $siteLabel",
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
             onClick --> (_ => Actions.assignTrailWorkers(route.id, PheromoneTrails.Step))
@@ -417,7 +483,7 @@ private[main] object ExploreView {
             className := "btn btn-outline-secondary",
             minHeight.px := 44,
             "Max",
-            aria.label := s"Maximize trail workers at ${route.name}",
+            aria.label := s"Maximize trail workers at $siteLabel",
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
             onClick --> (_ => Actions.maximizeTrail(route.id))
@@ -572,7 +638,10 @@ private[main] object ExploreView {
         ),
       )
     }
-    def haul(route: ExplorationDestination): ReactiveHtmlElement[HTMLDivElement] = {
+    def haul(
+        route: ExplorationDestination,
+        siteLabel: String
+    ): ReactiveHtmlElement[HTMLDivElement] = {
       val resource = ExplorationHelper.resource(route)
       val resourceIcon = ResourceIcons.forLabel(resource)
       val noSpace =
@@ -603,7 +672,7 @@ private[main] object ExploreView {
           )
         ),
         child <-- useTrail.map { trail =>
-          if (trail) trailControls(route)
+          if (trail) trailControls(route, siteLabel)
           else
             div(
               workerPicker(route),
@@ -759,14 +828,14 @@ private[main] object ExploreView {
           child.maybe <-- explorationSignal
             .combineWith(antsSignal)
             .map { case (data, ants) =>
-              data.revealedSites < ExplorationMap.availableSites(ants).size
+              ExplorationMap.hasUnrevealed(ants, data)
             }
             .distinct
             .map(more => Option.when(more)(scoutAction(id))),
           child.maybe <-- explorationSignal
             .combineWith(antsSignal)
             .map { case (data, ants) =>
-              data.revealedSites >= ExplorationMap.availableSites(ants).size
+              !ExplorationMap.hasUnrevealed(ants, data)
             }
             .distinct
             .map(done => Option.when(done)(span("Current range mapped"))),
@@ -779,7 +848,7 @@ private[main] object ExploreView {
           .getOrElse("")
         div(
           className := "map-site-card",
-          h5(hexLabel(site)),
+          h5(site.label),
           if (ExplorationMap.outerSites.exists(_.id == id))
             div(className := "site-unlock small mb-2", unlockLabel)
           else emptyNode,
@@ -809,7 +878,7 @@ private[main] object ExploreView {
               child.maybe <-- snapshotSignal
                 .map(data => routeAvailable(route, data))
                 .distinct
-                .map(available => Option.when(available)(haul(route)))
+                .map(available => Option.when(available)(haul(route, site.label)))
           },
           if (id == "woodland-edge")
             child.maybe <-- snapshotSignal
@@ -867,7 +936,7 @@ private[main] object ExploreView {
             dataAttr("q") := "0",
             dataAttr("r") := "0",
             left.percent := 50,
-            top.percent <-- antsSignal.map(a => if (a.lineage.beyondWoodland) 62 else 50),
+            top.percent <-- antsSignal.map(a => mapCenterY(a.lineage.beyondWoodland)),
             aria.label := "Nest surroundings",
             aria.pressed <-- selected.signal.map(id => (id == "surroundings").toString),
             MapIcons("nest"),
@@ -894,7 +963,7 @@ private[main] object ExploreView {
                   dataAttr("q") := site.q.toString,
                   dataAttr("r") := site.r.toString,
                   left.percent := 50.0 + .75 * mapHexWidth(expanded) * site.q,
-                  top.percent := (if (expanded) 62.0 else 50.0) + mapHexHeight(
+                  top.percent := mapCenterY(expanded).toDouble + mapHexHeight(
                     expanded
                   ) * (site.r + site.q / 2.0),
                   disabled <-- explorationSignal
@@ -907,7 +976,7 @@ private[main] object ExploreView {
                         val status = Option.when(state.percent.isDefined || state.kind == "trail")(
                           state.label
                         )
-                        (hexLabel(site) :: (items.map(_.label) ++ status)).mkString(", ")
+                        (site.label :: (items.map(_.label) ++ status)).mkString(", ")
                     }
                     .distinct,
                   dataAttr("activity") <-- feedback(site.id).map(_.kind),
@@ -959,7 +1028,7 @@ private[main] object ExploreView {
           role := "status",
           child.text <-- selected.signal.distinct.changes.map(id =>
             if (id == "surroundings") "Surroundings selected"
-            else s"${hexLabel(ExplorationMap.site(id))} selected"
+            else s"${ExplorationMap.site(id).label} selected"
           )
         ),
         child <-- selected.signal.map(sitePanel),

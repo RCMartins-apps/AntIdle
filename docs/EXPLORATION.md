@@ -4,14 +4,16 @@ Save version 7 replaces the XP expedition prototype. Older saves are deliberatel
 rejected, as approved for this redesign. The map restarts on founding; inherited
 Understandings persist, and current-colony resource visibility resets.
 
+Identify revealed hexes by axial coordinates `(q, r)` in the game and Workshop. Search missions use the site ID, while hauls use the attached route to locate the hex. Stable IDs remain internal so changing the layout preserves saves.
+
 ## What scouts do
 
-- **Explore Surroundings:** reveal one of six neighboring hexagons, in fixed order.
+- **Explore Surroundings:** reveal one eligible hexagon. The highest priority goes first.
   One scout takes 60 simulated seconds; two/three take 30/20. No workers required.
 - **Search Site:** learn about a revealed site. One scout takes 180 seconds;
   two/three take 90/60. Three studies claim 50%, 30%, then 20% of its Knowledge.
 - **Guide:** Shared Paths reserves one scout per ten trail workers, rounded up,
-  separately for each safe collection route. Rival Cache raids also need a guide.
+  separately for each safe collection route. Raids also need a guide.
   Busy guides cannot join studies or another trail.
 
 Scout missions cost ten sugar per participating scout. Local reveal/study crews
@@ -19,7 +21,7 @@ still consume their usual adult sugar upkeep. Scouts need housing and feeding,
 provide no ordinary task output, and keep their original age expiry while away;
 o aging reset or repeated-mission immortality. Larger crews cost more and finish
 sooner, but do not multiply Knowledge. Normal worker hauls need no scout except
-the dangerous Rival Cache; workers cannot reveal or study a site themselves.
+the raid site; workers cannot reveal or study a site themselves.
 
 Aphid relocation also needs one scout to escort five workers carrying ten aphids.
 It is a separate safe housing mission, not a resource haul; see [Aphids](APHIDS.md).
@@ -27,16 +29,18 @@ It is a separate safe housing mission, not a resource haul; see [Aphids](APHIDS.
 ## Fixed landscape and budgets
 
 Axial coordinates `(q,r)` describe six distance-one neighbors of the nest.
-No terrain or essential reward is rolled randomly. The reveal order is fixed:
+The colony seed breaks ties between equally ranked sites. The destination is
+reserved at departure. Reloading preserves this choice and completed reveals.
+The following table lists the default sites and their fixed rewards, in map order.
 
 | Site | Knowledge | Opportunity |
 | --- | ---: | --- |
-| Woodland Edge | 800 | One guaranteed carcass from first study; finite insects; aphid discovery and relocation |
-| Nectar Meadow | 1,000 | Finite nectar and seeds; automated trails |
-| Rotten Log | 1,100 | Finite insects; Dry Trail discovery |
-| Dry Clearing | 1,200 | Water deposit; dew collection, repletes and outpost progression |
-| Fallen Pine | 1,400 | Finite resin; royal-nursery progression |
-| Rival Cache | 1,500 | Safe scouting from a distance; optional dangerous raids and territory |
+| (0, -1) | 800 | One guaranteed carcass from first study; finite insects; aphid discovery and relocation |
+| (1, -1) | 1,000 | Finite nectar and seeds; automated trails |
+| (1, 0) | 1,100 | Finite insects; Dry Trail discovery |
+| (0, 1) | 1,200 | Water deposit; dew collection, repletes and outpost progression |
+| (-1, 1) | 1,400 | Finite resin; royal-nursery progression |
+| (-1, 0) | 1,500 | Safe scouting from a distance; optional dangerous raids and territory |
 
 All 7,000 Knowledge is available through safe scout studies. It exceeds **all**
 current upgrade, supplies, establishment and both outpost-extension Knowledge
@@ -69,7 +73,7 @@ and workers collecting them share expedition slots. The fourth reveal opens a
 second slot; Expedition Coordination adds a third when purchased.
 
 Sugar collectors, scraps gatherers, aphids and outpost workers remain renewable
-colony jobs. Three Dry Clearing studies open **Dew Gatherers**: up to five standard
+colony jobs. Three studies at (0, 1) open **Dew Gatherers**: up to five standard
 workers gathering 0.15 water/s each. Their normal sugar upkeep and opportunity cost
 remain. This prevents exhausted water deposits from permanently blocking ongoing
 outpost/royal maintenance. Shared Paths automates gathering from those same finite
@@ -97,8 +101,8 @@ production CI smoke and `tests/map_browser_smoke.py` at phone/desktop sizes.
 The balance lab now uses scout studies and resource collection; pre-map XP timing
 baselines are historical. See [BALANCING.md](BALANCING.md) and the lab's README.
 
-Beyond the Woodland opens three handcrafted distance-two sites after the six
-original reveals. They have finite scout Knowledge and unlock colony research;
+Beyond the Woodland opens three handcrafted distance-two sites that join the
+eligible pool immediately. They have finite scout Knowledge and unlock colony research;
 see [Prestige](PRESTIGE.md). They add no ordinary resource deposits. Additional
 outer sites, distance-three range and procedural generation remain future work.
 
@@ -106,7 +110,7 @@ outer sites, distance-three range and procedural generation remain future work.
 
 The map uses inline SVG terrain symbols with short labels and distinct terrain
 colors. Unrevealed sites show only fog; selected and exhausted states retain
-explicit accessible names and visible indicators. Full site names, finite rewards,
+explicit accessible labels and visible indicators. Coordinates, finite rewards,
 costs and missions remain in the selected-site card. All seven hexagons remain
 native keyboard-accessible buttons. This presentation changes no deposits,
 Knowledge, unlock requirements, scout roles or save data.
@@ -126,8 +130,8 @@ clear when founding again.
 
 ## Shared Paths collection automation
 
-Each safe studied collection route can have its own trail. Rival Cache
-raids remain manual because they involve a deliberate combat-loss decision.
+Each safe studied collection route can have its own trail. Raids remain manual
+because they involve a deliberate combat-loss decision.
 
 ### Staffing and finite resources
 
@@ -173,7 +177,7 @@ Base per-worker rates before supplies upgrades (resource/s):
 | Route | Manual output | Trail output | Trail sugar supplies |
 | --- | ---: | ---: | ---: |
 | Woodland insects | 0.08889 protein | 0.05333 protein | 0.26667 |
-| Rotten Log | 0.13333 protein | 0.08000 protein | 0.30000 |
+| (1, 0) | 0.13333 protein | 0.08000 protein | 0.30000 |
 | Nectar | 1.33333 sugar | 0.80000 sugar | 0.06667 |
 | Seeds | 0.03333 protein | 0.02000 protein | 0.12500 |
 | Water | 0.08889 water | 0.05333 water | 0.16667 |
@@ -197,4 +201,4 @@ are reproducible heuristic checks, not a claim about player enjoyment.
 
 Trail Logistics is outer-map colony research: efficiency rises from 60% to 75%,
 with supplies scaled by the same factor (+25%). Guide quotas and normal upkeep
-are unchanged. Current previews derive the percentage from research flags.
+are unchanged. Current previews use the owned Workshop trail efficiency bonuses. Additional bonuses add percentage points up to 100%.

@@ -11,7 +11,14 @@
   --green: #afcba4;
 }
 * { box-sizing: border-box; }
-body { margin: 0; }
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 button, input, select, textarea { font: inherit; }
 button, input, select, textarea {
   color: inherit;
@@ -41,6 +48,7 @@ h3 { font-size: .95rem; }
   gap: 12px;
 }
 .header {
+  flex-shrink: 0;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
   padding: 14px clamp(14px, 2.6vw, 36px);
@@ -58,15 +66,27 @@ h3 { font-size: .95rem; }
 }
 .brand p { color: var(--muted); font-size: .76rem; }
 .primary { font-weight: 700; color: #231a0a; background: var(--accent); border-color: var(--accent); }
-#status { padding: 11px clamp(14px, 2.6vw, 36px); min-height: 42px; color: var(--muted); font-size: .87rem; }
+#status { flex-shrink: 0; padding: 11px clamp(14px, 2.6vw, 36px); min-height: 42px; color: var(--muted); font-size: .87rem; }
 #status.error { color: #ffb7a6; }
 main {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 clamp(14px, 2.6vw, 36px) 20px;
+}
+.upgrade-workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(310px, 370px);
   gap: 16px;
-  padding: 0 clamp(14px, 2.6vw, 36px) 20px;
+  grid-template-rows: minmax(0, 1fr);
 }
 .workspace, .inspector { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); min-width: 0; }
+.upgrade-workspace > .workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
 .toolbar { padding: 10px 13px; flex-wrap: wrap; }
 .tree-title { margin-right: auto; gap: 8px; }
 .tree-title span { color: var(--muted); font-size: .82rem; }
@@ -77,7 +97,6 @@ main {
 .zoom button { min-width: 38px; padding-inline: 7px; }
 #viewport {
   border-block: 1px solid var(--border);
-  height: max(460px, calc(100vh - 213px));
   overflow: auto;
   overscroll-behavior: contain;
   background-color: #161b16;
@@ -112,7 +131,7 @@ main {
 .legend span { display: flex; align-items: center; gap: 7px; }
 .legend i { width: 22px; border-top: 2px solid var(--green); }
 
-.inspector { height: max(510px, calc(100vh - 128px)); overflow: auto; }
+.inspector { overflow: auto; overscroll-behavior: contain; }
 #upgrade { padding: 15px; }
 .record { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 13px; }
 .record h2 { overflow-wrap: anywhere; }
@@ -131,9 +150,13 @@ main {
 .connections { margin-top: 7px; }
 .connections .field { margin-bottom: 5px; }
 @media (max-width: 860px) {
-  main { grid-template-columns: minmax(0, 1fr); }
-  #viewport { height: min(490px, 58vh); min-height: 240px; }
-  .inspector { height: auto; }
+  .upgrade-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  #viewport { height: clamp(180px, 42dvh, 360px); }
+  .upgrade-workspace > .inspector { max-height: max(240px, 60dvh); }
+  #viewport, .upgrade-workspace > .inspector { overscroll-behavior-y: auto; }
 }
 @media (max-width: 475px) {
   .header, .header-actions, .brand { gap: 7px; }
@@ -185,7 +208,7 @@ main {
 .bonus-fields legend { padding-inline: 4px; }
 .bonus-fields .remove-bonus { grid-column: -2 / -1; grid-row: 1; padding-block: 2px; }
 .bonus-list .add-bonus { width: auto; justify-self: start; }
-.chamber-workspace { display: block; max-width: 52rem; margin-inline: auto; }
+.chamber-workspace { width: 100%; max-width: 52rem; margin-inline: auto; }
 .chamber-editor {
   display: grid;
   height: auto;
@@ -265,7 +288,7 @@ main {
 #price-preview-status:empty { margin: 0; }
 .history-actions { display: inline-flex; gap: .35rem; }
 
-#draft-summary { margin: 8px clamp(14px, 2.6vw, 36px) 0; font-size: .86rem; }
+#draft-summary { flex-shrink: 0; margin: 8px clamp(14px, 2.6vw, 36px) 0; font-size: .86rem; }
 
 .stale-review-results label {
   display: grid;
@@ -276,6 +299,20 @@ main {
   border-bottom: 1px solid var(--border);
 }
 
-#colony-base-editor .chamber-bonus-row {
+#colony-base-editor .chamber-bonus-row, #explore-editor .chamber-bonus-row, #population-editor .chamber-bonus-row {
   grid-template-columns: minmax(0, 1fr) minmax(6rem, 30%);
+}
+
+.settings-index {width: 100%; max-width: 46rem; margin-inline: auto; padding: 1rem;}
+.settings-index input {display: block; width: 100%; margin-block: .4rem;}
+.settings-index summary {padding-block: .55rem; cursor: pointer;}
+.settings-index li {margin-block: .45rem;}
+
+.header-controls {display: grid; gap: .55rem; min-width: 0;}
+.workshop-tabs a[aria-current="page"] {text-decoration-thickness: 2px; text-underline-offset: .3em;}
+.header .header-actions {flex-wrap: wrap;}
+@media (max-width: 760px) {
+  .header {flex-wrap: wrap;}
+  .header-controls {width: 100%;}
+  .header .header-actions {margin-left: 0; justify-content: flex-start;}
 }

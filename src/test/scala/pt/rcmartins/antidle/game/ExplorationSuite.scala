@@ -30,7 +30,7 @@ class ExplorationSuite extends FunSuite {
 
   def ready: AllData = colony.copy(exploration = MapFixture.explored)
 
-  test("scouts reveal exactly six fixed neighboring sites without workers or random results") {
+  test("scouts reveal exactly six unique neighboring sites without workers") {
     assertEquals(ExplorationMap.sites.map(s => (s.q, s.r)).distinct.size, 6)
     assert(ExplorationMap.sites.forall(_.distance == 1))
     val d = colony.copy(ants = colony.ants.copy(workers = 0L))
@@ -46,11 +46,102 @@ class ExplorationSuite extends FunSuite {
         returned
       )
       assertEquals(returned.exploration.revealedSites, count)
-      assert(ExplorationMap.revealed(returned.exploration, ExplorationMap.sites(count - 1).id))
+      assert(
+        ExplorationMap.revealed(
+          returned.exploration,
+          sent.exploration.explorationParties.head.revealHexId.get
+        )
+      )
       returned
     }
     assertEquals(ExplorationMap.scout(mapped, "surroundings", 1), mapped)
     assertEquals(mapped.ants.workers, 0L)
+  }
+
+  test("legacy reveals and new outbound scouts preserve stable hex IDs after reload") {
+    val old = colony.copy(exploration = ExplorationData(revealedSites = 2))
+    val restored = AllDataForSave.fromAllData(old).toAllData
+    val known = Set("woodland-edge", "nectar-meadow")
+    assertEquals(restored.exploration.revealedHexIds, Some(known))
+    val sent = ExplorationMap.scout(restored, "surroundings", 1)
+    val loaded = AllDataForSave.fromAllData(sent).toAllData
+    val pending = sent.exploration.explorationParties.head.revealHexId.get
+    assert(!known(pending))
+    assertEquals(loaded.exploration.explorationParties.head.revealHexId, Some(pending))
+    val done = finish(loaded)
+    assertEquals(done.exploration.revealedHexIds, Some(known + pending))
+    val saved = SaveLoad.loadString(AllDataForSave.fromAllData(done).toJson).get
+    assertEquals(ExplorationMap.nextUnrevealed(saved), ExplorationMap.nextUnrevealed(done))
+  }
+
+  test("priority follows eligibility and tied discoveries use the saved seed") {
+    val original = balance.ExplorationBalance.current
+    val layout = original.hexes.zipWithIndex.map { case (hex, i) =>
+      hex.copy(discoveryPriority = if (i == 4) 3 else if (i == 2) 2 else if (i == 6) 4 else 1)
+    }
+    val ranked = original.copy(layout = layout)
+    def order(seed: Long, catalog: balance.ExplorationBalance.Definition): List[String] = {
+      val start = colony.copy(world = colony.world.copy(saveSeed = seed))
+      (1 to 6).foldLeft(List.empty[String]) { (ids, _) =>
+        val state = start.copy(exploration =
+          ExplorationData(revealedSites = ids.size, revealedHexIds = Some(ids.toSet))
+        )
+        ids :+ ExplorationMap.nextUnrevealed(state, catalog).get.id
+      }
+    }
+    for (catalog <- List(original, ranked)) {
+      val ids = order(0L, catalog)
+      assertEquals(ids.toSet, layout.take(6).map(_.id).toSet)
+      assertEquals(order(0L, catalog), ids)
+      assert((1L to 20L).exists(seed => order(seed, catalog) != ids))
+    }
+    assertEquals(order(0L, ranked).take(2), List(layout(4).id, layout(2).id))
+    val unlocked = colony.copy(ants = colony.ants.copy(lineage = Lineage(2, 0L, true, true)))
+    assertEquals(ExplorationMap.nextUnrevealed(unlocked, ranked).get.id, layout(6).id)
+    assertEquals(order(0L, original).head, "woodland-edge")
+  }
+
+  test("moving a route changes the haul location without renaming the original search site") {
+    val original = balance.ExplorationBalance.current
+    val id = "woodland-edge"
+    val moved = original.copy(layout = original.hexes.map {
+      case hex if hex.id == id              => hex.copy(routes = hex.routes.filterNot(_ == id))
+      case hex if hex.id == "aphid-thicket" => hex.copy(routes = hex.routes :+ id)
+      case hex                              => hex
+    })
+    assertEquals(moved.siteForRoute(id).map(_.label), Some("(0, -2)"))
+    assertEquals(moved.hexes.find(_.id == id).map(_.site.label), Some("(0, -1)"))
+  }
+
+  test("a shared route gives each attached hex its own deposit and keeps stock IDs") {
+    import balance.ExplorationBalance
+    val original = ExplorationBalance.current
+    val id = "custom-water-pool"
+    val route = ExplorationBalance.Route(
+      50L * u,
+      45,
+      Some(ExplorationBalance.RouteCargo("water", 5L * u)),
+      Some(5),
+      Some(0),
+      Some(10L)
+    )
+    val candidate = original.copy(
+      routes = original.routes.updated(id, route),
+      layout = original.hexes.zipWithIndex.map { case (hex, index) =>
+        if (index < 2) hex.copy(routes = hex.routes :+ id) else hex
+      }
+    )
+    val loaded = ExplorationBalance.checked(candidate.toJson).fold(fail(_), identity)
+    val first = loaded.mapSites.head._2.routes.last
+    val second = loaded.mapSites(1)._2.routes.last
+    assertNotEquals(first, second)
+    assertEquals(loaded.siteForRoute(first).map(_.label), Some("(0, -1)"))
+    assertEquals(loaded.siteForRoute(second).map(_.label), Some("(1, -1)"))
+    assertEquals(loaded.mapSites.head._2.routes.head, "woodland-edge")
+    val depleted = ExplorationData(depleted = Map(first -> (50L * u)))
+    assertEquals(ExplorationMap.remaining(depleted, first, loaded), 0L)
+    assertEquals(ExplorationMap.remaining(depleted, second, loaded), 50L * u)
+    assert(ExplorationBalance.checked(candidate.copy(routes = original.routes).toJson).isLeft)
   }
 
   test("workers cannot scout; unknown sites and invalid crew counts cannot launch") {

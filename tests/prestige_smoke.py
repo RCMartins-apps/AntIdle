@@ -92,7 +92,7 @@ def check_prestige(page, width, url):
     page.get_by_role('checkbox', name='Select Beyond the Woodland', exact=True).check()
     page.locator('.understanding-research > summary').click()
     expect(page.locator('.understanding-research')).to_contain_text('10 → 20 aphid places')
-    expect(page.locator('.understanding-research')).to_contain_text('60% → 75%')
+    expect(page.locator('.understanding-research')).to_contain_text('+15 percentage points to collection trail yield')
     page.clock.run_for(1000)
     expect(page.locator('.understanding-research')).to_have_attribute('open', '')
     artifacts = Path(os.environ.get('ANTIDLE_ARTIFACTS', '/tmp/antidle-prestige-browser'))
@@ -125,10 +125,16 @@ def check_prestige(page, width, url):
     expect(page.locator('.hex-map .map-hex')).to_have_count(10)
     assert_touching_hexes(page)
     page.get_by_role('button', name='3 scouts', exact=True).click()
-    for site, title in [('aphid-thicket','Aphid Shelters'),('fallen-oak','Trail Logistics'),('root-hollow','Coordinated Expeditions')]:
+    remaining = {'aphid-thicket': 'Aphid Shelters', 'fallen-oak': 'Trail Logistics',
+                 'root-hollow': 'Coordinated Expeditions'}
+    while remaining:
         page.get_by_role('button', name='Nest surroundings', exact=True).click()
         page.get_by_role('button', name='Explore Surroundings', exact=True).click()
         page.clock.run_for(21000)
+        discovered = [key for key in remaining if page.locator(f'.map-hex[data-site="{key}"]').is_enabled()]
+        assert len(discovered) == 1
+        site = discovered[0]
+        title = remaining.pop(site)
         tile = page.locator(f'.map-hex[data-site="{site}"]')
         expect(tile).to_be_enabled()
         tile.click()

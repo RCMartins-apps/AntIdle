@@ -5,6 +5,7 @@ import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.HTMLDivElement
 import pt.rcmartins.antidle.game.{ChamberBonuses, RepleteProgression, ResourceIcons}
 import pt.rcmartins.antidle.game.UINumbersUtils.prettyNumberStr
+import pt.rcmartins.antidle.game.balance.UpgradeBalance
 import pt.rcmartins.antidle.game.Utils.snapshotSignal
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.ProteinStorage
 
@@ -15,7 +16,9 @@ private[main] object ResourceCapacityView {
         case "sugar" => (data.basicResources.sugar.maxAmount, true)
         case "protein" =>
           (data.basicResources.protein.maxAmount, data.upgrades(ProteinStorage).unlocked)
-        case "water" => (data.basicResources.water.maxAmount, true)
+        case "water"          => (data.basicResources.water.maxAmount, true)
+        case "resin"          => (data.basicResources.resin.maxAmount, true)
+        case "tunnelingSpace" => (data.basicResources.tunnelingSpace.maxAmount, true)
       }
       val chambers = if (bonuses) {
         ChamberBonuses.storageByChamber(data.nestAttributes, resource).map { case (kind, amount) =>
@@ -28,21 +31,25 @@ private[main] object ResourceCapacityView {
       val research = Option.when(resource == "protein" && bonuses)(
         "Protein Storage research" -> ChamberBonuses.ProteinStorageResearchCapacity
       )
+      val customResearch =
+        List("Workshop research" -> UpgradeBalance.storageCapacity(resource, data.upgrades))
       var remaining = limit
-      val sources = (research.toList ++ chambers ++ repletes).flatMap { case (label, amount) =>
-        val share = Math.min(remaining, amount)
-        remaining -= share
-        Option.when(share > 0L)(label -> share)
+      val sources = (research.toList ++ customResearch ++ chambers ++ repletes).flatMap {
+        case (label, amount) =>
+          val share = Math.min(remaining, amount)
+          remaining -= share
+          Option.when(share > 0L)(label -> share)
       }
       ("Base capacity" -> remaining) :: sources
     }.distinct
 
+    val label = if (resource == "tunnelingSpace") "Tunneling space" else resource.capitalize
     div(
       className := "resource-capacity-details",
       div(
         className := "fw-semibold",
-        ResourceIcons.forLabel(resource).map(ResourceIcons.icon),
-        s"${resource.capitalize} capacity"
+        ResourceIcons.forLabel(label).map(ResourceIcons.icon),
+        s"$label capacity"
       ),
       children <-- rows.map(_.map { case (label, amount) =>
         div(

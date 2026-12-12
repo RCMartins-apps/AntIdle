@@ -20,7 +20,7 @@ Sugar Collectors and Aphid Tenders, not resource hauls or trail efficiency.
 The first colony can learn Shared Paths (1 DNA) at its first founding. The second
 introductory Understanding is Beyond the Woodland (1 DNA), requiring Shared Paths
 and two completed foundings including the one being planned. It opens three
-handcrafted distance-two sites after the six original reveals, in fixed order.
+handcrafted distance-two sites that compete for discovery with other eligible sites.
 Banked DNA may also buy an available Understanding outside the founding flow,
 for compatibility with existing lineages. Preview choices are not saved purchases.
 
@@ -45,9 +45,9 @@ finite, paid in the same 50% / 30% / 20% sequence. Three studies reveal research
 
 | Site | Knowledge | Research | Cost | Effect |
 | --- | ---: | --- | --- | --- |
-| Aphid Thicket | 800 | Aphid Shelters | 2,000 sugar, 200 Knowledge, 20 resin | 10 → 20 aphid places per chamber level |
-| Fallen Oak | 900 | Trail Logistics | 3,000 sugar, 300 Knowledge | 60% → 75% of equivalent manual haul rate |
-| Root Hollow | 1,000 | Coordinated Expeditions | 4,000 sugar, 400 Knowledge | +1 expedition slot |
+| (0, -2) | 800 | Aphid Shelters | 2,000 sugar, 200 Knowledge, 20 resin | 10 → 20 aphid places per chamber level |
+| (1, -2) | 900 | Trail Logistics | 3,000 sugar, 300 Knowledge | 60% → 75% of equivalent manual haul rate |
+| (-1, -1) | 1,000 | Coordinated Expeditions | 4,000 sugar, 400 Knowledge | +1 expedition slot |
 
 Aphid Shelters creates housing, not animals; relocation and one tender per ten
 aphids still apply, with unchanged per-tender rates. Trail Logistics scales
@@ -84,8 +84,8 @@ first. Temporary reports/checkpoint saves were produced under
 
 At the third founding, a lineage with Beyond the Woodland can learn Satellite
 Nests for 1 DNA. Earlier colonies keep their original costs. Once inherited,
-Dry Clearing costs 1,500 sugar and 150 Knowledge to establish, down from 3,000
-and 300. Water, protein, tunneling space and discovery requirements still apply.
+the Satellite Outpost costs 1,500 sugar and 150 Knowledge to establish, down from
+3,000 and 300. Water, protein, tunneling space and discovery requirements still apply.
 
 After establishing the outpost, choose one specialization for the current colony.
 
@@ -107,7 +107,7 @@ can choose Dry Season in the founding confirmation. The daughter colony follows
 ordinary progression, with Dew Gatherer output reduced from 0.15 to 0.075 water/s
 per worker. Site deposits and water expedition costs retain their normal values.
 
-To complete it, found again with Dry Clearing Outpost established and at least
+To complete it, found again with the Satellite Outpost established and at least
 two living repletes. The usual ready daughter queen requirement applies. Founding
 before meeting both targets exits Dry Season without the reward and allows a
 future retry. Successful completion ends the challenge and permanently raises

@@ -6,7 +6,7 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.AphidTending
 
 /** Living aphids occupy chamber places; relocation gives no Knowledge or resource haul. */
 object AphidRelocation {
-  val Batch: Long = AphidHusbandry.AphidsPerTender
+  val Batch: Long = 10L
   val Workers: Long = 5L * u
   val Scouts: Long = u
   val Duration: Long = 30L * TicksPerSecond
@@ -38,7 +38,7 @@ object AphidRelocation {
       data.currentTick,
       data.currentTick + Duration,
       scouts = Scouts,
-      destination = "woodland-edge",
+      destination = ExplorationDestination.WoodlandEdge.id,
       ages = ages,
       mission = "aphids",
       aphids = Batch
@@ -75,7 +75,7 @@ object AphidRelocation {
       )
       DefaultWorkerAssignment
         .normalize(PopulationAging.returnHome(returned, party.ages))
-        .addMessage(s"Woodland Edge: relocated $received aphids.")
+        .addMessage(s"${ExplorationDestination.WoodlandEdge.name}: relocated $received aphids.")
     }
   }
 

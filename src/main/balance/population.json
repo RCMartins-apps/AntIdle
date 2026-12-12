@@ -1,0 +1,40 @@
+{
+  "small": {
+    "eggCare": 125000,
+    "larvaCare": 500000,
+    "pupaCare": 125000,
+    "larvalSugar": 0,
+    "larvalProtein": 0,
+    "adultSugarPerSecond": 1000,
+    "minLifeMinutes": 30,
+    "maxLifeMinutes": 40
+  },
+  "worker": {
+    "eggCare": 1000000,
+    "larvaCare": 4000000,
+    "pupaCare": 1000000,
+    "larvalSugar": 200000,
+    "larvalProtein": 20000,
+    "adultSugarPerSecond": 2000,
+    "minLifeMinutes": 45,
+    "maxLifeMinutes": 60
+  },
+  "scout": {
+    "eggCare": 750000,
+    "larvaCare": 3000000,
+    "pupaCare": 750000,
+    "larvalSugar": 200000,
+    "larvalProtein": 20000,
+    "adultSugarPerSecond": 2000,
+    "minLifeMinutes": 45,
+    "maxLifeMinutes": 60
+  },
+  "replete": {
+    "adultSugarPerSecond": 2000,
+    "minLifeMinutes": 90,
+    "maxLifeMinutes": 120
+  },
+  "daughter-queen": {
+    "adultSugarPerSecond": 2000
+  }
+}

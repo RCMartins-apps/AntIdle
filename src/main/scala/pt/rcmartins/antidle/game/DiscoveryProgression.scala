@@ -36,7 +36,7 @@ object DiscoveryProgression {
     "Dew-covered Plants",
     "dry-clearing",
     3,
-    "Unlocks water scavenging, Replete Storage research and establishing the Dry Clearing Outpost in Nest."
+    s"Unlocks water scavenging, Replete Storage research and establishing the ${OutpostProgression.name} in Nest."
   )
 
   val ResinSeep = Discovery(

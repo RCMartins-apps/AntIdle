@@ -12,7 +12,7 @@ const labels = {
   completedMissions: 'Completed expeditions',
   matureWorkers: 'Standard workers raised',
   nursery: 'Nursery built',
-  outpost: 'Dry Clearing Outpost built',
+  outpost: 'Satellite Outpost built',
   aging: 'Aging active',
   proteinDiscovered: 'Protein discovered',
   earlyResearch: 'Early research access',
@@ -32,6 +32,7 @@ let layout, drafts, staleDraft, recoveryFailed, saving = false;
 const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
   draft = snapshot;
   selected = record ?? selected;
+  renderGraph();
   renderForm();
   refreshDraft();
 });
@@ -72,7 +73,8 @@ function parseUnits(text) {
 function updateButtons(message) {
   draftHistory.update(saving || staleDraft);
   const changed = ids.filter(id => !equal(saved[id], draft[id])).length;
-  el('review-stale').hidden = !staleDraft;
+  el('review-stale').disabled = !staleDraft;
+  el('new-upgrade').disabled = saving || staleDraft;
   el('save').disabled = saving || staleDraft || changed === 0 || Boolean(layout?.error);
   el('revert').disabled = saving || (!staleDraft && changed === 0);
   el('rearrange').disabled = Boolean(layout?.error);
@@ -193,9 +195,13 @@ function matches(id) {
 }
 
 function renderGraph(rearrange = false) {
+  const nextIds = Object.keys(draft);
+  const changedIds = !equal(ids, nextIds);
+  ids = nextIds;
+  if (!draft[selected]) selected = ids[0];
   const keptFocus = document.activeElement?.dataset.id;
   const next = makeLayout();
-  layout = !layout || (rearrange && !next.error)
+  layout = !layout || changedIds || (rearrange && !next.error)
     ? next
     : {...layout, parents: next.parents, error: next.error};
   resizeBoard();
@@ -301,7 +307,7 @@ function persistDraft() {
 function refreshDraft() {
   persistDraft();
   el('record-title').textContent = draft[selected].title;
-  el('restore-defaults').disabled = equal(draft[selected], defaults[selected]);
+  el('restore-defaults').disabled = !defaults[selected] || equal(draft[selected], defaults[selected]);
   renderGraph();
   renderConnections();
   updateButtons();
@@ -354,7 +360,7 @@ function renderForm() {
   caption.append(title, element('code', selected));
   const restore = element('button', 'Restore defaults');
   restore.id = 'restore-defaults';
-  restore.disabled = equal(row, defaults[selected]);
+  restore.disabled = !defaults[selected] || equal(row, defaults[selected]);
   restore.addEventListener('click', () => {
     draft[selected] = structuredClone(defaults[selected]);
     renderForm();
@@ -482,23 +488,35 @@ function renderForm() {
     controls.append(element('legend', fixedTarget ? kind.label + ' · ' + fixedTarget.label : kind.label));
     for (const spec of kind.fields) {
       const choices = spec.choices ?? [];
-      const control = choices.length ? element('select') : input('number', effect[spec.key]);
+      const scale = kind.id === 'storageCapacity' && spec.key === 'amount' ? unit : 1;
+      const control = choices.length ? element('select') : input('number', effect[spec.key] / scale);
       if (choices.length) {
         control.append(...choices.map(choice =>
           option(choice.value, choice.label, choice.value === effect[spec.key])));
         if (choices.length === 1) continue;
       } else {
-        control.min = spec.min;
-        control.max = spec.max;
-        control.step = '1';
+        control.min = spec.min / scale;
+        control.max = spec.max / scale;
+        control.step = 1 / scale;
         control.required = true;
       }
+      const targetIcon = value => choices.find(choice => choice.value === value)?.icon ??
+        (spec.key === 'resource' ? icons[value] : undefined);
+      const hasIcon = spec.key === 'resource' || choices.some(choice => choice.icon);
+      const icon = hasIcon ? element('span') : null;
+      const updateIcon = value => {
+        if (!icon) return;
+        const graphic = targetIcon(value);
+        icon.replaceChildren(...(graphic ? [workshopResourceIcon(graphic)] : []));
+      };
+      updateIcon(effect[spec.key]);
       control.addEventListener(choices.length ? 'change' : 'input', event => {
         if (!control.validity.valid) return;
-        effect[spec.key] = choices.length ? control.value : control.valueAsNumber;
+        effect[spec.key] = choices.length ? control.value : Math.round(control.valueAsNumber * scale);
+        updateIcon(control.value);
         touch(event);
       });
-      controls.append(field(spec.label, control));
+      controls.append(field(spec.label, control, false, icon));
     }
     const remove = element('button', '×', 'remove-bonus');
     remove.setAttribute('aria-label', `Remove bonus ${index + 1}`);
@@ -531,7 +549,7 @@ function renderForm() {
 
   const neighbours = element('div', undefined, 'connections');
   neighbours.id = 'connections';
-  form.replaceChildren(heading, section('Costs', costs), section('Bonuses', bonus), section('Prerequisites', requirements), section('Title and help', copy, false), section('Dependent research', neighbours));
+  form.replaceChildren(heading, section('Costs', costs), section('Bonuses', bonus), section('Prerequisites', requirements), section('Title and help', copy, !saved[selected]), section('Dependent research', neighbours));
   form.hidden = false;
   if (layout) renderConnections();
 }
@@ -566,15 +584,27 @@ function reviewUpgradeBonus(bonus) {
   return [kind.label, ...kind.fields.map(field => {
     const value = bonus[field.key];
     const choice = field.choices?.find(option => option.value === value);
-    return field.label + ' ' + (choice?.label ?? value);
+    const shown = bonus.type === 'storageCapacity' && field.key === 'amount' ? formatUnits(value) : value;
+    return field.label + ' ' + (choice?.label ?? shown);
   })].join(' · ');
 }
 
 function upgradeReviewChanges() {
   const changes = [];
   for (const id of ids) {
-    const before = saved[id];
     const after = draft[id];
+    const before = saved[id];
+    if (!before) {
+      const costs = Object.entries(after.cost).filter(([, value]) => value)
+        .map(([key, value]) => formatUnits(value) + ' ' + labelFor(key));
+      const details = [id, costs.length ? costs.join(', ') : 'Free',
+        ...(after.bonuses ?? []).map(reviewUpgradeBonus),
+        ...after.requirements.upgrades.map(parent => 'Requires ' + draft[parent].title),
+        shortGates(after)].filter(Boolean);
+      changes.push({id, record: after.title, field: 'title', label: 'New upgrade',
+        before: 'None', after: details.join(' · ')});
+      continue;
+    }
     const add = (field, label, oldValue, newValue, icon) => {
       changes.push({id, record: after.title, field, label, before: oldValue, after: newValue, icon});
     };
@@ -668,6 +698,49 @@ async function saveUpgrades() {
   }
 }
 
+const newUpgradeDialog = el('new-upgrade-dialog');
+const newUpgradeName = el('new-upgrade-name');
+const newUpgradeId = el('new-upgrade-id');
+el('new-upgrade').addEventListener('click', () => {
+  if (saving || staleDraft || !form.reportValidity()) return;
+  el('new-upgrade-form').reset();
+  newUpgradeId.setCustomValidity('');
+  newUpgradeDialog.showModal();
+});
+el('cancel-new-upgrade').addEventListener('click', () => newUpgradeDialog.close());
+newUpgradeName.addEventListener('input', () => {
+  const slug = newUpgradeName.value.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 65).replace(/^-|-$/g, '');
+  newUpgradeId.value = slug ? 'custom-' + slug : '';
+  newUpgradeId.setCustomValidity('');
+});
+newUpgradeId.addEventListener('input', () => newUpgradeId.setCustomValidity(''));
+el('new-upgrade-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const id = newUpgradeId.value;
+  const title = newUpgradeName.value.trim();
+  if (!title) return;
+  if (Object.hasOwn(draft, id)) {
+    newUpgradeId.setCustomValidity('That upgrade ID already exists.');
+    newUpgradeId.reportValidity();
+    return;
+  }
+  const template = saved[ids[0]];
+  const requirements = Object.fromEntries(Object.entries(template.requirements).map(([key, value]) =>
+    [key, Array.isArray(value) ? [] : typeof value === 'boolean' ? false : value === null ? null : 0]));
+  draft[id] = {
+    title, description: '', requirements,
+    cost: Object.fromEntries(Object.keys(template.cost).map(key => [key, 0])),
+    bonuses: [{type: 'storageCapacity', resource: 'protein', amount: 25 * unit}],
+  };
+  selected = id;
+  newUpgradeDialog.close();
+  renderGraph(true);
+  renderForm();
+  touch();
+  centerNode(id);
+});
+
 el('revert').addEventListener('click', () => {
   if (!drafts.discard()) return;
   staleDraft = false;
@@ -729,4 +802,8 @@ api().then(data => {
   resizeBoard();
   centerNode(selected, false);
   updateButtons();
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (Object.hasOwn(draft, link.get('upgrade')) && !staleDraft) {
+    openUpgradeField(link.get('upgrade'), link.get('field') ?? 'title');
+  }
 }).catch(error => status(error.message, true));

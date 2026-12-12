@@ -20,6 +20,10 @@ On Windows, the launcher automatically resolves `sbt.bat` or `sbt.cmd`
 through `cmd.exe`. If sbt is not on `PATH`, pass its full path, for example
 `python scripts/upgrade_editor.py --sbt C:\\tools\\sbt\\bin\\sbt.bat`.
 
+The Workshop header stays visible while you scroll the active editor.
+In **Upgrades**, the tree and upgrade settings have separate scroll areas.
+On narrow screens, scroll the workspace below the header to move between them.
+
 Read the tree top to bottom. Lines link required upgrade purchases. Exploration
 research uses Local Exploration as an ordinary prerequisite. The tree and cost
 inputs use the game's resource icons.
@@ -42,7 +46,78 @@ The editor checks for unknown references and dependency cycles before saving.
 in the current editor build.
 **Revert edits** resets unsaved changes to the last loaded or saved values.
 
-### Compare a draft
+In **Upgrades → selected upgrade → Bonuses**, **Scout travel time reduction**
+applies to new reveal and search departures. Reductions add together up to 90%,
+then existing crew size and outpost support adjust the time. **Collection trail
+efficiency** adds percentage points to the 60% base rate up to 100%. It scales
+both yield and supply use on safe trails. Scout Wayfinding and Trail Logistics
+use these same effects. Active scouts keep their scheduled return, and trail
+guide requirements and finite deposits continue to use their existing rules.
+
+### Brood pacing research
+
+**Queen laying time reduction** subtracts percentage points from the base
+interval, down to 1% of its original duration, before chamber speed applies.
+A cooldown already in progress keeps its scheduled end. **Brood Nurse care**
+adds percentages to the baseline care contribution on future ticks. Existing
+brood keeps accumulated care. Queen’s Rhythm and Nurse Training use these
+entries in the stock catalog. Carry the corresponding entries forward when
+rebuilding with a pre-change custom catalog.
+
+### Population balance
+
+In **Colony Workshop → Population**, select a caste. Ordinary brood exposes
+egg, larval and pupal care time at one care unit per tick. Standard worker and
+scout larvae also expose their total sugar and protein requirement. Small and
+emergency brood remain food-free. Emergency brood keeps its fixed care profile.
+Repletes and daughter queens expose their applicable adult settings. Royal brood
+retains its separate staged-care mechanic.
+
+New eggs snapshot their care times and larval food when laid. Old saves without
+a snapshot keep the shipped care profile for brood already underway. New adults
+sample their lifespan on maturation or promotion, including Colony Nutrition,
+and existing cohorts keep their saved expiry. Adult upkeep uses the active
+catalog each tick. Rebuild the game to apply changes. Workshop comparisons
+apply each variant independently.
+
+## Explore balance
+
+In **Colony Workshop → Explore**, choose a ring and coordinate. Each site has
+a base search time for one scout and a finite Knowledge budget split across its
+three searches. Safe collection routes have separate finite deposits and base
+trip times. The editor warns when the first ring yields less Knowledge than
+the shipped research and outpost budget. Changes apply after rebuilding the
+game, and Workshop comparisons run each variant with its own catalog.
+
+Open **Explore → Map layout** to select a placed or empty hex. Give a new
+hex a stable ID, choose its coordinates and unlock gate, then add it to the
+draft. Set **Discovery priority** and click **Update selected hex** to change an
+existing site. Higher integers reveal first among unlocked, unexplored sites.
+With priorities 3, 2, 1, 1, 1, 1 the first two sites are fixed and the last four
+are shuffled per colony. Omitted priorities default to 1. The simulator uses
+the same seed and selection rules as the game.
+
+Existing collection routes can be moved between sites. The game retains
+revealed hex IDs and the destination of a new reveal mission across layout edits.
+Keep shipped IDs because missions and discoveries depend on them.
+
+To add a reusable route, open **Explore → Map layout → Reusable collection
+routes**, select **Create a route**, and fill in the cargo, deposit, crew,
+supplies and optional discovery requirement. **Add route** also attaches it
+to the selected hex. Select the saved route from another hex and choose
+**Attach to this hex** to give it an independent deposit. Custom route and
+hex IDs identify depleted deposits and in-flight hauls, so keep those IDs
+stable when tuning a live colony. An in-flight haul keeps its reserved cargo.
+
+Discovery thresholds, initial reveal time and raid balance remain engine-defined.
+Existing saves preserve discovery counts,
+Knowledge already awarded and cumulative deposit depletion. Changing a deposit
+sets the new total, so a reduction below previously used stock leaves it empty.
+Active missions keep their saved return time and reserved haul. An active search
+awards its corresponding share of the edited Knowledge budget when it returns.
+Active collection trails use the edited trip time for their ongoing rate.
+
+## Compare a draft
 
 Choose **Balanced colony**, **Growth first**, or **Exploration first** and
 select **Compare draft** before saving. The Workshop uses the selected policy,
@@ -53,6 +128,14 @@ the previous result is marked out of date.
 
 Each run uses an isolated simulator process and temporary inputs and checkpoints.
 **Cancel comparison** stops the run. To compare the other catalog, open its editor.
+
+### Research storage
+
+**Storage capacity** supports Sugar, Protein, Water, Resin and Tunneling Space.
+The amount is displayed in game units. Owned bonuses add to the capacity from
+Colony Base, chambers and, for water, living repletes. The game rebuilds
+those capacities from research ownership when loading a save. Founding
+resets research ownership and its added capacity.
 
 ### Canonical upgrade catalog
 
@@ -71,10 +154,14 @@ to a fixed-point unit after each multiplier. Sugar bonuses apply to collectors
 before inherited production and milestones. Protein bonuses apply to scraps
 gatherers before storage limits. Aphid bonuses raise sugar output without
 raising protein upkeep. Dew bonuses apply to the active region’s water rate. Other kinds of ongoing output and expedition
-rewards retain their existing rules. Expedition slot bonuses add together
-across owned upgrades. The two shipped expedition researches still add one
-slot each. If carrying forward an older custom catalog file, add the new
-`slotCapacity` entries to the expedition upgrades to preserve those effects.
+rewards retain their existing rules.
+
+**Extra slots** adds together the owned bonuses for each target independently.
+Colony slots add to base housing, chambers and outposts. Brood places add to
+the base and Queen Chamber capacity used by the lay queue, alongside Nursery
+care places. Royal Brood slots add to Royal Nursery capacity. The expedition
+limit still receives one slot from each of the two shipped research entries.
+The save retains upgrade ownership, and founding resets that ownership.
 
 When adding an upgrade effect, define its typed payload and gameplay behavior,
 then declare its fields, choices, defaults and bounds in `UpgradeTuning`.
@@ -121,7 +208,8 @@ Paths below start at `src/main/scala/pt/rcmartins/antidle/`.
 
 | Change | Definition |
 | --- | --- |
-| Map coordinates, reveal order, finite Knowledge/deposits and scout durations | `game/ExplorationMap.scala` |
+| Map coordinates and discovery priority | Colony Workshop → Explore → Map layout |
+| Site Search times, finite Knowledge, safe deposits and collection times | `src/main/balance/exploration.json` |
 | Upgrade price, title/help or reveal prerequisites | Offline upgrade editor, with defaults in `game/balance/UpgradeBalance.scala` |
 | Stable upgrade/save identity and display order | `model/UpgradesData.scala`; preserve existing `name` values |
 | Collection discovery, duration, crew, costs or rewards | `game/ExplorationDestination.scala`, the destination's named arguments |
@@ -220,3 +308,26 @@ shows resource quantities in game units. The file stores fixed-point amounts
 and whole slot counts. Empty Knowledge storage means unlimited capacity.
 Starting stock is granted at founding. Draft comparisons use the same catalog
 as the game and include the Colony Base draft in their balance fingerprint.
+
+The **Jobs** section of Colony Base edits Sugar Collector output and its
+per-worker diminishing return, Water Collector output, and Aphid Tender sugar
+output, protein consumption and staffing ratio. Rates are per second in the
+Workshop and use increments of 0.0005 to represent a whole fixed-point unit per
+tick. Setting the sugar penalty to zero makes base forage output linear.
+Aphid starter stock and relocation batches remain ten aphids each. A new
+tending ratio changes how many workers the currently housed aphids support.
+The game, estimates, and draft comparison simulator use the same catalog.
+
+### Custom research
+
+In **Colony Workshop → Upgrades → Upgrade tree**, choose **+ New upgrade**.
+Give the draft a stable ID beginning with `custom-`, then configure its costs,
+requirements and benefits in the inspector. The initial benefit is protein
+storage. You can also use the existing production and expedition slot effects.
+Save and rebuild to use the new catalog in the game. To exercise it in the
+terminal simulator, add its ID to the policy's upgrade order.
+
+Display names can change without affecting purchases. Existing saves receive
+new rows as unpurchased. If a custom ID is removed from the catalog, it no
+longer grants benefits or appears in research, and saving drops the retired
+purchase record. Preserve identifiers when editing live balance.
