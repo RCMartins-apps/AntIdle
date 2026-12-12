@@ -6,6 +6,10 @@ import pt.rcmartins.antidle.model._
 
 object CarcassProgression {
   val enabled: Boolean = false
+  private val PickupWindowTicks = 60L * TicksPerSecond
+
+  private def pickupOpen(carcass: Carcass, tick: Long): Boolean =
+    carcass.pickupDeadline.forall(_ > tick)
 
   def reconcileDisabled(data: AllData): AllData = {
     val exploration = data.exploration
@@ -36,27 +40,15 @@ object CarcassProgression {
   def occupiedSlots(exploration: ExplorationData): Int =
     exploration.carcasses.size + exploration.retrievals.size
 
-  def canRetrieve(
-      ants: AntsData,
-      nest: NestAttributes,
-      exploration: ExplorationData,
-      carcass: Carcass,
-      featureEnabled: Boolean = enabled
-  ): Boolean =
-    featureEnabled && occupiedSlots(
-      exploration
-    ) < nest.maxCarcasses && ants.availableWorkersCount >= carcass.requiredWorkers
+  def canRetrieve(data: AllData, carcass: Carcass, featureEnabled: Boolean = enabled): Boolean =
+    featureEnabled && pickupOpen(carcass, data.currentTick) &&
+      occupiedSlots(data.exploration) < data.nestAttributes.maxCarcasses &&
+      data.ants.availableWorkersCount >= carcass.requiredWorkers &&
+      (carcass.pickupDeadline.isEmpty || data.basicResources.protein.freeSpace > 0)
 
   def retrieve(allData: AllData, index: Int, featureEnabled: Boolean = enabled): AllData =
     allData.exploration.discoveredCarcasses.lift(index) match {
-      case Some(carcass)
-          if canRetrieve(
-            allData.ants,
-            allData.nestAttributes,
-            allData.exploration,
-            carcass,
-            featureEnabled
-          ) =>
+      case Some(carcass) if canRetrieve(allData, carcass, featureEnabled) =>
         val (ready, ages) = PopulationAging.depart(allData, carcass.requiredWorkers)
         DefaultWorkerAssignment.normalize(
           ready
@@ -78,8 +70,6 @@ object CarcassProgression {
   def discover(
       allData: AllData,
       size: Int,
-      workers: Long = u,
-      supplies: Int = 0,
       featureEnabled: Boolean = enabled
   ): AllData =
     if (!featureEnabled) allData
@@ -88,18 +78,23 @@ object CarcassProgression {
         .modify(_.exploration.discoveredCarcasses)
         .using(
           _ :+ Carcass(
-            ExplorationProgression.partyReward(CarcassFood * size, workers, supplies),
-            ExplorationProgression.partyReward(CarcassFood * size, workers, supplies),
-            ExplorationProgression.partyReward(CarcassProtein * size, workers, supplies),
+            0L,
+            0L,
+            CarcassProtein * size,
             CarcassCarriers * size,
-            CarcassRetrievalTicks * size
+            CarcassRetrievalTicks * size,
+            Some(allData.currentTick + PickupWindowTicks)
           )
         )
         .modify(_.exploration.carcassDiscovered)
         .setTo(true)
         .addMessage("Exploration: Found a dead insect.")
 
-  def returnCarcasses(allData: AllData): AllData = {
+  def returnCarcasses(initial: AllData): AllData = {
+    val live = initial.exploration.discoveredCarcasses.filter(pickupOpen(_, initial.currentTick))
+    val allData =
+      if (live.size == initial.exploration.discoveredCarcasses.size) initial
+      else initial.modify(_.exploration.discoveredCarcasses).setTo(live)
     val (finished, ongoing) =
       allData.exploration.retrievals.partition(_.targetTick <= allData.currentTick)
     DefaultWorkerAssignment.normalize(
@@ -111,7 +106,9 @@ object CarcassProgression {
             .modify(_.ants)
             .using(_.removeFromTask(AntTask.CarcassCarrier, retrieval.carcass.requiredWorkers))
             .modify(_.exploration.carcasses)
-            .using(_ :+ retrieval.carcass)
+            .using(stored =>
+              if (retrieval.carcass.foodRemaining > 0) stored :+ retrieval.carcass else stored
+            )
             .giveResources(protein = retrieval.carcass.proteinReward)
             .modify(_.statistics.carcassesRetrieved)
             .using(_.addValue(1))

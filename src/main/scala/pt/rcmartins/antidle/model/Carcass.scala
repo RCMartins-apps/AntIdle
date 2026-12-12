@@ -8,6 +8,7 @@ case class Carcass(
     proteinReward: Long,
     requiredWorkers: Long,
     retrievalTicks: Long,
+    pickupDeadline: Option[Long] = None,
 )
 
 object Carcass {

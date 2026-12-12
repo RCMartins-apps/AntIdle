@@ -375,7 +375,7 @@ object Strategy {
         )(Choice("Order Worker Eggs", "brood", BroodProgression.order(_, workerOrderCount))),
       () =>
         e.discoveredCarcasses.zipWithIndex
-          .find { case (carcass, _) => CarcassProgression.canRetrieve(a, nest, e, carcass) }
+          .find { case (carcass, _) => CarcassProgression.canRetrieve(d, carcass) }
           .map { case (_, index) =>
             done(Choice("Retrieve Carcass", "expedition", CarcassProgression.retrieve(_, index)))
           },

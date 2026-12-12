@@ -127,6 +127,31 @@ class WaterStatisticsSuite extends FunSuite {
     )
   }
 
+  test("temporary carcasses expire before departure and do not leave sugar reserves") {
+    val colony = AllData.initial.copy(ants = AntsData(workers = 5 * u))
+    val discovered = CarcassProgression.discover(colony, 1, featureEnabled = true)
+    val carcass = discovered.exploration.discoveredCarcasses.head
+    val deadline = carcass.pickupDeadline.get
+    val expired = discovered.copy(world = discovered.world.copy(currentTick = deadline))
+    assertEquals(CarcassProgression.retrieve(expired, 0, featureEnabled = true), expired)
+    assert(CarcassProgression.returnCarcasses(expired).exploration.discoveredCarcasses.isEmpty)
+
+    val full = discovered.copy(basicResources =
+      discovered.basicResources.copy(protein = BasicResource(u, u))
+    )
+    assertEquals(CarcassProgression.retrieve(full, 0, featureEnabled = true), full)
+
+    val lastChance = discovered.copy(world = discovered.world.copy(currentTick = deadline - 1))
+    val sent = CarcassProgression.retrieve(lastChance, 0, featureEnabled = true)
+    val trip = sent.exploration.retrievals.head
+    val returned = CarcassProgression.returnCarcasses(
+      sent.copy(world = sent.world.copy(currentTick = trip.targetTick))
+    )
+    assertEquals(returned.statistics.carcassesRetrieved.thisRun, 1)
+    assertEquals(returned.ants.taskWorkers(AntTask.CarcassCarrier), 0L)
+    assert(returned.exploration.carcasses.isEmpty)
+  }
+
   test("retrievals and maturation update their counters once, with actual capped protein gains") {
     val initial = AllData.initial.copy(
       ants = AntsData(workers = 5 * u),

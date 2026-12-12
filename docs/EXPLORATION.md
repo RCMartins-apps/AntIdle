@@ -202,3 +202,19 @@ are reproducible heuristic checks, not a claim about player enjoyment.
 Trail Logistics is outer-map colony research: efficiency rises from 60% to 75%,
 with supplies scaled by the same factor (+25%). Guide quotas and normal upkeep
 are unchanged. Current previews use the owned Workshop trail efficiency bonuses. Additional bonuses add percentage points up to 100%.
+
+## Gated carcass retrieval prototype
+
+The first search of the starting collection site can reveal a dead insect when the carcass
+feature flag is enabled. Its pickup window lasts one simulated minute.
+Dispatching five workers before the deadline secures the pickup even if they
+return after it expires. The trip lasts ten seconds and yields up to five
+protein. Dispatch requires free protein capacity and a retrieval slot. The
+haul is capped by free capacity at arrival. New pickups leave no sugar reserve.
+
+The choice is whether to divert part of the current workforce to take a quick
+protein haul before it expires. Regular deposits can wait for a convenient
+crew. Test the choice with a colony that needs protein soon and one with a haul
+already on its way. The feature stays off by default. To playtest locally,
+enable it in CarcassProgression.scala and use a colony before its first
+search of the starting collection site.
