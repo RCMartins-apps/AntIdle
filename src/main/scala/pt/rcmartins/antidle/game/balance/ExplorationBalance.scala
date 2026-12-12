@@ -14,6 +14,21 @@ object ExplorationBalance {
   }
 
   @jsonNoExtraFields
+  case class Hex(
+      id: String,
+      q: Int,
+      r: Int,
+      routes: List[String],
+      beyondWoodland: Boolean = false
+  ) {
+    def site: ExplorationMap.Site = ExplorationMap.Site(id, routes, q, r)
+  }
+
+  object Hex {
+    implicit val codec: JsonCodec[Hex] = DeriveJsonCodec.gen[Hex]
+  }
+
+  @jsonNoExtraFields
   case class Route(deposit: Long, collectionSeconds: Int)
 
   object Route {
@@ -21,7 +36,13 @@ object ExplorationBalance {
   }
 
   @jsonNoExtraFields
-  case class Definition(sites: Map[String, Site], routes: Map[String, Route])
+  case class Definition(
+      sites: Map[String, Site],
+      routes: Map[String, Route],
+      layout: List[Hex] = Nil
+  ) {
+    def hexes: List[Hex] = if (layout.isEmpty) ExplorationMap.stockLayout else layout
+  }
 
   object Definition {
     implicit val codec: JsonCodec[Definition] = DeriveJsonCodec.gen[Definition]
@@ -35,10 +56,32 @@ object ExplorationBalance {
 
   def checked(json: String): Either[String, Definition] =
     json.fromJson[Definition].flatMap { definition =>
-      val sites = ExplorationMap.allSites
-      if (definition.sites.keySet != sites.map(_.id).toSet)
-        Left("Explore settings must contain exactly the existing map sites.")
-      else if (definition.routes.keySet != sites.flatMap(editableRoutes).toSet)
+      val layout = definition.hexes
+      val stock = ExplorationMap.stockLayout
+      val ids = layout.map(_.id)
+      val coordinates = layout.map(hex => (hex.q, hex.r))
+      val routes = layout.flatMap(_.routes)
+      val stockRoutes = stock.flatMap(_.routes).toSet
+      if (
+        ids.distinct.size != ids.size || ids
+          .exists(id => !id.matches("[a-z][a-z0-9-]{0,62}") || id == "surroundings")
+      )
+        Left("Map hex IDs must be unique stable slugs.")
+      else if (coordinates.distinct.size != coordinates.size || coordinates.contains((0, 0)))
+        Left("Map coordinates must be unique and may not occupy the Nest.")
+      else if (
+        layout.exists(hex =>
+          hex.site.distance > 20 || hex.q < -20 || hex.q > 20 || hex.r < -20 || hex.r > 20
+        )
+      )
+        Left("Map coordinates must be within 20 rings of the Nest.")
+      else if (!stock.forall(hex => ids.contains(hex.id)))
+        Left("Keep shipped hex IDs because existing saves and discoveries use them.")
+      else if (routes.distinct.size != routes.size || routes.toSet != stockRoutes)
+        Left("Each existing collection route must be assigned to exactly one hex.")
+      else if (definition.sites.keySet != ids.toSet)
+        Left("Each hex needs search time and Knowledge settings.")
+      else if (definition.routes.keySet != stockRoutes - "rival-food-cache")
         Left("Explore settings must contain exactly the existing collection routes.")
       else
         definition.sites.toList

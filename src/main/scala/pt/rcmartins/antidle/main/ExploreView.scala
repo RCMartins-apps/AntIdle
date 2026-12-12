@@ -15,8 +15,30 @@ import pt.rcmartins.antidle.model._
 private[main] object ExploreView {
   import MainForm.{actionButton, actionCosts, activityStatus, infoHeading}
 
-  private def mapHexWidth(expanded: Boolean): Double = if (expanded) 27.0 else 36.0
+  private def customLayout: Boolean =
+    pt.rcmartins.antidle.game.balance.ExplorationBalance.current.hexes != ExplorationMap.stockLayout
+
+  private def mapSites(expanded: Boolean): Vector[ExplorationMap.Site] =
+    ExplorationMap.availableSites(AntsData(lineage = Lineage(beyondWoodland = expanded)))
+
+  private def mapHexWidth(expanded: Boolean): Double = {
+    val stockWidth = if (expanded) 27.0 else 36.0
+    if (!customLayout) stockWidth
+    else {
+      val sites = mapSites(expanded)
+      val maxX = sites.map(site => math.abs(.75 * site.q)).maxOption.getOrElse(0.0)
+      val maxY = sites.map(site => math.abs(site.r + site.q / 2.0)).maxOption.getOrElse(0.0)
+      math.min(
+        stockWidth,
+        math.min(100.0 / (2 * maxX + 1), 100.0 / ((2 * maxY + 1) * math.sqrt(3) / 2))
+      )
+    }
+  }
+
   private def mapHexHeight(expanded: Boolean): Double = mapHexWidth(expanded) * Math.sqrt(3.0) / 2.0
+
+  private def mapCenterY(expanded: Boolean): Double =
+    if (expanded && !customLayout) 62.0 else 50.0
 
   private var missionHighlight: Option[(HTMLButtonElement, SetTimeoutHandle)] = None
 
@@ -801,14 +823,14 @@ private[main] object ExploreView {
           child.maybe <-- explorationSignal
             .combineWith(antsSignal)
             .map { case (data, ants) =>
-              data.revealedSites < ExplorationMap.availableSites(ants).size
+              ExplorationMap.nextUnrevealed(ants, data).nonEmpty
             }
             .distinct
             .map(more => Option.when(more)(scoutAction(id))),
           child.maybe <-- explorationSignal
             .combineWith(antsSignal)
             .map { case (data, ants) =>
-              data.revealedSites >= ExplorationMap.availableSites(ants).size
+              ExplorationMap.nextUnrevealed(ants, data).isEmpty
             }
             .distinct
             .map(done => Option.when(done)(span("Current range mapped"))),
@@ -909,7 +931,7 @@ private[main] object ExploreView {
             dataAttr("q") := "0",
             dataAttr("r") := "0",
             left.percent := 50,
-            top.percent <-- antsSignal.map(a => if (a.lineage.beyondWoodland) 62 else 50),
+            top.percent <-- antsSignal.map(a => mapCenterY(a.lineage.beyondWoodland)),
             aria.label := "Nest surroundings",
             aria.pressed <-- selected.signal.map(id => (id == "surroundings").toString),
             MapIcons("nest"),
@@ -936,7 +958,7 @@ private[main] object ExploreView {
                   dataAttr("q") := site.q.toString,
                   dataAttr("r") := site.r.toString,
                   left.percent := 50.0 + .75 * mapHexWidth(expanded) * site.q,
-                  top.percent := (if (expanded) 62.0 else 50.0) + mapHexHeight(
+                  top.percent := mapCenterY(expanded) + mapHexHeight(
                     expanded
                   ) * (site.r + site.q / 2.0),
                   disabled <-- explorationSignal

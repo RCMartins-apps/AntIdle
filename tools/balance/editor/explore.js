@@ -17,7 +17,7 @@ function fields(site) {
 }
 
 function explorationWarning(catalog, metadata) {
-  const total = metadata.sites.filter(site => site.ring === 1).reduce((sum, site) => {
+  const total = catalog.layout.filter(site => !site.beyondWoodland).reduce((sum, site) => {
     const amount = catalog.sites[site.id].knowledge;
     return sum + [50, 30, 20].reduce((yielded, share) => yielded + Math.floor(amount * share / 100), 0);
   }, 0);
@@ -25,13 +25,190 @@ function explorationWarning(catalog, metadata) {
     `First-ring studies yield ${reviewAmount(total, metadata.unit)} Knowledge. Research and outpost costs total ${reviewAmount(metadata.knowledgeBudget, metadata.unit)}. Progression may stall.`;
 }
 
+function layoutInput(label, input) {
+  const wrapper = document.createElement('label');
+  wrapper.className = 'field';
+  wrapper.append(label, input);
+  return wrapper;
+}
+
+const mapLayout = {
+  render(catalog, selected, change, select) {
+    const panel = document.getElementById('explore-layout');
+    const hex = catalog.layout.find(entry => entry.id === selected);
+    const controls = document.createElement('div');
+    controls.className = 'fields';
+    const id = document.createElement('input');
+    id.placeholder = 'custom-hex-id';
+    const q = document.createElement('input');
+    const r = document.createElement('input');
+    for (const [input, coordinate] of [[q, hex.q], [r, hex.r]]) {
+      input.type = 'number';
+      input.min = '-20';
+      input.max = '20';
+      input.step = '1';
+      input.value = coordinate;
+    }
+    const gate = document.createElement('select');
+    gate.append(new Option('Local Exploration', 'local'), new Option('Beyond the Woodland', 'outer'));
+    gate.value = hex.beyondWoodland ? 'outer' : 'local';
+    const message = document.createElement('p');
+    message.setAttribute('role', 'status');
+    function coordinates() {
+      const pair = [q.valueAsNumber, r.valueAsNumber];
+      if (!pair.every(Number.isInteger) || Math.max(...pair.map(Math.abs), Math.abs(pair[0] + pair[1])) > 20 ||
+          pair.every(value => value === 0)) throw new Error('Choose a coordinate in rings 1–20.');
+      return pair;
+    }
+    function button(label, action) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = label;
+      control.addEventListener('click', () => {
+        try { action(); } catch (error) { message.textContent = error.message; }
+      });
+      return control;
+    }
+    controls.append(layoutInput('q coordinate', q), layoutInput('r coordinate', r),
+      layoutInput('Unlock gate', gate), layoutInput('New hex ID', id));
+    const actions = document.createElement('div');
+    actions.className = 'draft-review-actions';
+    const check = (a, b, skip) => {
+      if (catalog.layout.some(entry => entry.id !== skip && entry.q === a && entry.r === b))
+        throw new Error('A hex already occupies this coordinate.');
+    };
+    actions.append(button('Update selected hex', () => {
+      const [a, b] = coordinates();
+      check(a, b, hex.id);
+      change(() => Object.assign(hex, {q: a, r: b, beyondWoodland: gate.value === 'outer'}));
+    }), button('Add hex', () => {
+      const [a, b] = coordinates();
+      check(a, b);
+      if (!/^[a-z][a-z0-9-]{0,62}$/.test(id.value) || id.value === 'surroundings' || catalog.sites[id.value])
+        throw new Error('Enter a unique stable hex ID.');
+      change(draft => {
+        draft.layout.push({id: id.value, q: a, r: b, routes: [], beyondWoodland: gate.value === 'outer'});
+        draft.sites[id.value] = {searchSeconds: 180, knowledge: 10000};
+      }, id.value);
+    }));
+    const order = document.createElement('div');
+    order.className = 'draft-review-actions';
+    const index = catalog.layout.indexOf(hex);
+    for (const [label, offset] of [['Reveal earlier', -1], ['Reveal later', 1]]) {
+      const move = button(label, () => change(draft => {
+        const next = index + offset;
+        [draft.layout[next], draft.layout[index]] = [draft.layout[index], draft.layout[next]];
+      }));
+      move.disabled = index + offset < 0 || index + offset >= catalog.layout.length;
+      order.append(move);
+    }
+    const list = document.createElement('div');
+    for (const route of catalog.layout.flatMap(entry => entry.routes)) {
+      if (route === 'rival-food-cache') continue;
+      const owner = catalog.layout.find(entry => entry.routes.includes(route));
+      if (owner === hex) continue;
+      const attach = button('Move ' + route + ' here', () => change(() => {
+        owner.routes = owner.routes.filter(id => id !== route);
+        hex.routes.push(route);
+      }));
+      list.append(attach);
+    }
+    const routes = document.createElement('p');
+    routes.textContent = 'Assigned routes: ' + (hex.routes.join(', ') || 'None');
+    const ns = 'http://www.w3.org/2000/svg';
+    const map = document.createElementNS(ns, 'svg');
+    const locations = new Map(catalog.layout.map(entry => [`${entry.q},${entry.r}`, entry]));
+    locations.set('0,0', {q: 0, r: 0});
+    const empty = new Map();
+    for (const entry of locations.values()) {
+      for (const [dq, dr] of [[1,0], [1,-1], [0,-1], [-1,0], [-1,1], [0,1]]) {
+        const a = entry.q + dq;
+        const b = entry.r + dr;
+        const key = `${a},${b}`;
+        if (!locations.has(key) && Math.max(Math.abs(a), Math.abs(b), Math.abs(a + b)) <= 20)
+          empty.set(key, {q: a, r: b, empty: true});
+      }
+    }
+    const points = [...locations.values(), ...empty.values()]
+      .map(entry => ({entry, x: 30 * entry.q, y: 35 * (entry.r + entry.q / 2)}));
+    const xs = [0, ...points.map(point => point.x)];
+    const ys = [0, ...points.map(point => point.y)];
+    const left = Math.min(...xs) - 25;
+    const top = Math.min(...ys) - 25;
+    map.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 25, Math.max(...ys) - top + 25].join(' '));
+    map.setAttribute('width', '100%');
+    map.setAttribute('height', '220');
+    map.setAttribute('aria-label', 'Authored hex map');
+    for (const {entry, x, y} of points) {
+      const tile = document.createElementNS(ns, 'polygon');
+      tile.setAttribute('points', [[-20, 0], [-10,-17], [10,-17], [20,0], [10,17], [-10,17]]
+        .map(([dx, dy]) => `${x + dx},${y + dy}`).join(' '));
+      tile.setAttribute('stroke', 'currentColor');
+      tile.setAttribute('fill', entry?.id === selected ? 'var(--accent)' : 'var(--panel)');
+      const label = entry.empty ? `Empty hex (${entry.q}, ${entry.r})` :
+        entry.id ? `Hex (${entry.q}, ${entry.r})` : 'Nest';
+      if (entry.empty) tile.setAttribute('stroke-dasharray', '3 3');
+      const title = document.createElementNS(ns, 'title');
+      title.textContent = label;
+      tile.append(title);
+      if (entry.id || entry.empty) {
+        tile.setAttribute('role', 'button');
+        tile.setAttribute('tabindex', '0');
+        tile.setAttribute('aria-label', label);
+        tile.setAttribute('aria-pressed', String(entry.id === selected));
+        const activate = () => {
+          if (entry.id) select(entry.id);
+          else {
+            q.value = entry.q;
+            r.value = entry.r;
+            id.focus();
+          }
+        };
+        tile.addEventListener('click', activate);
+        tile.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            activate();
+            if (entry.id) panel.querySelector('[aria-pressed="true"]')?.focus();
+          }
+        });
+      }
+      map.append(tile);
+    }
+    panel.replaceChildren(map, controls, actions, order, routes, list, message);
+  },
+  changes(saved, catalog) {
+    const describe = (hex, index) => hex ? [
+      `(${hex.q}, ${hex.r})`,
+      hex.beyondWoodland ? 'Beyond the Woodland' : 'Local Exploration',
+      'Position ' + (index + 1),
+      hex.routes.join(', ') || 'No collection routes',
+    ].join(' · ') : 'Not present';
+    return catalog.layout.flatMap((hex, index) => {
+      const oldIndex = saved.layout.findIndex(item => item.id === hex.id);
+      const before = describe(saved.layout[oldIndex], oldIndex);
+      const after = describe(hex, index);
+      return before === after ? [] : [{site: hex.id, id: hex.id, record: hex.id,
+        label: 'Map layout', key: 'q', before, after}];
+    });
+  },
+};
+
 workshopRecordEditor({
   endpoint: '/api/explore',
   formId: 'explore-editor',
   pickerId: 'explore-site',
   fieldsId: 'explore-fields',
   name: 'Explore',
-  records: data => data.sites.map(site => ({...site, label: position(site)})),
+  records: (data, catalog) => {
+    const routes = new Map(data.sites.flatMap(site => site.routes).map(route => [route.id, route]));
+    return catalog.layout.map(hex => {
+      const ring = Math.max(Math.abs(hex.q), Math.abs(hex.r), Math.abs(hex.q + hex.r));
+      const site = {...hex, ring};
+      return {...site, label: position(site), routes: hex.routes.flatMap(id => routes.has(id) ? [routes.get(id)] : [])};
+    });
+  },
+  structure: mapLayout,
   fields,
   warningText: explorationWarning,
 });

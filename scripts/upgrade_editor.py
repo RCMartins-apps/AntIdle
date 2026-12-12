@@ -124,7 +124,9 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': catalog}
         elif route == EXPLORE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')
-            data = {**metadata, 'catalog': json.loads(source)}
+            catalog = json.loads(source)
+            catalog.setdefault('layout', metadata['layout'])
+            data = {**metadata, 'catalog': catalog}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             data = {**metadata, 'catalog': json.loads(source)}

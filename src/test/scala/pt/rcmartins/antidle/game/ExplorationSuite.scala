@@ -53,6 +53,17 @@ class ExplorationSuite extends FunSuite {
     assertEquals(mapped.ants.workers, 0L)
   }
 
+  test("legacy reveals and new outbound scouts preserve stable hex IDs after reload") {
+    val old = colony.copy(exploration = ExplorationData(revealedSites = 2))
+    val restored = AllDataForSave.fromAllData(old).toAllData
+    val known = Set("woodland-edge", "nectar-meadow")
+    assertEquals(restored.exploration.revealedHexIds, Some(known))
+    val sent = ExplorationMap.scout(restored, "surroundings", 1)
+    val loaded = AllDataForSave.fromAllData(sent).toAllData
+    assertEquals(loaded.exploration.explorationParties.head.revealHexId, Some("rotten-log"))
+    assertEquals(finish(loaded).exploration.revealedHexIds, Some(known + "rotten-log"))
+  }
+
   test("workers cannot scout; unknown sites and invalid crew counts cannot launch") {
     val noScouts = colony.copy(ants = colony.ants.copy(scouts = 0L))
     assertEquals(ExplorationMap.scout(noScouts, "surroundings", 1), noScouts)

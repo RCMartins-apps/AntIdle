@@ -1,6 +1,6 @@
 'use strict';
 
-function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, records, fields, warningText}) {
+function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, records, fields, warningText, structure}) {
   const form = document.getElementById(formId);
   const sitePicker = document.getElementById(pickerId);
   const fieldsPanel = document.getElementById(fieldsId);
@@ -22,7 +22,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   }
 
   function read(data, field) {
-    return recordValues(data, field)[field.key];
+    return recordValues(data, field)?.[field.key];
   }
 
   function recordValues(data, field) {
@@ -34,6 +34,26 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   }
 
   function render() {
+    if (structure) {
+      const current = sitePicker.value;
+      entries = records(metadata, catalog);
+      sitePicker.replaceChildren(...entries.map(entry => new Option(entry.label, entry.id)));
+      if (entries.some(entry => entry.id === current)) sitePicker.value = current;
+      structure.render(catalog, sitePicker.value, (mutate, selected) => {
+        mutate(catalog);
+        draftHistory.record(catalog, selected ?? sitePicker.value);
+        render();
+        if (selected) {
+          sitePicker.value = selected;
+          render();
+        }
+        refresh();
+      }, selected => {
+        sitePicker.value = selected;
+        render();
+        refresh(false);
+      });
+    }
     const site = entries.find(entry => entry.id === sitePicker.value);
     const rows = fields(site, metadata).map(field => {
       const row = document.createElement('label');
@@ -94,11 +114,13 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   }
 
   function reviewChanges() {
-    return entries.flatMap(entry => fields(entry, metadata)).flatMap(field => {
-      const before = reviewAmount(read(saved, field), scale(field));
+    const numeric = entries.flatMap(entry => fields(entry, metadata)).flatMap(field => {
+      const oldValue = read(saved, field);
+      const before = oldValue === undefined ? 'New hex' : reviewAmount(oldValue, scale(field));
       const after = reviewAmount(read(catalog, field), scale(field));
       return before === after ? [] : [{...field, before, after, icon: metadata.icons[field.icon]}];
     });
+    return [...(structure?.changes(saved, catalog) ?? []), ...numeric];
   }
 
   async function saveCatalog() {
@@ -135,7 +157,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
     stale = Boolean(recovered && recovered.revision !== revision);
     if (recovered && !stale) catalog = recovered.catalog;
     draftHistory.reset(catalog);
-    entries = records(data);
+    entries = records(data, catalog);
     sitePicker.replaceChildren(...entries.map(entry => new Option(entry.label, entry.id)));
     const link = new URLSearchParams(location.hash.slice(1));
     if (entries.some(site => site.id === link.get('site'))) sitePicker.value = link.get('site');
@@ -166,7 +188,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
     const review = workshopDraftReview(reviewChanges, field => {
       sitePicker.value = field.site;
       render();
-      document.getElementById(inputId(field)).focus();
+      document.getElementById(inputId(field))?.focus();
     }, saveCatalog);
     form.addEventListener('submit', event => {
       event.preventDefault();
