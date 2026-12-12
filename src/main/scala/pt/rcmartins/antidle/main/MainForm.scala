@@ -175,20 +175,11 @@ object MainForm {
     }
 
     val viewChanged = new EventBus[dom.Event]
+    val settingsBackup = Var(Option.empty[String])
+    val views = gameViews(settingsBackup)
     val availableTabs = Signal
-      .sequence(
-        List(
-          "tasks" -> antTasksUnlockedSignal,
-          "upgrades" -> upgradesTabUnlockedSignal,
-          "purchased" -> upgradesTabUnlockedSignal,
-          "explore" -> exploreTabUnlockedSignal,
-          "territory" -> territoryVisibleSignal,
-          "discoveries" -> discoveriesVisibleSignal,
-          "lineage" -> lineageVisibleSignal,
-          "chambers" -> chambersVisible,
-        ).map { case (id, visible) => visible.map(value => Option.when(value)(id)) }
-      )
-      .map(_.flatten.toSet ++ Set("nest", "settings", "wiki", "milestones"))
+      .sequence(views.map(view => view.visible.map(value => Option.when(value)(view.id))))
+      .map(_.flatten.toSet)
       .distinct
     def publishTabs(element: HTMLElement, tabs: Set[String]): Unit = {
       val event = new dom.CustomEvent(
@@ -199,9 +190,8 @@ object MainForm {
       )
       element.dispatchEvent(event)
     }
-    val settingsBackup = Var(Option.empty[String])
     val application = Var(Option.empty[HTMLDivElement])
-    var currentTabs = Set("nest", "settings", "wiki", "milestones")
+    var currentTabs = Set.empty[String]
     div(
       className := "antidle-app",
       dataAttr("nest-icon-path") := ResourceIcons.Colony.path,
@@ -289,7 +279,7 @@ object MainForm {
           className := "resources-column",
           resourcesDiv(viewChanged.events),
         ),
-        mainTabsDiv(settingsBackup),
+        mainTabsDiv(views),
         div(
           className := "activity-column",
           child.maybe <-- ifUnlockedOpt(buildQueueUnlockedSignal)(
@@ -371,7 +361,103 @@ object MainForm {
     )
   }
 
-  private def mainTabsDiv(settingsBackup: Var[Option[String]])(implicit
+  private case class GameView(
+      id: String,
+      label: String,
+      group: String,
+      visible: Signal[Boolean],
+      panel: Option[() => ReactiveHtmlElement[HTMLDivElement]] = None,
+      mobileLabel: Option[String] = None,
+      sharedPanel: Option[String] = None,
+      fallbackGroup: Option[String] = None
+  ) {
+    def panelId: String = s"${sharedPanel.getOrElse(id)}Content"
+    def anchorId: String = s"$id-tab"
+  }
+
+  private def gameViews(settingsBackup: Var[Option[String]])(implicit
+      owner: Owner
+  ): List[GameView] =
+    List(
+      GameView("nest", "Nest", "nest", Val(true), Some(() => nestDiv), Some("Brood")),
+      GameView("tasks", "Jobs", "nest", antTasksUnlockedSignal, Some(() => tasksDiv)),
+      GameView(
+        "upgrades",
+        "Upgrades",
+        "upgrades",
+        upgradesTabUnlockedSignal,
+        Some(() => ResearchView.render),
+        Some("Available")
+      ),
+      GameView(
+        "explore",
+        "Explore",
+        "explore",
+        exploreTabUnlockedSignal,
+        Some(() => ExploreView.render),
+        Some("Map")
+      ),
+      GameView(
+        "territory",
+        "Territory",
+        "explore",
+        territoryVisibleSignal,
+        Some(() => territoryDiv)
+      ),
+      GameView(
+        "discoveries",
+        "Discoveries",
+        "explore",
+        discoveriesVisibleSignal,
+        Some(() => discoveriesDiv)
+      ),
+      GameView(
+        "lineage",
+        "Lineage",
+        "lineage",
+        lineageVisibleSignal,
+        Some(() => prestigeDiv),
+        Some("Founding")
+      ),
+      GameView(
+        "milestones",
+        "Milestones",
+        "lineage",
+        Val(true),
+        Some(() => milestonesDiv),
+        fallbackGroup = Some("settings")
+      ),
+      GameView(
+        "settings",
+        "Settings",
+        "settings",
+        Val(true),
+        Some(() =>
+          SettingsView.render(
+            manualSave = () => SettingsActions.manualSave(showSettingsAlert),
+            load = () => SettingsActions.load(),
+            exportColony = () => exportBackup(settingsBackup),
+            failedBackup = settingsBackup.signal,
+            downloadBackup = () => SettingsActions.downloadColonyBackup(),
+            resetInterface = () => {
+              UiPreferences.reset()
+              showSettingsAlert("Interface preferences reset.")
+            }
+          )
+        )
+      ),
+      GameView("wiki", "Wiki", "settings", Val(true), Some(() => WikiView.render)),
+      GameView("chambers", "Chambers", "nest", chambersVisible, sharedPanel = Some("nest")),
+      GameView(
+        "purchased",
+        "Purchased",
+        "upgrades",
+        upgradesTabUnlockedSignal,
+        sharedPanel = Some("upgrades")
+      )
+    )
+
+  private def mainTabsDiv(views: List[GameView])(implicit
       owner: Owner
   ): ReactiveHtmlElement[HTMLDivElement] =
     div(
@@ -383,132 +469,37 @@ object MainForm {
         ul(
           className := "nav nav-tabs card-tabs",
           role := "tablist",
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link active",
-              idAttr := "nest-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#nestContent",
-              role := "tab",
-              "Nest"
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(antTasksUnlockedSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "tasks-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#tasksContent",
-                role := "tab",
-                "Jobs",
-                child <-- availableWorkersCountSignal.map {
-                  case 0 => span()
-                  case n => span(s" (", prettyNumberInt(n), ")")
-                },
+          views.map(view =>
+            child.maybe <-- ifUnlockedOpt(view.visible)(
+              li(
+                className := "nav-item",
+                a(
+                  className := "nav-link",
+                  className("active") := (view.id == "nest"),
+                  className("mobile-secondary") := view.sharedPanel.nonEmpty,
+                  idAttr := view.anchorId,
+                  role := "tab",
+                  href := s"#${view.panelId}",
+                  aria.controls := view.panelId,
+                  aria.selected := (view.id == "nest"),
+                  dataAttr("nav-group") := view.group,
+                  view.fallbackGroup.map(group => dataAttr("nav-fallback-group") := group),
+                  Option.when(view.sharedPanel.isEmpty)(dataAttr("bs-toggle") := "tab"),
+                  span(
+                    className("desktop-tab-label") := view.mobileLabel.nonEmpty,
+                    view.label
+                  ),
+                  view.mobileLabel.map(label => span(className := "mobile-tab-label", label)),
+                  Option.when(view.id == "tasks")(
+                    child <-- availableWorkersCountSignal.map {
+                      case 0 => span()
+                      case n => span(" (", prettyNumberInt(n), ")")
+                    }
+                  )
+                )
               )
             )
-          ),
-          child.maybe <-- ifUnlockedOpt(upgradesTabUnlockedSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "upgrades-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#upgradesContent",
-                role := "tab",
-                "Upgrades",
-              )
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(exploreTabUnlockedSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "explore-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#exploreContent",
-                role := "tab",
-                "Explore",
-              )
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(territoryVisibleSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "territory-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#territoryContent",
-                role := "tab",
-                "Territory"
-              )
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(discoveriesVisibleSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "discoveries-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#discoveriesContent",
-                role := "tab",
-                "Discoveries"
-              )
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(lineageVisibleSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "lineage-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#lineageContent",
-                role := "tab",
-                "Lineage"
-              )
-            ),
-          ),
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link",
-              idAttr := "milestones-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#milestonesContent",
-              role := "tab",
-              "Milestones"
-            )
-          ),
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link",
-              idAttr := "settings-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#settingsContent",
-              role := "tab",
-              "Settings"
-            )
-          ),
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link",
-              idAttr := "wiki-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#wikiContent",
-              role := "tab",
-              "Wiki"
-            )
-          ),
+          )
         )
       ),
       div(
@@ -516,90 +507,21 @@ object MainForm {
         child.maybe <-- ifUnlockedOpt(exploreTabUnlockedSignal)(ExploreView.missionRoster),
         div(
           className := "tab-content",
-          div(
-            className := "tab-pane show active",
-            idAttr := "nestContent",
-            role := "tabpanel",
-            nestDiv,
-          ),
-          child.maybe <-- ifUnlockedOpt(antTasksUnlockedSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "tasksContent",
-              role := "tabpanel",
-              tasksDiv,
+          views.flatMap(view =>
+            view.panel.map(render =>
+              child.maybe <-- ifUnlockedOpt(view.visible)(
+                div(
+                  className := "tab-pane",
+                  className("show active") := (view.id == "nest"),
+                  idAttr := view.panelId,
+                  role := "tabpanel",
+                  aria.labelledBy := view.anchorId,
+                  Option.when(view.id == "wiki")(tabIndex := 0),
+                  render()
+                )
+              )
             )
-          ),
-          child.maybe <-- ifUnlockedOpt(upgradesTabUnlockedSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "upgradesContent",
-              role := "tabpanel",
-              ResearchView.render,
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(exploreTabUnlockedSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "exploreContent",
-              role := "tabpanel",
-              ExploreView.render,
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(territoryVisibleSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "territoryContent",
-              role := "tabpanel",
-              territoryDiv
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(discoveriesVisibleSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "discoveriesContent",
-              role := "tabpanel",
-              discoveriesDiv
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(lineageVisibleSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "lineageContent",
-              role := "tabpanel",
-              prestigeDiv
-            ),
-          ),
-          div(
-            className := "tab-pane",
-            idAttr := "milestonesContent",
-            role := "tabpanel",
-            milestonesDiv
-          ),
-          div(
-            className := "tab-pane",
-            idAttr := "settingsContent",
-            role := "tabpanel",
-            SettingsView.render(
-              manualSave = () => SettingsActions.manualSave(showSettingsAlert),
-              load = () => SettingsActions.load(),
-              exportColony = () => exportBackup(settingsBackup),
-              failedBackup = settingsBackup.signal,
-              downloadBackup = () => SettingsActions.downloadColonyBackup(),
-              resetInterface = () => {
-                UiPreferences.reset()
-                showSettingsAlert("Interface preferences reset.")
-              }
-            ),
-          ),
-          div(
-            className := "tab-pane",
-            idAttr := "wikiContent",
-            role := "tabpanel",
-            aria.labelledBy := "wiki-tab",
-            tabIndex := 0,
-            WikiView.render,
-          ),
+          )
         )
       )
     )
