@@ -1852,14 +1852,14 @@ object MainForm {
         val a = data.ants
         val values = Seq(
           resource("Sugar", data.basicResources.sugar, starting.sugar),
-          resource("Protein", data.basicResources.protein, fresh.basicResources.protein),
-          resource("Water", data.basicResources.water, fresh.basicResources.water),
-          resource("Resin", data.basicResources.resin, fresh.basicResources.resin),
-          resource("Knowledge", data.basicResources.knowledge, fresh.basicResources.knowledge),
+          resource("Protein", data.basicResources.protein, starting.protein),
+          resource("Water", data.basicResources.water, starting.water),
+          resource("Resin", data.basicResources.resin, starting.resin),
+          resource("Knowledge", data.basicResources.knowledge, starting.knowledge),
           resource(
             "Tunneling space",
             data.basicResources.tunnelingSpace,
-            fresh.basicResources.tunnelingSpace
+            starting.tunnelingSpace
           ),
           "Standard workers" -> s"${a.workers / u} → 0",
           "Small workers" -> s"${a.smallWorkers / u} → 0",
@@ -2054,7 +2054,18 @@ object MainForm {
                   b(understanding.title),
                   dnaCost(understanding.cost)
                 ),
-                div(className := "small", understanding.effect),
+                div(
+                  className := "small",
+                  pt.rcmartins.antidle.game.balance.LineageBalance.current
+                    .understandings(understanding.id)
+                    .resource
+                    .flatMap(key =>
+                      ResourceIcons
+                        .forLabel(if (key == "tunnelingSpace") "tunneling space" else key)
+                    )
+                    .map(ResourceIcons.icon),
+                  understanding.effect
+                ),
                 if (understanding.id == Prestige.BeyondWoodland.id) newResearch else emptyNode
               )
             }
@@ -2128,7 +2139,17 @@ object MainForm {
                 child.text <-- status
               )
             ),
-            div(className := "small", understanding.effect),
+            div(
+              className := "small",
+              pt.rcmartins.antidle.game.balance.LineageBalance.current
+                .understandings(understanding.id)
+                .resource
+                .flatMap(key =>
+                  ResourceIcons.forLabel(if (key == "tunnelingSpace") "tunneling space" else key)
+                )
+                .map(ResourceIcons.icon),
+              understanding.effect
+            ),
             child.maybe <-- status.map(state =>
               Option.when(state != "Learned")(dnaCost(understanding.cost))
             ),

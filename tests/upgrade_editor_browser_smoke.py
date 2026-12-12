@@ -284,6 +284,17 @@ def check_milestones(browser, origin, output):
         save_changes(page)
         expect(page.locator('#status')).to_contain_text('strictly increasing', timeout=20000)
         page.locator('#workers-1-target').fill('12')
+        page.locator('#metric').select_option('scouts')
+        page.get_by_text('+ Add tier', exact=True).click()
+        page.get_by_label('Tier 5 target').fill('50')
+        page.locator('#sample-total').fill('49')
+        expect(page.locator('#tier-preview')).to_contain_text('Next at 50')
+        page.locator('#sample-total').fill('50')
+        expect(page.locator('#tier-preview')).to_contain_text('5 earned')
+        if output:
+            page.locator('#tier-preview').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'added-tier.png'))
+        page.locator('#metric').select_option('workers')
         page.locator('#workers-1-sugarPercent').fill('5')
         page.locator('#sample-total').fill('12')
         expect(page.locator('#tier-preview')).to_contain_text('1 earned · Sugar ×1.05 · Next at 25')
@@ -296,6 +307,8 @@ def check_milestones(browser, origin, output):
         page.get_by_text('Milestones', exact=True).click()
         page.locator('#metric').select_option('workers')
         expect(page.locator('#workers-1-target')).to_have_value('12')
+        page.locator('#metric').select_option('scouts')
+        expect(page.get_by_label('Tier 5 target')).to_have_value('50')
         assert page.evaluate('document.documentElement.scrollWidth') == 390
     finally:
         page.close()
@@ -517,6 +530,18 @@ def check_lineage(browser, origin, output):
         picker.select_option('satellite-nests')
         expect(page.locator('#satellite-nests-requires')).to_have_value('shared-paths')
         expect(page.get_by_label('DNA per founding')).to_have_value('2')
+        page.locator('#new-understanding').click()
+        page.locator('#rule-name').fill('Packed provisions')
+        page.get_by_text('Add to draft', exact=True).click()
+        page.get_by_label('Starting Protein').fill('12')
+        if output:
+            page.locator('#custom-packed-provisions-amount').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'custom-understanding.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        picker.select_option('custom-packed-provisions')
+        expect(page.get_by_label('Starting Protein')).to_have_value('12')
         assert page.evaluate('document.documentElement.scrollWidth') == 390
     finally:
         page.close()
