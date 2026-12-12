@@ -135,6 +135,60 @@ function routeEditor(catalog, hex, change, metadata) {
   return section;
 }
 
+function trailDefaults() {
+  return {minWorkers: 5, maxWorkers: 50, step: 5, workersPerGuide: 10, efficiency: 60, supplies: 100};
+}
+
+const trailFields = [
+  ['minWorkers', 'Minimum workers'], ['maxWorkers', 'Maximum workers'],
+  ['step', 'Crew step'], ['workersPerGuide', 'Workers per guide'],
+  ['efficiency', 'Base efficiency (%)', 100], ['supplies', 'Supply scaling (%)', 200, 0],
+].map(([key, label, max = 50, min = 1]) => ({id: 'trails', record: 'Collection trails', key, label, max, min}));
+
+function renderTrails(catalog, metadata, numericRow) {
+  document.getElementById('trail-fields').replaceChildren(...trailFields.map(numericRow));
+  const output = document.getElementById('trail-rates');
+  const preview = document.getElementById('trail-preview');
+  preview.onclick = async () => {
+    if (!preview.form.reportValidity()) return;
+    const snapshot = JSON.stringify(catalog);
+    const handler = preview.onclick;
+    const current = () => preview.onclick === handler && JSON.stringify(catalog) === snapshot;
+    output.textContent = 'Calculating…';
+    try {
+      const response = await fetch('/api/explore/trails', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: snapshot,
+      });
+      const rows = await response.json();
+      if (!current()) return;
+      if (!response.ok) throw new Error(rows.error);
+      const route = document.createElement('select');
+      const crew = document.createElement('select');
+      const rates = document.createElement('p');
+      for (const id of new Set(rows.map(row => row[0]))) {
+        const [site, template] = id.includes('~') ? id.split('~') : [null, id];
+        const hex = catalog.layout.find(h => site ? h.id === site : h.routes.includes(template) && h.id === id)
+          ?? catalog.layout.find(h => h.routes.includes(template));
+        route.append(new Option(position(hex) + ' · ' + routeLabel(metadata, template), id));
+      }
+      for (const count of new Set(rows.map(row => row[2]))) crew.append(new Option(count, count));
+      function show() {
+        const [, resource, , guides, gain, cost] = rows.find(row => row[0] === route.value && row[2] === crew.value);
+        rates.replaceChildren(guides + (guides === '1' ? ' guide' : ' guides') + ' · ',
+          workshopResourceIcon(metadata.icons[resource]), ' +' + gain / metadata.unit + '/s · ',
+          workshopResourceIcon(metadata.icons.sugar), ' −' + cost / metadata.unit + '/s');
+      }
+      route.onchange = show;
+      crew.onchange = show;
+      output.replaceChildren('Before bonuses, with storage and supplies available',
+        layoutInput('Trail route', route), layoutInput('Trail workers', crew), rates);
+      show();
+    } catch (error) {
+      if (current()) output.textContent = error.message;
+    }
+  };
+}
+
 function scoutFields(metadata) {
   return [
     {key: 'revealSeconds', label: 'Reveal time (s)'},
@@ -187,7 +241,7 @@ const mapLayout = {
     document.getElementById("ring-result").replaceChildren();
   },
   normalize(catalog, metadata) {
-    return {trails: trailDefaults(), layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
+    return {layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
   },
   render(catalog, selected, change, select, metadata) {
     const panel = document.getElementById('explore-layout');
@@ -487,58 +541,4 @@ function renderRings(catalog, metadata, record) {
     }
   });
   panel.append(add, preview);
-}
-
-function trailDefaults() {
-  return {minWorkers: 5, maxWorkers: 50, step: 5, workersPerGuide: 10, efficiency: 60, supplies: 100};
-}
-
-const trailFields = [
-  ['minWorkers', 'Minimum workers'], ['maxWorkers', 'Maximum workers'],
-  ['step', 'Crew step'], ['workersPerGuide', 'Workers per guide'],
-  ['efficiency', 'Base efficiency (%)', 100], ['supplies', 'Supply scaling (%)', 200, 0],
-].map(([key, label, max = 50, min = 1]) => ({id: 'trails', record: 'Collection trails', key, label, max, min}));
-
-function renderTrails(catalog, metadata, numericRow) {
-  document.getElementById('trail-fields').replaceChildren(...trailFields.map(numericRow));
-  const output = document.getElementById('trail-rates');
-  const preview = document.getElementById('trail-preview');
-  preview.onclick = async () => {
-    if (!preview.form.reportValidity()) return;
-    const snapshot = JSON.stringify(catalog);
-    const handler = preview.onclick;
-    const current = () => preview.onclick === handler && JSON.stringify(catalog) === snapshot;
-    output.textContent = 'Calculating…';
-    try {
-      const response = await fetch('/api/explore/trails', {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, body: snapshot,
-      });
-      const rows = await response.json();
-      if (!current()) return;
-      if (!response.ok) throw new Error(rows.error);
-      const route = document.createElement('select');
-      const crew = document.createElement('select');
-      const rates = document.createElement('p');
-      for (const id of new Set(rows.map(row => row[0]))) {
-        const [site, template] = id.includes('~') ? id.split('~') : [null, id];
-        const hex = catalog.layout.find(h => site ? h.id === site : h.routes.includes(template) && h.id === id)
-          ?? catalog.layout.find(h => h.routes.includes(template));
-        route.append(new Option(position(hex) + ' · ' + routeLabel(metadata, template), id));
-      }
-      for (const count of new Set(rows.map(row => row[2]))) crew.append(new Option(count, count));
-      function show() {
-        const [, resource, , guides, gain, cost] = rows.find(row => row[0] === route.value && row[2] === crew.value);
-        rates.replaceChildren(guides + (guides === '1' ? ' guide' : ' guides') + ' · ',
-          workshopResourceIcon(metadata.icons[resource]), ' +' + gain / metadata.unit + '/s · ',
-          workshopResourceIcon(metadata.icons.sugar), ' −' + cost / metadata.unit + '/s');
-      }
-      route.onchange = show;
-      crew.onchange = show;
-      output.replaceChildren('Before bonuses, with storage and supplies available',
-        layoutInput('Trail route', route), layoutInput('Trail workers', crew), rates);
-      show();
-    } catch (error) {
-      if (current()) output.textContent = error.message;
-    }
-  };
 }
