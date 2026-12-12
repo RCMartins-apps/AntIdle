@@ -630,15 +630,22 @@ object MainForm {
   )
 
   private def messagesDiv: ReactiveHtmlElement[HTMLDivElement] = {
-    val historyCategory = Var("")
-    val historyCategories = List(
-      "" -> "All",
-      EventLog.Category.Loss.cssName -> "Losses",
-      EventLog.Category.Important.cssName -> "Important",
-      EventLog.Category.Notice.cssName -> "Notices"
+    import EventLog.Category
+    val selected = Var[Option[Category]](None)
+    val filters: List[(Option[Category], String, String)] = List(
+      (None, "All", "All"),
+      (Some(Category.Important), "Important", "★"),
+      (Some(Category.Loss), "Losses", "⚠︎"),
+      (Some(Category.Notice), "Notices", "ⓘ"),
+      (Some(Category.Routine), "Routine", "↻")
     )
-    val highlights = eventsSignal.map(_.filter(_.category != EventLog.Category.Routine)).distinct
-    val routine = eventsSignal.map(EventLog.routine).distinct
+    val visible = eventsSignal
+      .map(EventLog.timeline)
+      .combineWith(selected.signal)
+      .map { case (entries, filter) =>
+        entries.filter(item => filter.forall(_ == item.events.head.category))
+      }
+      .distinct
     def timestamp(
         tick: Option[Long]
     ): Option[ReactiveHtmlElement[org.scalajs.dom.HTMLSpanElement]] =
@@ -661,68 +668,59 @@ object MainForm {
       div(className := "card-header", "Colony log"),
       div(
         className := "card-body",
-        div(className := "log-highlights", children <-- highlights.map(_.take(4).map(row))),
-        detailsTag(
-          rememberDetails("log.history"),
-          className := "log-history mt-2",
-          display <-- highlights.map(m => if (m.size > 4) "" else "none"),
-          summaryTag(
-            minHeight.px := 44,
-            child.text <-- highlights.map(m => s"Earlier events (${Math.max(0, m.size - 4)})")
-          ),
-          label(
-            className := "small d-block mb-2",
-            "Category",
-            select(
-              className := "form-select form-select-sm",
-              historyCategories.map { case (key, title) => option(value := key, title) },
-              onChange.mapToValue --> historyCategory.writer
+        div(
+          className := "log-filters",
+          role := "group",
+          aria.label := "Filter colony log",
+          filters.map { case (category, name, icon) =>
+            button(
+              typ := "button",
+              title := name,
+              aria.label := name,
+              aria.pressed <-- selected.signal.map(_ == category).map(_.toString),
+              span(aria.hidden := true, icon),
+              onClick.mapTo(category) --> selected.writer
             )
-          ),
-          children <-- highlights.combineWith(historyCategory.signal).map {
-            case (events, category) =>
-              val earlier = events.drop(4)
-              val matching =
-                if (category.isEmpty) earlier else earlier.filter(_.category.cssName == category)
-              if (matching.isEmpty)
-                Seq(
-                  div(
-                    className := "small text-body-secondary",
-                    "No earlier events in this category."
-                  )
-                )
-              else matching.map(row)
           }
         ),
-        detailsTag(
-          rememberDetails("log.routine"),
-          className := "log-routine mt-2",
-          display <-- routine.map(m => if (m.nonEmpty) "" else "none"),
-          summaryTag(
-            minHeight.px := 44,
-            child.text <-- routine.map { entries =>
-              val count = entries.map(_.reports).sum
-              s"Routine activity ($count ${if (count == 1) "report" else "reports"})"
-            }
+        div(
+          className := "log-timeline",
+          inContext(node =>
+            selected.signal.changes --> Observer[Option[Category]](_ => node.ref.scrollTop = 0)
           ),
-          div(className := "small text-body-secondary", "Latest report from each source"),
-          children <-- routine.map(
-            _.map(entry =>
+          children <-- visible.split(_.key) { (_, initial, updates) =>
+            val event = initial.events.head
+            if (event.category != Category.Routine) row(event)
+            else
               div(
-                className := "log-entry log-routine-entry",
-                timestamp(entry.colonyTick),
-                span(entry.text),
-                if (entry.reports > 1) small(s" · ${entry.reports} reports") else emptyNode
+                className := "log-reports",
+                child.maybe <-- updates.map(item =>
+                  Option.when(item.events.size == 1)(row(item.events.head))
+                ),
+                detailsTag(
+                  display <-- updates.map(item => if (item.events.size > 1) "" else "none"),
+                  summaryTag(
+                    child <-- updates.map(item =>
+                      span(
+                        timestamp(item.events.head.colonyTick),
+                        item.events.head.text,
+                        small(s" · ${item.events.size} reports")
+                      )
+                    )
+                  ),
+                  children <-- updates.map(_.events.tail.map(row))
+                )
+              )
+          },
+          child.maybe <-- visible.combineWith(selected.signal).map { case (entries, category) =>
+            Option.when(entries.isEmpty)(
+              div(
+                className := "small text-body-secondary py-2",
+                category.fold("No events yet.")(_ => "No matching events.")
               )
             )
-          )
-        ),
-        child.maybe <-- eventsSignal
-          .map(_.isEmpty)
-          .distinct
-          .map(empty =>
-            Option.when(empty)(div(className := "small text-body-secondary", "No events yet."))
-          )
+          }
+        )
       )
     )
   }
