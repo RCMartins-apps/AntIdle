@@ -35,8 +35,24 @@ class UpgradeTuningSuite extends FunSuite {
       UpgradesData.initial.upgrades
         .updated(custom, pt.rcmartins.antidle.model.UpgradeData(show = true, unlocked = true))
     )
-    assertEquals(UpgradeBalance.proteinCapacity(owned, added), 250000L)
-    assertEquals(UpgradeBalance.proteinCapacity(UpgradesData.initial, added), 0L)
+    assertEquals(UpgradeBalance.storageCapacity("protein", owned, added), 250000L)
+    assertEquals(UpgradeBalance.storageCapacity("protein", UpgradesData.initial, added), 0L)
+    val otherResources = List("sugar", "water", "resin", "tunnelingSpace")
+    val multi = added.updated(
+      custom,
+      definition.copy(bonuses =
+        otherResources.map(UpgradeBonus.StorageCapacity(_, 100000L)) :+
+          UpgradeBonus.StorageCapacity("water", 50000L)
+      )
+    )
+    val loaded = UpgradeTuning.load(encode(multi)).fold(error => fail(error), identity)
+    otherResources.foreach { resource =>
+      assertEquals(
+        UpgradeBalance.storageCapacity(resource, owned, loaded),
+        if (resource == "water") 150000L else 100000L
+      )
+    }
+    assertEquals(UpgradeBalance.storageCapacity("protein", owned, loaded), 0L)
     val broken = added.updated(
       custom,
       definition.copy(requirements = UpgradeRequirements(upgrades = List(Custom("custom-missing"))))

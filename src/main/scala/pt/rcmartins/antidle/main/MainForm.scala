@@ -899,6 +899,7 @@ object MainForm {
         child.maybe <-- createResourceDiv(
           name = "Tunneling Space",
           resourceId = "tunneling-space",
+          capacityDetails = Some(ResourceCapacityView.render("tunnelingSpace")),
           netRateSignal = Some(TickCalculator.tunnelingSpaceTickGain.sum),
           resourceSignal = tunnelingSpaceSignal,
           resourceEstimationSignal =
@@ -945,6 +946,7 @@ object MainForm {
         child.maybe <-- createResourceDiv(
           name = "Resin",
           resourceId = "resin",
+          capacityDetails = Some(ResourceCapacityView.render("resin")),
           netRateSignal = Some(TickCalculator.resinTickGain.sum),
           resourceSignal = resinSignal,
           resourceEstimationSignal =

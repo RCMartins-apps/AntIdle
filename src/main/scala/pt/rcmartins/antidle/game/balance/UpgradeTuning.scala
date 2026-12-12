@@ -92,9 +92,20 @@ object UpgradeTuning {
     ),
     BonusKind(
       "storageCapacity",
-      "Protein storage",
+      "Storage capacity",
       List(
-        BonusField("resource", "Resource", Json.Str("protein"), List(Choice("protein", "Protein"))),
+        BonusField(
+          "resource",
+          "Resource",
+          Json.Str("protein"),
+          List(
+            Choice("protein", "Protein"),
+            Choice("sugar", "Sugar"),
+            Choice("water", "Water"),
+            Choice("resin", "Resin"),
+            Choice("tunnelingSpace", "Tunneling Space")
+          )
+        ),
         BonusField(
           "amount",
           "Added capacity",
