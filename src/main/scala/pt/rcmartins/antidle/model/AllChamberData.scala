@@ -4,6 +4,7 @@ import pt.rcmartins.antidle.model.Chamber._
 import zio.json._
 
 case class AllChamberData(
+    customLevels: Map[String, Int] = Map.empty,
     nestChamber: NestChamber = NestChamber(0),
     queenChamber: QueenChamber = QueenChamber(0),
     foodStorageChamber: FoodStorageChamber = FoodStorageChamber(0),

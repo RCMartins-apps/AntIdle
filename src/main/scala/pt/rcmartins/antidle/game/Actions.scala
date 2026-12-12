@@ -155,6 +155,7 @@ object Actions {
   def getChamber(chamberType: ChamberType): Signal[Chamber] =
     chambersSignal.map { chambers =>
       chamberType match {
+        case c: ChamberType.Custom    => Chamber.CustomChamber(c, Construction.level(chambers, c))
         case ChamberType.Nest         => chambers.nestChamber
         case ChamberType.Queen        => chambers.queenChamber
         case ChamberType.FoodStorage  => chambers.foodStorageChamber

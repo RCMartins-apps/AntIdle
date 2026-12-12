@@ -57,7 +57,7 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
   }));
   const chamberBonuses = Object.keys(chambers.catalog).flatMap(chamber =>
     chambers.bonusFields.map(spec => ({
-      title: label(chamber) + ' · ' + spec.label,
+      title: (chambers.catalog[chamber].title ?? label(chamber)) + ' · ' + spec.label,
       keywords: 'capacity bonus housing',
       url: link('/chambers', {chamber, field: ['bonuses', spec.kind, spec.target].join('.')}),
     })));
