@@ -8,6 +8,26 @@ import pt.rcmartins.antidle.game.saves.AllDataForSave
 import zio.json._
 
 class PrestigeSuite extends FunSuite {
+  test("custom founding stock is capped, permanent, and owned by ID") {
+    import balance.LineageBalance
+    val current = LineageBalance.current
+    val id = "custom-food"
+    val draft = current.copy(understandings =
+      current.understandings
+        .updated(id, LineageBalance.Rule(1, 1, None, Some("Food"), Some("protein"), Some(10000L)))
+    )
+    LineageBalance.withDraft(draft.toJson) {
+      val old = colony
+      val plan = Prestige.plan(old, List(id)).get
+      assert(plan.learnedIds(id))
+      assert(!old.ants.lineage.learnedIds(id))
+      val saved = plan.toJson.fromJson[Lineage].toOption.get
+      val resources = Prestige.startingResources(saved)
+      assertEquals(resources.protein.amount, resources.protein.maxAmount)
+      assert(Prestige.plan(old.copy(ants = old.ants.copy(lineage = saved)), List(id)).isEmpty)
+    }
+  }
+
   def colony: AllData = AllData.initial.copy(
     ants = AntsData(
       workers = 20 * u,

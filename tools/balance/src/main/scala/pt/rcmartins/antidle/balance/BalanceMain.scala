@@ -163,15 +163,18 @@ object BalanceMain {
         .checked(fs.readFileSync(0, "utf8").asInstanceOf[String]) match {
         case Left(error) =>
           println(CatalogProblem(error).toJson); js.Dynamic.global.process.exitCode = 1
-        case Right(_) =>
+        case Right(draft) =>
           val icon = ResourceIcons.Dna
           println(
             js.JSON.stringify(
               js.Dynamic.literal(
-                icons =
-                  js.JSON.parse(Map("dna" -> UpgradeTuning.CostIcon(icon.id, icon.path)).toJson),
-                titles =
-                  js.JSON.parse(Prestige.understandings.map(u => u.id -> u.title).toMap.toJson)
+                icons = js.JSON.parse(
+                  (UpgradeTuning.costIcons + ("dna" -> UpgradeTuning
+                    .CostIcon(icon.id, icon.path))).toJson
+                ),
+                titles = js.JSON.parse(draft.understandings.map { case (id, rule) =>
+                  id -> rule.title.getOrElse(Prestige.understandings.find(_.id == id).get.title)
+                }.toJson)
               )
             )
           )

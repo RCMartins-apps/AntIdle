@@ -10,6 +10,7 @@ case class Lineage(
     drySeasonActive: Boolean = false,
     drySeasonCompleted: Boolean = false,
     foundingProvisions: Boolean = false,
+    learnedIds: Set[String] = Set.empty,
 )
 
 object Lineage {
