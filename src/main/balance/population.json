@@ -1,7 +1,7 @@
 {
   "small": {
-    "eggSugar": 50000,
     "eggCare": 125000,
+    "eggSugar": 50000,
     "larvaCare": 500000,
     "pupaCare": 125000,
     "larvalSugar": 0,
