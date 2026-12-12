@@ -32,6 +32,7 @@ def check_map(page, width, url):
     game['basicResources']['knowledge']['amount'] = 0
     game['basicResources']['protein']['amount'] = 0
     game['nestAttributes']['chambers']['nurseryChamber']['level'] = 1
+    game['world']['saveSeed'] = 0  # This scenario studies (0, -1) first.
     game['exploration'].update(revealedSites=0, surveys={}, depleted={}, explorationParties=[])
     for upgrade in game['upgrades']['upgrades']:
         upgrade.update(show=False, unlocked=upgrade['name'] in ('UnlockExplorerTask', 'DefaultWorkers'))

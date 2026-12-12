@@ -19,7 +19,8 @@ object ExplorationBalance {
       q: Int,
       r: Int,
       routes: List[String],
-      beyondWoodland: Boolean = false
+      beyondWoodland: Boolean = false,
+      discoveryPriority: Int = 1
   ) {
     def site: ExplorationMap.Site = ExplorationMap.Site(id, routes, q, r)
   }

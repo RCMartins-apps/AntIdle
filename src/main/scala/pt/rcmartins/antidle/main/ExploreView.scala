@@ -828,14 +828,14 @@ private[main] object ExploreView {
           child.maybe <-- explorationSignal
             .combineWith(antsSignal)
             .map { case (data, ants) =>
-              ExplorationMap.nextUnrevealed(ants, data).nonEmpty
+              ExplorationMap.hasUnrevealed(ants, data)
             }
             .distinct
             .map(more => Option.when(more)(scoutAction(id))),
           child.maybe <-- explorationSignal
             .combineWith(antsSignal)
             .map { case (data, ants) =>
-              ExplorationMap.nextUnrevealed(ants, data).isEmpty
+              !ExplorationMap.hasUnrevealed(ants, data)
             }
             .distinct
             .map(done => Option.when(done)(span("Current range mapped"))),

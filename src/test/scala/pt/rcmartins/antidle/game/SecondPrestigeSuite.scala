@@ -101,7 +101,9 @@ class SecondPrestigeSuite extends FunSuite {
     "new range reveals exactly three deterministic outer sites without restarting the inner map"
   ) {
     var d = colony.copy(ants = colony.ants.copy(lineage = Lineage(2, 0L, true, true)))
-    for ((site, i) <- ExplorationMap.outerSites.zipWithIndex) {
+    for (i <- ExplorationMap.outerSites.indices) {
+      val site = ExplorationMap.nextUnrevealed(d).get
+      assert(!ExplorationMap.revealed(d.exploration, site.id))
       d = finish(ExplorationMap.scout(d, "surroundings", 1))
       assertEquals(d.exploration.revealedSites, 7 + i)
       assert(ExplorationMap.revealed(d.exploration, site.id))

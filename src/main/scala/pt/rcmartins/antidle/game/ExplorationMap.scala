@@ -83,8 +83,24 @@ object ExplorationMap {
 
   def revealed(data: ExplorationData, id: String): Boolean = revealedIds(data)(id)
 
-  def nextUnrevealed(ants: AntsData, data: ExplorationData): Option[Site] =
-    availableSites(ants).find(site => !revealed(data, site.id))
+  def hasUnrevealed(ants: AntsData, data: ExplorationData): Boolean =
+    availableSites(ants).exists(site => !revealed(data, site.id))
+
+  // Draw only at departure. Both the seed and completed reveals survive save/load.
+  private[game] def nextUnrevealed(
+      data: AllData,
+      catalog: ExplorationBalance.Definition = ExplorationBalance.current
+  ): Option[Site] = {
+    val known = revealedIds(data.exploration)
+    val eligible = catalog.mapSites.filter { case (hex, _) =>
+      (!hex.beyondWoodland || data.ants.lineage.beyondWoodland) && !known(hex.id)
+    }
+    eligible.maxByOption(_._1.discoveryPriority).map { case (highest, _) =>
+      val tied = eligible.filter(_._1.discoveryPriority == highest.discoveryPriority)
+      val random = new scala.util.Random(data.world.saveSeed + known.size * 104729L)
+      tied(random.nextInt(tied.size))._2
+    }
+  }
 
   def studies(data: ExplorationData, id: String): Int =
     Math.max(0, Math.min(3, data.surveys.getOrElse(id, 0)))
@@ -149,7 +165,7 @@ object ExplorationMap {
         data.upgrades
       ) &&
       (if (id == "surroundings")
-         nextUnrevealed(data.ants, data.exploration).nonEmpty && !busy(
+         hasUnrevealed(data.ants, data.exploration) && !busy(
            data.exploration,
            id,
            "reveal"
@@ -174,7 +190,7 @@ object ExplorationMap {
         destination = id,
         ages = ages,
         mission = if (reveal) "reveal" else "study",
-        revealHexId = if (reveal) nextUnrevealed(ready.ants, ready.exploration).map(_.id) else None
+        revealHexId = if (reveal) nextUnrevealed(ready).map(_.id) else None
       )
       ready
         .spendResources(scoutCost(count, supported))
@@ -205,7 +221,7 @@ object ExplorationMap {
       val chosen = party.revealHexId match {
         case Some(id) =>
           allSites.find(_.id == id).filterNot(site => revealed(removed.exploration, site.id))
-        case None => nextUnrevealed(removed.ants, removed.exploration)
+        case None => nextUnrevealed(removed)
       }
       chosen.fold(removed) { site =>
         val ids = revealedIds(removed.exploration) + site.id

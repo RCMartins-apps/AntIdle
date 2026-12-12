@@ -72,8 +72,8 @@ small expansion and research path; additional locations remain future work.
 ## Exploration map
 
 Exploration is a visible landscape centered on the nest. The first six neighboring
-hexagons are handcrafted with a fixed reveal order and safe progression, rather
-than random access to essential resources. Scouts exclusively reveal and study
+hexagons have handcrafted rewards and configurable discovery priorities.
+Equal priorities give each colony a reproducible shuffle. Scouts exclusively reveal and study
 sites; workers collect deposits. Knowledge declines with repeated study and is
 finite per site; resource reserves are finite too. Exhausted places remain visible
 as colony history. Managed aphids/outposts and renewable worker jobs retain value.

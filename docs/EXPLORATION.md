@@ -8,7 +8,7 @@ Identify revealed hexes by axial coordinates `(q, r)` in the game and Workshop. 
 
 ## What scouts do
 
-- **Explore Surroundings:** reveal one of six neighboring hexagons, in fixed order.
+- **Explore Surroundings:** reveal one eligible hexagon. The highest priority goes first.
   One scout takes 60 simulated seconds; two/three take 30/20. No workers required.
 - **Search Site:** learn about a revealed site. One scout takes 180 seconds;
   two/three take 90/60. Three studies claim 50%, 30%, then 20% of its Knowledge.
@@ -29,7 +29,9 @@ It is a separate safe housing mission, not a resource haul; see [Aphids](APHIDS.
 ## Fixed landscape and budgets
 
 Axial coordinates `(q,r)` describe six distance-one neighbors of the nest.
-No terrain or essential reward is rolled randomly. The reveal order is fixed:
+The colony seed breaks ties between equally ranked sites. The destination is
+reserved at departure. Reloading preserves this choice and completed reveals.
+The following table lists the default sites and their fixed rewards, in map order.
 
 | Site | Knowledge | Opportunity |
 | --- | ---: | --- |
@@ -99,8 +101,8 @@ production CI smoke and `tests/map_browser_smoke.py` at phone/desktop sizes.
 The balance lab now uses scout studies and resource collection; pre-map XP timing
 baselines are historical. See [BALANCING.md](BALANCING.md) and the lab's README.
 
-Beyond the Woodland opens three handcrafted distance-two sites after the six
-original reveals. They have finite scout Knowledge and unlock colony research;
+Beyond the Woodland opens three handcrafted distance-two sites that join the
+eligible pool immediately. They have finite scout Knowledge and unlock colony research;
 see [Prestige](PRESTIGE.md). They add no ordinary resource deposits. Additional
 outer sites, distance-three range and procedural generation remain future work.
 

@@ -314,6 +314,12 @@ def check_explore(browser, origin, catalog_path, output):
         expect(page.get_by_label('Finite Knowledge')).to_have_value('800')
         expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_count(0)
         page.get_by_text('Map layout', exact=True).click()
+        priority = page.get_by_label('Discovery priority', exact=True)
+        expect(priority).to_have_value('1')
+        priority.fill('1.5')
+        page.get_by_role('button', name='Update selected hex').click()
+        expect(page.locator('#explore-layout')).to_contain_text('Enter a whole discovery priority')
+        priority.fill('3')
         page.get_by_label('q coordinate').fill('2')
         page.get_by_label('r coordinate').fill('-1')
         page.get_by_label('New hex ID').fill('custom-water-hex')
@@ -325,6 +331,7 @@ def check_explore(browser, origin, catalog_path, output):
         expect(page.get_by_text('Assigned routes: Collect Water')).to_be_visible()
         dialog = review_save(page)
         expect(dialog).to_contain_text('(2, -1)')
+        expect(dialog).to_contain_text('Discovery priority 3')
         dialog.get_by_role('button', name='Confirm save', exact=True).click()
         expect(page.locator('#status')).to_contain_text('Saved Explore settings')
         page.reload()
@@ -333,10 +340,14 @@ def check_explore(browser, origin, catalog_path, output):
         saved_hex = next(hex_record for hex_record in json.loads(catalog_path.read_text())['layout']
                          if hex_record['id'] == 'custom-water-hex')
         assert saved_hex == {'id': 'custom-water-hex', 'q': 2, 'r': -1,
-                             'routes': ['scavenge-water'], 'beyondWoodland': True}
+                             'routes': ['scavenge-water'], 'beyondWoodland': True, 'discoveryPriority': 3}
         layout = page.locator('details').filter(has=page.get_by_text('Map layout', exact=True))
         if layout.get_attribute('open') is None:
             page.get_by_text('Map layout', exact=True).click()
+        expect(priority).to_have_value('3')
+        if output:
+            priority.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'discovery-priority.png'))
         page.get_by_label('Route ID', exact=True).fill('custom-water-pool')
         page.get_by_label('Deposit per hex').fill('120')
         page.get_by_role('button', name='Add route', exact=True).click()
