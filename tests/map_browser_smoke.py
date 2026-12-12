@@ -32,6 +32,7 @@ def check_map(page, width, url):
     game['basicResources']['knowledge']['amount'] = 0
     game['basicResources']['protein']['amount'] = 0
     game['nestAttributes']['chambers']['nurseryChamber']['level'] = 1
+    game['world']['saveSeed'] = 0  # This scenario studies (0, -1) first.
     game['exploration'].update(revealedSites=0, surveys={}, depleted={}, explorationParties=[])
     for upgrade in game['upgrades']['upgrades']:
         upgrade.update(show=False, unlocked=upgrade['name'] in ('UnlockExplorerTask', 'DefaultWorkers'))
@@ -63,7 +64,7 @@ def check_map(page, width, url):
     tile = page.locator('.map-hex[data-site="woodland-edge"]')
     tile.click()
     expect(tile).to_have_attribute('aria-pressed', 'true')
-    expect(tile).to_have_accessible_name('Ring 1 · (0, -1), Search')
+    expect(tile).to_have_accessible_name('(0, -1), Search')
     expect(page.locator('.site-knowledge')).to_have_text('800 knowledge remaining')
     expect(page.locator('#map-worker-count')).to_have_count(0)
     assert page.locator('#scout-crew').bounding_box()['y'] >= page.locator('.hex-map').bounding_box()['y'] + page.locator('.hex-map').bounding_box()['height']
@@ -71,7 +72,7 @@ def check_map(page, width, url):
     page.get_by_role('button', name='Search Site', exact=True).click()
     expect(tile).to_have_accessible_name(re.compile(r'Searching \d+%'))
     page.clock.run_for(61000)
-    expect(tile).to_have_accessible_name('Ring 1 · (0, -1), Search, Collect protein')
+    expect(tile).to_have_accessible_name('(0, -1), Search, Collect protein')
     expect(tile.locator('.map-hex-actions svg')).to_have_count(2)
     legend_path = page.locator('.map-action-legend span').filter(has_text='Search').locator('path').get_attribute('d')
     expect(tile.locator('.map-hex-actions path').first).to_have_attribute('d', legend_path)
@@ -113,16 +114,23 @@ def check_map(page, width, url):
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()
     expect(page.locator('.map-site-card')).not_to_contain_text('Site exhausted')
-    expect(page.locator('.map-hex[data-site="woodland-edge"]')).to_have_accessible_name('Ring 1 · (0, -1), No available actions')
+    expect(page.locator('.map-hex[data-site="woodland-edge"]')).to_have_accessible_name('(0, -1), No available actions')
     expect(page.locator('.map-site-card button')).to_have_count(0)
     expect(page.locator('#map-worker-count')).to_have_count(0)
     assert_fits(page, width)
     page.screenshot(path=str(artifacts / f'map-{width}.png'), full_page=True)
     ring = copy.deepcopy(studied)
-    ring['exploration'].update(revealedSites=6, surveys={key: 1 for key in ['woodland-edge', 'nectar-meadow', 'rotten-log', 'dry-clearing', 'fallen-pine', 'rival-food-cache']}, depleted={})
+    inner_ids = ['woodland-edge', 'nectar-meadow', 'rotten-log', 'dry-clearing', 'fallen-pine', 'rival-food-cache']
+    ring['exploration'].update(revealedSites=len(inner_ids), revealedHexIds=inner_ids,
+                               surveys=dict.fromkeys(inner_ids, 1), depleted={})
     # A studied site can still lack a collection prerequisite (resin needs seep study 3).
     load_game(page, ring)
     select_tab(page, 'Explore')
+    page.locator('.map-hex[data-site="rival-food-cache"]').click()
+    expect(page.get_by_role('button', name='Raid Site', exact=True)).to_be_visible()
+    assert_fits(page, width)
+    if width == 390:
+        page.locator('.map-site-card .site-haul').screenshot(path=str(artifacts / 'raid-site-390.png'))
     page.locator('.map-hex[data-site="fallen-pine"]').click()
     expect(page.locator('#map-worker-count')).to_have_count(0)
     expect(page.get_by_role('button', name='Collect Resin', exact=True)).to_have_count(0)
@@ -170,16 +178,17 @@ def check_map(page, width, url):
     expect(page.locator('.expedition-supplies')).not_to_be_visible()
     outer = copy.deepcopy(ring)
     outer['ants']['lineage']['beyondWoodland'] = True
-    outer['exploration']['revealedSites'] = 8
+    outer_ids = inner_ids + ['aphid-thicket', 'fallen-oak']
+    outer['exploration'].update(revealedSites=len(outer_ids), revealedHexIds=outer_ids)
     load_game(page, outer)
     select_tab(page, 'Explore')
     expect(page.locator('.hex-map.expanded .map-hex')).to_have_count(10)
     expect(page.locator('.map-hex[data-site="root-hollow"]')).to_have_accessible_name('Unexplored hexagon')
     outer_tile = page.locator('.map-hex[data-site="aphid-thicket"]')
-    expect(outer_tile).to_have_accessible_name('Ring 2 · (0, -2), Search')
+    expect(outer_tile).to_have_accessible_name('(0, -2), Search')
     outer_tile.focus()
     page.keyboard.press('Enter')
-    expect(page.locator('.map-site-card h5')).to_have_text('Ring 2 · (0, -2)')
+    expect(page.locator('.map-site-card h5')).to_have_text('(0, -2)')
     expect(outer_tile).to_have_attribute('aria-pressed', 'true')
     assert_fits(page, width)
     page.locator('.explore-map-section').screenshot(path=str(artifacts / f'action-map-{width}.png'))
@@ -227,10 +236,26 @@ def check_mission_roster(page, width, ring, artifacts):
     summary = roster.locator('summary')
     missions = roster.locator('.map-mission')
     expect(summary).to_have_text('Active missions 2 / 2')
-    search = missions.filter(has_text='Searching Ring 1')
-    collection = missions.filter(has_text='Collecting Ring 1 · (0, -1)')
+    search = missions.filter(has_text='Searching (0, -1)')
+    collection = missions.filter(has_text='Collecting (0, -1)')
     expect(roster).not_to_contain_text('Woodland Edge')
     expect(collection.locator('.resource-icon-protein')).to_be_visible()
+    for mission in (search, collection):
+        page.locator('.map-hex.nest-hex').click()
+        select_tab(page, 'Discoveries')
+        mission.get_by_role('button', name='View on map · (0, -1)', exact=True).press('Enter')
+        destination = page.locator('.map-hex[data-site="woodland-edge"]')
+        expect(destination).to_have_attribute('aria-pressed', 'true')
+        page.clock.run_for(100)
+        expect(destination).to_be_focused()
+        expect(destination).to_be_in_viewport()
+        expect(destination).to_have_class(re.compile(r'\bmission-highlight\b'))
+        mission.get_by_role('button', name='View on map · (0, -1)', exact=True).press('Enter')
+        page.clock.run_for(100)
+        expect(destination).to_have_class(re.compile(r'\bmission-highlight\b'))
+        page.clock.run_for(1000)
+        expect(destination).not_to_have_class(re.compile(r'\bmission-highlight\b'))
+        expect(destination).to_have_attribute('aria-pressed', 'true')
     for tab in ('Discoveries', 'Territory', 'Explore'):
         select_tab(page, tab)
         expect(search).to_be_visible()
@@ -313,11 +338,11 @@ def check_trails(page, width, base):
     if width == 390 and os.environ.get('ANTIDLE_ARTIFACTS'):
         Path(os.environ['ANTIDLE_ARTIFACTS']).mkdir(parents=True, exist_ok=True)
         preview.screenshot(path=str(Path(os.environ['ANTIDLE_ARTIFACTS']) / 'trail-rates.png'))
-    add = page.get_by_role('button', name='Assign 5 trail workers to Nectar Meadow', exact=True)
+    add = page.get_by_role('button', name='Assign 5 trail workers to (1, -1)', exact=True)
     for _ in range(3):
         add.click()
     expect(trail.locator('.trail-staffing')).to_have_text('15/50 workers')
-    trail.get_by_role('button', name='Maximize trail workers at Nectar Meadow').click()
+    trail.get_by_role('button', name='Maximize trail workers at (1, -1)').click()
     expect(trail.locator('.trail-staffing')).to_have_text('50/50 workers')
     expect(add).to_be_disabled()
     expect(page.locator('.site-haul .info-details')).to_have_count(0)
@@ -330,7 +355,7 @@ def check_trails(page, width, base):
     expect(page.get_by_role('button', name='Collect Nectar', exact=True)).to_have_count(0)
     trail.get_by_role('button', name='Recall trail', exact=True).click()
     page.locator('.map-hex[data-site="woodland-edge"]').click()
-    page.get_by_role('button', name='Assign 5 trail workers to Woodland Edge', exact=True).click()
+    page.get_by_role('button', name='Assign 5 trail workers to (0, -1)', exact=True).click()
     page.clock.run_for(1000)
     saved = save_game(page)
     assert len(saved['exploration']['explorationParties']) == 1

@@ -801,7 +801,13 @@
       "matureWorkers": 0,
       "territoryContests": 0
     },
-    "description": "Collection trails: 60% → 75% of manual haul rate; +25% supply use."
+    "description": "",
+    "bonuses": [
+      {
+        "type": "trailEfficiency",
+        "points": 15
+      }
+    ]
   },
   "CoordinatedExpeditions": {
     "title": "Coordinated Expeditions",
@@ -868,7 +874,13 @@
       "matureWorkers": 0,
       "territoryContests": 0
     },
-    "description": "−20% scout reveal/study time. Applies to new departures."
+    "description": "",
+    "bonuses": [
+      {
+        "type": "scoutDurationReduction",
+        "percent": 20
+      }
+    ]
   },
   "NurseTraining": {
     "title": "Nurse Training",
@@ -898,7 +910,8 @@
       "matureWorkers": 25,
       "territoryContests": 0
     },
-    "description": "+50% Brood Nurse care."
+    "description": "",
+    "bonuses": [{ "type": "broodNurseCare", "percent": 50 }]
   },
   "QueensRhythm": {
     "title": "Queen's Rhythm",
@@ -928,7 +941,8 @@
       "matureWorkers": 50,
       "territoryContests": 0
     },
-    "description": "−20% laying time for new worker and scout eggs."
+    "description": "",
+    "bonuses": [{ "type": "layingTimeReduction", "percent": 20 }]
   },
   "TerritoryGuards": {
     "title": "Territory Guards",

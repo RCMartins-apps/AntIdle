@@ -29,7 +29,7 @@ object UpgradeTuning {
     "resin" -> ResourceIcons.Resin,
   ).map { case (field, icon) => field -> CostIcon(icon.id, icon.path) }
 
-  case class Choice(value: String, label: String)
+  case class Choice(value: String, label: String, icon: Option[CostIcon] = None)
   object Choice {
     implicit val encoder: JsonEncoder[Choice] = DeriveJsonEncoder.gen[Choice]
   }
@@ -63,6 +63,16 @@ object UpgradeTuning {
 
   private val bonusKinds = List(
     BonusKind(
+      "layingTimeReduction",
+      "Queen laying time reduction",
+      List(BonusField("percent", "Reduction (%)", Json.Num(20), min = 1, max = 99))
+    ),
+    BonusKind(
+      "broodNurseCare",
+      "Brood Nurse care",
+      List(BonusField("percent", "Bonus (%)", Json.Num(50), min = 1, max = 100))
+    ),
+    BonusKind(
       "productionPercent",
       "Production bonus",
       List(
@@ -81,6 +91,31 @@ object UpgradeTuning {
       )
     ),
     BonusKind(
+      "storageCapacity",
+      "Storage capacity",
+      List(
+        BonusField(
+          "resource",
+          "Resource",
+          Json.Str("protein"),
+          List(
+            Choice("protein", "Protein"),
+            Choice("sugar", "Sugar"),
+            Choice("water", "Water"),
+            Choice("resin", "Resin"),
+            Choice("tunnelingSpace", "Tunneling Space")
+          )
+        ),
+        BonusField(
+          "amount",
+          "Added capacity",
+          Json.Num(25 * Constants.u),
+          min = 1,
+          max = Int.MaxValue
+        )
+      )
+    ),
+    BonusKind(
       "slotCapacity",
       "Extra slots",
       List(
@@ -88,10 +123,29 @@ object UpgradeTuning {
           "slot",
           "Slot type",
           Json.Str("expedition"),
-          List(Choice("expedition", "Expeditions"))
+          List(
+            Choice("expedition", "Expeditions"),
+            Choice(
+              "population",
+              "Colony slots",
+              Some(CostIcon(ResourceIcons.Colony.id, ResourceIcons.Colony.path))
+            ),
+            Choice("brood", "Brood places"),
+            Choice("royalBrood", "Royal Brood slots")
+          )
         ),
         BonusField("count", "Slots added", Json.Num(1), min = 1, max = 100)
       )
+    ),
+    BonusKind(
+      "scoutDurationReduction",
+      "Scout travel time reduction",
+      List(BonusField("percent", "Reduction (%)", Json.Num(10), min = 1, max = 90))
+    ),
+    BonusKind(
+      "trailEfficiency",
+      "Collection trail efficiency",
+      List(BonusField("points", "Added percentage points", Json.Num(15), min = 1, max = 40))
     )
   )
 
@@ -129,7 +183,9 @@ object UpgradeTuning {
         DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
         costIcons,
         bonusKinds,
-        UpgradeType.all.map(id => Entry(id.name, defaults(id), effective(id)))
+        UpgradeType
+          .ordered(effective.keys)
+          .map(id => Entry(id.name, defaults.getOrElse(id, effective(id)), effective(id)))
       )
     )
   }
@@ -147,10 +203,14 @@ object UpgradeTuning {
   private def decode(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
     candidate.fromJson[Json].flatMap {
       case Json.Obj(fields) =>
-        val ids = UpgradeType.all.iterator.map(id => id.name -> id).toMap
+        val ids = fields.flatMap { case (name, _) =>
+          UpgradeType.fromCatalogId(name).map(name -> _)
+        }.toMap
         unique(fields, "Upgrades").flatMap { _ =>
-          if (fields.map(_._1).toSet != ids.keySet)
-            Left("Catalog must contain exactly the known upgrade IDs")
+          if (!UpgradeType.builtIn.forall(id => ids.contains(id.name)) || fields.size != ids.size)
+            Left(
+              "Catalog must contain all built-in upgrade IDs. Custom IDs use custom-lowercase-slugs."
+            )
           else
             fields
               .foldLeft[Either[String, Map[UpgradeType, UpgradeDefinition]]](Right(Map.empty)) {
@@ -164,6 +224,11 @@ object UpgradeTuning {
                     expected <- decoded.toJson.fromJson[Json]
                     _ <- checkFields(raw, expected, name)
                     valid <- validate(decoded, name)
+                    _ <- decoded.requirements.upgrades
+                      .find(id => !ids.contains(id.name))
+                      .fold[Either[String, Unit]](Right(()))(id =>
+                        Left(s"$name: unknown prerequisite ${id.name}")
+                      )
                   } yield entries.updated(ids(name), valid)
               }
         }
@@ -216,6 +281,8 @@ object UpgradeTuning {
       Left(s"$name: repeated upgrade prerequisite")
     else if (required.discovery.exists(id => !DiscoveryProgression.all.exists(_.id == id)))
       Left(s"$name: unknown discovery")
+    else if (name.startsWith("custom-") && definition.bonuses.isEmpty)
+      Left(s"$name: provide at least one bonus")
     else if (!definition.bonuses.forall(validBonus))
       Left(s"$name: unsupported bonus type, target or value")
     else Right(definition)

@@ -30,7 +30,7 @@ object SurveyOrders {
         if ExplorationMap.studies(data.exploration, order.site) >= order.target ||
           !ExplorationMap.availableSites(data.ants).exists(_.id == order.site) ||
           !ExplorationMap.revealed(data.exploration, order.site) ||
-          order.scouts < 1 || order.scouts > ExplorationMap.MaxSurveyScouts ||
+          !ExplorationMap.scoutCrews.contains(order.scouts) ||
           !nextDiscovery(data.exploration, order.site).exists(_.trips == order.target) =>
       cancel(data)
     case Some(order) => ExplorationMap.scout(data, order.site, order.scouts)

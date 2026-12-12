@@ -12,13 +12,16 @@ object Prestige {
   case class Understanding(
       id: String,
       title: String,
-      cost: Long,
-      minimumFoundings: Int,
       effect: String,
       owned: Lineage => Boolean,
       grant: Lineage => Lineage,
-      prerequisite: Lineage => Boolean = _ => true
   ) {
+    private def rule = balance.LineageBalance.current.understandings(id)
+    def cost: Long = rule.cost
+    def minimumFoundings: Int = rule.minimumFoundings
+    def prerequisite(lineage: Lineage): Boolean =
+      rule.requires.forall(id => byId(id).owned(lineage))
+
     def available(lineage: Lineage): Boolean =
       lineage.foundings >= minimumFoundings && prerequisite(lineage)
 
@@ -28,9 +31,7 @@ object Prestige {
   val SharedPaths = Understanding(
     "shared-paths",
     "Shared Paths",
-    1L,
-    1,
-    "Automated collection: 5–50 workers per trail; 1 scout per 10 workers, rounded up; 60% of manual haul rate.",
+    "Assign workers and scout guides to collect continuously from safe routes.",
     _.sharedPaths,
     _.copy(sharedPaths = true)
   )
@@ -38,39 +39,32 @@ object Prestige {
   val BeyondWoodland = Understanding(
     "beyond-woodland",
     "Beyond the Woodland",
-    1L,
-    2,
     "Opens 3 handcrafted second-ring sites after the 6 nearby hexes. Discover Aphid Shelters, Trail Logistics and Coordinated Expeditions.",
     _.beyondWoodland,
     _.copy(beyondWoodland = true),
-    _.sharedPaths
   )
 
   val SatelliteNests = Understanding(
     "satellite-nests",
     "Satellite Nests",
-    1L,
-    3,
-    "Dry Clearing: half the sugar and Knowledge to establish. Choose Seed Station (+50% protein, +25% water use) or Scout Station (40% shorter searches with 2–3 scouts, 5 water per search).",
+    s"${OutpostProgression.name}: half the sugar and Knowledge to establish. Choose Seed Station (+50% protein, +25% water use) or Scout Station (40% shorter searches with 2–3 scouts, 5 water per search).",
     _.satelliteNests,
     _.copy(satelliteNests = true),
-    _.beyondWoodland
   )
 
   val ProvisionSugar: Long = 3L * BroodProgression.eggCost(AntsData.initial)
   val FoundingProvisions = Understanding(
     "founding-provisions",
     "Founding Provisions",
-    1L,
-    4,
     s"+${ProvisionSugar / u} starting sugar (three small-worker eggs).",
     _.foundingProvisions,
     _.copy(foundingProvisions = true),
-    _.satelliteNests
   )
 
-  val understandings: List[Understanding] =
-    List(SharedPaths, BeyondWoodland, SatelliteNests, FoundingProvisions)
+  private val byId =
+    List(SharedPaths, BeyondWoodland, SatelliteNests, FoundingProvisions).map(u => u.id -> u).toMap
+
+  def understandings: List[Understanding] = balance.LineageBalance.current.order.map(byId)
 
   def startingResources(lineage: Lineage): BasicResources = {
     val initial = BasicResources.initial
@@ -91,10 +85,33 @@ object Prestige {
       if (understanding.available(current)) understanding.grant(current) else current
     }
 
-  val DnaReward: Long = 1L
+  def DnaReward: Long = balance.LineageBalance.current.founding.reward
   def sugarBonus(lineage: Lineage): Long = Math.max(0, lineage.foundings).toLong * 10L
-  def canFound(data: AllData): Boolean = data.ants.daughterQueens >= u &&
-    data.ants.lineage.foundings < Int.MaxValue && data.ants.lineage.dna <= Long.MaxValue - DnaReward
+  def foundingBlocker(data: AllData): Option[String] = {
+    val ants = data.ants
+    if (ants.daughterQueens < u)
+      Some(
+        if (ants.royalBrood.nonEmpty) "Daughter queen still developing."
+        else "Raise a daughter queen first."
+      )
+    else if (ants.lineage.foundings == Int.MaxValue)
+      Some("The lineage has reached its generation limit.")
+    else if (ants.lineage.dna > Long.MaxValue - DnaReward)
+      Some("Spend DNA before founding to make room for the reward.")
+    else None
+  }
+
+  def canFound(data: AllData): Boolean = foundingBlocker(data).isEmpty
+
+  def reviewBlocker(data: AllData, selected: Seq[String], drySeason: Boolean): Option[String] =
+    foundingBlocker(data).orElse(
+      if (drySeason && !DrySeasonChallenge.canEnter(data.ants.lineage))
+        Some("Dry Season is unavailable for this founding. Clear the challenge choice to continue.")
+      else
+        Option.when(plan(data, selected, drySeason).isEmpty)(
+          "The selected Understandings are unavailable or cost more DNA than you have. Review your selections."
+        )
+    )
 
   def plan(data: AllData, selected: Seq[String], drySeason: Boolean = false): Option[Lineage] = {
     val old = data.ants.lineage
@@ -148,7 +165,7 @@ object Prestige {
           ants = AntsData.initial.copy(lineage = lineage),
           basicResources = startingResources(lineage),
           statistics = StatisticsData.newColony(data.statistics),
-          exploration = ExplorationData.initial,
+          exploration = ExplorationData.fresh,
         )
         .addEvent(
           EventLog.important(

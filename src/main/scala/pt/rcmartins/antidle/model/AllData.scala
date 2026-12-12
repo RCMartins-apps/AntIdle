@@ -113,7 +113,7 @@ object AllData {
       nestAttributes = NestAttributes.initial,
       unlocks = Unlocks(actions = Unlocks.ActionUnlocks(canLayEggs = true)),
       upgrades = UpgradesData.initial,
-      exploration = ExplorationData.initial,
+      exploration = ExplorationData.fresh,
       statistics = StatisticsData.initial,
       events = Seq.empty,
     )

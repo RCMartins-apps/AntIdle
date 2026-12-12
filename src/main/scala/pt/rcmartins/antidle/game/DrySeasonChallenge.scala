@@ -17,6 +17,6 @@ object DrySeasonChallenge {
   def earnsReward(data: AllData): Boolean = data.ants.lineage.drySeasonActive && goalsMet(data)
 
   def description: String =
-    s"Dew Gatherers collect half as much water. Found with the Dry Clearing Outpost and $RequiredRepletes living repletes to earn +${WaterBonus / u} water capacity per replete permanently."
+    s"Dew Gatherers collect half as much water. Found with the ${OutpostProgression.name} and $RequiredRepletes living repletes to earn +${WaterBonus / u} water capacity per replete permanently."
 
 }

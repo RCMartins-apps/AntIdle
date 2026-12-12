@@ -106,4 +106,38 @@ class PrestigeSuite extends FunSuite {
     )
   }
 
+  test("custom founding reward and prerequisite order drive the plan and purchase") {
+    import balance.LineageBalance
+    val d = LineageBalance.current
+    val edited = d.copy(
+      founding = LineageBalance.Founding(6),
+      understandings = d.understandings
+        .updated("shared-paths", LineageBalance.Rule(3, 1, Some("beyond-woodland")))
+        .updated("beyond-woodland", LineageBalance.Rule(2, 1))
+    )
+    assert(
+      LineageBalance
+        .checked(edited.copy(understandings = edited.understandings - "shared-paths").toJson)
+        .isLeft
+    )
+    assert(
+      LineageBalance
+        .checked(
+          d.copy(understandings =
+            d.understandings.updated("shared-paths", edited.understandings("shared-paths"))
+          ).toJson
+        )
+        .isLeft
+    )
+    LineageBalance.withDraft(edited.toJson) {
+      assert(Prestige.plan(colony, List("shared-paths")).isEmpty)
+      val plan = Prestige.plan(colony, List("shared-paths", "beyond-woodland")).get
+      assertEquals(plan.dna, 1L)
+      assert(plan.sharedPaths && plan.beyondWoodland)
+      val banked =
+        colony.copy(ants = colony.ants.copy(lineage = plan.copy(sharedPaths = false, dna = 5)))
+      assertEquals(Prestige.purchase(banked, "shared-paths").ants.lineage.dna, 2L)
+    }
+  }
+
 }

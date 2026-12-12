@@ -17,7 +17,11 @@ object RepleteProgression {
 
   def capacity(data: AllData): Long =
     ChamberBonuses.total(
-      BasicResources.initial.water.maxAmount + storedWaterCapacity(data.ants),
+      ChamberBonuses.total(
+        BasicResources.initial.water.maxAmount + storedWaterCapacity(data.ants),
+        balance.UpgradeBalance.storageCapacity("water", data.upgrades),
+        1
+      ),
       ChamberBonuses.storageCapacity(data.nestAttributes, "water"),
       1
     )

@@ -154,17 +154,12 @@ object Strategy {
     def first(candidates: (() => Option[Decision])*): Option[Decision] =
       candidates.iterator.map(_()).collectFirst { case Some(decision) => decision }
 
-    val foundingUnderstanding =
-      if (!a.lineage.sharedPaths) Seq(Prestige.SharedPaths.id)
-      else if (!a.lineage.beyondWoodland && a.lineage.foundings >= 1)
-        Seq(Prestige.BeyondWoodland.id)
-      else if (
-        Prestige.SatelliteNests.available(
-          a.lineage.copy(foundings = a.lineage.foundings + 1)
-        ) && !a.lineage.satelliteNests
-      )
-        Seq(Prestige.SatelliteNests.id)
-      else Nil
+    // Bank DNA if no eligible purchase fits this founding.
+    def foundingUnderstanding: Seq[String] =
+      Prestige.understandings
+        .find(u => !u.owned(a.lineage) && Prestige.plan(d, Seq(u.id)).nonEmpty)
+        .map(_.id)
+        .toList
     val orders = p.upgradeOrder.flatMap(name => UpgradeType.all.find(_.name == name)) ++
       (if (a.lineage.beyondWoodland) Seq(AphidShelters, TrailLogistics, CoordinatedExpeditions)
        else Nil)
@@ -182,10 +177,11 @@ object Strategy {
     val workerOrderCount = Math.min(5, Math.min(target, preNurseryLimit) - incoming)
 
     def explorationDecision: Decision = {
-      val crew = Math.min(3, (ScoutProgression.available(a, e) / u).toInt)
+      val crew =
+        Math.min(ExplorationMap.scoutCrews.end, (ScoutProgression.available(a, e) / u).toInt)
       val study = ExplorationMap
         .availableSites(a)
-        .take(e.revealedSites)
+        .filter(site => ExplorationMap.revealed(e, site.id))
         .find(site => ExplorationMap.canScout(d, site.id, crew))
       val routes =
         List(ScavengeWater, CollectResin, SeedGathering, NectarMeadow, WoodlandEdge, RottenLog)
@@ -221,7 +217,7 @@ object Strategy {
       first(
         () =>
           study.map(site =>
-            done(Choice(s"Study ${site.name}", "scouting", ExplorationMap.scout(_, site.id, crew)))
+            done(Choice(s"Study ${site.label}", "scouting", ExplorationMap.scout(_, site.id, crew)))
           ),
         () =>
           when(ExplorationMap.canScout(d, "surroundings", crew))(
@@ -340,7 +336,11 @@ object Strategy {
         )(Choice("Promote Replete", "promotion", RepleteProgression.promote)),
       () =>
         when(OutpostProgression.canEstablish(d))(
-          Choice("Establish Dry Clearing Outpost", "construction", OutpostProgression.establish)
+          Choice(
+            s"Establish ${OutpostProgression.name}",
+            "construction",
+            OutpostProgression.establish
+          )
         ),
       () =>
         when(

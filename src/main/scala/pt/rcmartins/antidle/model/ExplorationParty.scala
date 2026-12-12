@@ -15,6 +15,7 @@ case class ExplorationParty(
     mission: String = "haul",
     cargo: ActionCost = ActionCost(),
     aphids: Long = 0L, // Whole animals reserved for a relocation.
+    revealHexId: Option[String] = None,
 )
 
 object ExplorationParty {

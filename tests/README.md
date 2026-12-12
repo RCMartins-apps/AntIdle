@@ -86,8 +86,8 @@ After fastOptJS, `python3 tests/polish_visual_smoke.py` checks compact resource
 values, digit alignment, control sizing, settings and queue empty state at
 390/1280px. NumberPresentationSuite covers boundaries, signs and tiny values.
 
-After fastOptJS, `python3 tests/polish_log_smoke.py` checks significant-event
-visibility, routine grouping and stable disclosure at 390/1280px. EventLogSuite
+After fastOptJS, `python3 tests/polish_log_smoke.py` checks category filters, timestamps,
+routine grouping and inline report expansion at 320/390/1280px. EventLogSuite
 covers bounded retention, routine floods and old string-save compatibility.
 
 After fastOptJS, `python3 tests/polish_memory_smoke.py` checks disclosure/map

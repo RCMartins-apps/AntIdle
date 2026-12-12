@@ -175,20 +175,11 @@ object MainForm {
     }
 
     val viewChanged = new EventBus[dom.Event]
+    val settingsBackup = Var(Option.empty[String])
+    val views = gameViews(settingsBackup)
     val availableTabs = Signal
-      .sequence(
-        List(
-          "tasks" -> antTasksUnlockedSignal,
-          "upgrades" -> upgradesTabUnlockedSignal,
-          "purchased" -> upgradesTabUnlockedSignal,
-          "explore" -> exploreTabUnlockedSignal,
-          "territory" -> territoryVisibleSignal,
-          "discoveries" -> discoveriesVisibleSignal,
-          "lineage" -> lineageVisibleSignal,
-          "chambers" -> chambersVisible,
-        ).map { case (id, visible) => visible.map(value => Option.when(value)(id)) }
-      )
-      .map(_.flatten.toSet ++ Set("nest", "settings", "wiki", "milestones"))
+      .sequence(views.map(view => view.visible.map(value => Option.when(value)(view.id))))
+      .map(_.flatten.toSet)
       .distinct
     def publishTabs(element: HTMLElement, tabs: Set[String]): Unit = {
       val event = new dom.CustomEvent(
@@ -199,9 +190,8 @@ object MainForm {
       )
       element.dispatchEvent(event)
     }
-    val settingsBackup = Var(Option.empty[String])
     val application = Var(Option.empty[HTMLDivElement])
-    var currentTabs = Set("nest", "settings", "wiki", "milestones")
+    var currentTabs = Set.empty[String]
     div(
       className := "antidle-app",
       dataAttr("nest-icon-path") := ResourceIcons.Colony.path,
@@ -289,7 +279,7 @@ object MainForm {
           className := "resources-column",
           resourcesDiv(viewChanged.events),
         ),
-        mainTabsDiv(settingsBackup),
+        mainTabsDiv(views),
         div(
           className := "activity-column",
           child.maybe <-- ifUnlockedOpt(buildQueueUnlockedSignal)(
@@ -371,7 +361,103 @@ object MainForm {
     )
   }
 
-  private def mainTabsDiv(settingsBackup: Var[Option[String]])(implicit
+  private case class GameView(
+      id: String,
+      label: String,
+      group: String,
+      visible: Signal[Boolean],
+      panel: Option[() => ReactiveHtmlElement[HTMLDivElement]] = None,
+      mobileLabel: Option[String] = None,
+      sharedPanel: Option[String] = None,
+      fallbackGroup: Option[String] = None
+  ) {
+    def panelId: String = s"${sharedPanel.getOrElse(id)}Content"
+    def anchorId: String = s"$id-tab"
+  }
+
+  private def gameViews(settingsBackup: Var[Option[String]])(implicit
+      owner: Owner
+  ): List[GameView] =
+    List(
+      GameView("nest", "Nest", "nest", Val(true), Some(() => nestDiv), Some("Brood")),
+      GameView("tasks", "Jobs", "nest", antTasksUnlockedSignal, Some(() => tasksDiv)),
+      GameView(
+        "upgrades",
+        "Upgrades",
+        "upgrades",
+        upgradesTabUnlockedSignal,
+        Some(() => ResearchView.render),
+        Some("Available")
+      ),
+      GameView(
+        "explore",
+        "Explore",
+        "explore",
+        exploreTabUnlockedSignal,
+        Some(() => ExploreView.render),
+        Some("Map")
+      ),
+      GameView(
+        "territory",
+        "Territory",
+        "explore",
+        territoryVisibleSignal,
+        Some(() => territoryDiv)
+      ),
+      GameView(
+        "discoveries",
+        "Discoveries",
+        "explore",
+        discoveriesVisibleSignal,
+        Some(() => discoveriesDiv)
+      ),
+      GameView(
+        "lineage",
+        "Lineage",
+        "lineage",
+        lineageVisibleSignal,
+        Some(() => prestigeDiv),
+        Some("Founding")
+      ),
+      GameView(
+        "milestones",
+        "Milestones",
+        "lineage",
+        Val(true),
+        Some(() => milestonesDiv),
+        fallbackGroup = Some("settings")
+      ),
+      GameView(
+        "settings",
+        "Settings",
+        "settings",
+        Val(true),
+        Some(() =>
+          SettingsView.render(
+            manualSave = () => SettingsActions.manualSave(showSettingsAlert),
+            load = () => SettingsActions.load(),
+            exportColony = () => exportBackup(settingsBackup),
+            failedBackup = settingsBackup.signal,
+            downloadBackup = () => SettingsActions.downloadColonyBackup(),
+            resetInterface = () => {
+              UiPreferences.reset()
+              showSettingsAlert("Interface preferences reset.")
+            }
+          )
+        )
+      ),
+      GameView("wiki", "Wiki", "settings", Val(true), Some(() => WikiView.render)),
+      GameView("chambers", "Chambers", "nest", chambersVisible, sharedPanel = Some("nest")),
+      GameView(
+        "purchased",
+        "Purchased",
+        "upgrades",
+        upgradesTabUnlockedSignal,
+        sharedPanel = Some("upgrades")
+      )
+    )
+
+  private def mainTabsDiv(views: List[GameView])(implicit
       owner: Owner
   ): ReactiveHtmlElement[HTMLDivElement] =
     div(
@@ -383,132 +469,37 @@ object MainForm {
         ul(
           className := "nav nav-tabs card-tabs",
           role := "tablist",
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link active",
-              idAttr := "nest-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#nestContent",
-              role := "tab",
-              "Nest"
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(antTasksUnlockedSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "tasks-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#tasksContent",
-                role := "tab",
-                "Jobs",
-                child <-- availableWorkersCountSignal.map {
-                  case 0 => span()
-                  case n => span(s" (", prettyNumberInt(n), ")")
-                },
+          views.map(view =>
+            child.maybe <-- ifUnlockedOpt(view.visible)(
+              li(
+                className := "nav-item",
+                a(
+                  className := "nav-link",
+                  className("active") := (view.id == "nest"),
+                  className("mobile-secondary") := view.sharedPanel.nonEmpty,
+                  idAttr := view.anchorId,
+                  role := "tab",
+                  href := s"#${view.panelId}",
+                  aria.controls := view.panelId,
+                  aria.selected := (view.id == "nest"),
+                  dataAttr("nav-group") := view.group,
+                  view.fallbackGroup.map(group => dataAttr("nav-fallback-group") := group),
+                  Option.when(view.sharedPanel.isEmpty)(dataAttr("bs-toggle") := "tab"),
+                  span(
+                    className("desktop-tab-label") := view.mobileLabel.nonEmpty,
+                    view.label
+                  ),
+                  view.mobileLabel.map(label => span(className := "mobile-tab-label", label)),
+                  Option.when(view.id == "tasks")(
+                    child <-- availableWorkersCountSignal.map {
+                      case 0 => span()
+                      case n => span(" (", prettyNumberInt(n), ")")
+                    }
+                  )
+                )
               )
             )
-          ),
-          child.maybe <-- ifUnlockedOpt(upgradesTabUnlockedSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "upgrades-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#upgradesContent",
-                role := "tab",
-                "Upgrades",
-              )
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(exploreTabUnlockedSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "explore-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#exploreContent",
-                role := "tab",
-                "Explore",
-              )
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(territoryVisibleSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "territory-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#territoryContent",
-                role := "tab",
-                "Territory"
-              )
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(discoveriesVisibleSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "discoveries-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#discoveriesContent",
-                role := "tab",
-                "Discoveries"
-              )
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(lineageVisibleSignal)(
-            li(
-              className := "nav-item",
-              a(
-                className := "nav-link",
-                idAttr := "lineage-tab",
-                dataAttr("bs-toggle") := "tab",
-                href := "#lineageContent",
-                role := "tab",
-                "Lineage"
-              )
-            ),
-          ),
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link",
-              idAttr := "milestones-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#milestonesContent",
-              role := "tab",
-              "Milestones"
-            )
-          ),
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link",
-              idAttr := "settings-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#settingsContent",
-              role := "tab",
-              "Settings"
-            )
-          ),
-          li(
-            className := "nav-item",
-            a(
-              className := "nav-link",
-              idAttr := "wiki-tab",
-              dataAttr("bs-toggle") := "tab",
-              href := "#wikiContent",
-              role := "tab",
-              "Wiki"
-            )
-          ),
+          )
         )
       ),
       div(
@@ -516,103 +507,52 @@ object MainForm {
         child.maybe <-- ifUnlockedOpt(exploreTabUnlockedSignal)(ExploreView.missionRoster),
         div(
           className := "tab-content",
-          div(
-            className := "tab-pane show active",
-            idAttr := "nestContent",
-            role := "tabpanel",
-            nestDiv,
-          ),
-          child.maybe <-- ifUnlockedOpt(antTasksUnlockedSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "tasksContent",
-              role := "tabpanel",
-              tasksDiv,
+          views.flatMap(view =>
+            view.panel.map(render =>
+              child.maybe <-- ifUnlockedOpt(view.visible)(
+                div(
+                  className := "tab-pane",
+                  className("show active") := (view.id == "nest"),
+                  idAttr := view.panelId,
+                  role := "tabpanel",
+                  aria.labelledBy := view.anchorId,
+                  Option.when(view.id == "wiki")(tabIndex := 0),
+                  render()
+                )
+              )
             )
-          ),
-          child.maybe <-- ifUnlockedOpt(upgradesTabUnlockedSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "upgradesContent",
-              role := "tabpanel",
-              ResearchView.render,
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(exploreTabUnlockedSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "exploreContent",
-              role := "tabpanel",
-              ExploreView.render,
-            )
-          ),
-          child.maybe <-- ifUnlockedOpt(territoryVisibleSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "territoryContent",
-              role := "tabpanel",
-              territoryDiv
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(discoveriesVisibleSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "discoveriesContent",
-              role := "tabpanel",
-              discoveriesDiv
-            ),
-          ),
-          child.maybe <-- ifUnlockedOpt(lineageVisibleSignal)(
-            div(
-              className := "tab-pane",
-              idAttr := "lineageContent",
-              role := "tabpanel",
-              prestigeDiv
-            ),
-          ),
-          div(
-            className := "tab-pane",
-            idAttr := "milestonesContent",
-            role := "tabpanel",
-            milestonesDiv
-          ),
-          div(
-            className := "tab-pane",
-            idAttr := "settingsContent",
-            role := "tabpanel",
-            SettingsView.render(
-              manualSave = () => SettingsActions.manualSave(showSettingsAlert),
-              load = () => SettingsActions.load(),
-              exportColony = () => exportBackup(settingsBackup),
-              failedBackup = settingsBackup.signal,
-              downloadBackup = () => SettingsActions.downloadColonyBackup(),
-              resetInterface = () => {
-                UiPreferences.reset()
-                showSettingsAlert("Interface preferences reset.")
-              }
-            ),
-          ),
-          div(
-            className := "tab-pane",
-            idAttr := "wikiContent",
-            role := "tabpanel",
-            aria.labelledBy := "wiki-tab",
-            tabIndex := 0,
-            WikiView.render,
-          ),
+          )
         )
       )
     )
 
   private def milestonesDiv: ReactiveHtmlElement[HTMLDivElement] = div(
     className := "colony-milestones",
+    child.maybe <-- snapshotSignal
+      .map(data => MilestoneResearch.next(data).map(goal => (goal, goal.progress(data))))
+      .distinct
+      .map(_.map { case (goal, progress) =>
+        div(
+          className := "research-unlock border-bottom pb-2 mb-3",
+          div(className := "small text-body-secondary", "Research unlock"),
+          div(
+            className := "d-flex flex-wrap align-items-baseline gap-1",
+            strong(goal.upgrade.title),
+            span(
+              className := "milestone-progress small",
+              ResourceIcons.icon(if (goal.workers) ResourceIcons.Workers else ResourceIcons.Scouts),
+              s" $progress/${goal.target} ${goal.label}"
+            )
+          )
+        )
+      }),
     h5(
       ResourceIcons.icon(ResourceIcons.Sugar),
       child.text <-- statisticsData.signal.map(s =>
         s" Sugar production ×${ColonyMilestones.multiplier(s)}"
       )
     ),
-    div(className := "small text-body-secondary mb-3", "×1.01 per milestone · permanent"),
+    div(className := "small text-body-secondary mb-3", "Permanent sugar multipliers"),
     ColonyMilestones.goals.map { goal =>
       val icon = goal.id match {
         case "sugar"                  => ResourceIcons.Sugar
@@ -680,7 +620,10 @@ object MainForm {
                 )
                 .distinct,
               child.text <-- statisticsData.signal
-                .map(s => if (goal.progress(s) >= target) "✓ ×1.01" else "×1.01")
+                .map(s =>
+                  (if (goal.progress(s) >= target) "✓ " else "") + ColonyMilestones
+                    .reward(goal, target)
+                )
                 .distinct
             )
           )
@@ -690,8 +633,22 @@ object MainForm {
   )
 
   private def messagesDiv: ReactiveHtmlElement[HTMLDivElement] = {
-    val highlights = eventsSignal.map(_.filter(_.category != EventLog.Category.Routine)).distinct
-    val routine = eventsSignal.map(EventLog.routine).distinct
+    import EventLog.Category
+    val selected = Var[Option[Category]](None)
+    val filters: List[(Option[Category], String, String)] = List(
+      (None, "All", "All"),
+      (Some(Category.Important), "Important", "★"),
+      (Some(Category.Loss), "Losses", "⚠︎"),
+      (Some(Category.Notice), "Notices", "ⓘ"),
+      (Some(Category.Routine), "Routine", "↻")
+    )
+    val visible = eventsSignal
+      .map(EventLog.timeline)
+      .combineWith(selected.signal)
+      .map { case (entries, filter) =>
+        entries.filter(item => filter.forall(_ == item.events.head.category))
+      }
+      .distinct
     def timestamp(
         tick: Option[Long]
     ): Option[ReactiveHtmlElement[org.scalajs.dom.HTMLSpanElement]] =
@@ -714,46 +671,59 @@ object MainForm {
       div(className := "card-header", "Colony log"),
       div(
         className := "card-body",
-        div(className := "log-highlights", children <-- highlights.map(_.take(4).map(row))),
-        detailsTag(
-          rememberDetails("log.history"),
-          className := "log-history mt-2",
-          display <-- highlights.map(m => if (m.size > 4) "" else "none"),
-          summaryTag(
-            minHeight.px := 44,
-            child.text <-- highlights.map(m => s"Earlier events (${Math.max(0, m.size - 4)})")
-          ),
-          children <-- highlights.map(_.drop(4).map(row))
+        div(
+          className := "log-filters",
+          role := "group",
+          aria.label := "Filter colony log",
+          filters.map { case (category, name, icon) =>
+            button(
+              typ := "button",
+              title := name,
+              aria.label := name,
+              aria.pressed <-- selected.signal.map(_ == category).map(_.toString),
+              span(aria.hidden := true, icon),
+              onClick.mapTo(category) --> selected.writer
+            )
+          }
         ),
-        detailsTag(
-          rememberDetails("log.routine"),
-          className := "log-routine mt-2",
-          display <-- routine.map(m => if (m.nonEmpty) "" else "none"),
-          summaryTag(
-            minHeight.px := 44,
-            child.text <-- routine.map { entries =>
-              val count = entries.map(_.reports).sum
-              s"Routine activity ($count ${if (count == 1) "report" else "reports"})"
-            }
+        div(
+          className := "log-timeline",
+          inContext(node =>
+            selected.signal.changes --> Observer[Option[Category]](_ => node.ref.scrollTop = 0)
           ),
-          div(className := "small text-body-secondary", "Latest report from each source"),
-          children <-- routine.map(
-            _.map(entry =>
+          children <-- visible.split(_.key) { (_, initial, updates) =>
+            val event = initial.events.head
+            if (event.category != Category.Routine) row(event)
+            else
               div(
-                className := "log-entry log-routine-entry",
-                timestamp(entry.colonyTick),
-                span(entry.text),
-                if (entry.reports > 1) small(s" · ${entry.reports} reports") else emptyNode
+                className := "log-reports",
+                child.maybe <-- updates.map(item =>
+                  Option.when(item.events.size == 1)(row(item.events.head))
+                ),
+                detailsTag(
+                  display <-- updates.map(item => if (item.events.size > 1) "" else "none"),
+                  summaryTag(
+                    child <-- updates.map(item =>
+                      span(
+                        timestamp(item.events.head.colonyTick),
+                        item.events.head.text,
+                        small(s" · ${item.events.size} reports")
+                      )
+                    )
+                  ),
+                  children <-- updates.map(_.events.tail.map(row))
+                )
+              )
+          },
+          child.maybe <-- visible.combineWith(selected.signal).map { case (entries, category) =>
+            Option.when(entries.isEmpty)(
+              div(
+                className := "small text-body-secondary py-2",
+                category.fold("No events yet.")(_ => "No matching events.")
               )
             )
-          )
-        ),
-        child.maybe <-- eventsSignal
-          .map(_.isEmpty)
-          .distinct
-          .map(empty =>
-            Option.when(empty)(div(className := "small text-body-secondary", "No events yet."))
-          )
+          }
+        )
       )
     )
   }
@@ -881,6 +851,7 @@ object MainForm {
         child.maybe <-- createResourceDiv(
           name = "Tunneling Space",
           resourceId = "tunneling-space",
+          capacityDetails = Some(ResourceCapacityView.render("tunnelingSpace")),
           netRateSignal = Some(TickCalculator.tunnelingSpaceTickGain.sum),
           resourceSignal = tunnelingSpaceSignal,
           resourceEstimationSignal =
@@ -927,6 +898,7 @@ object MainForm {
         child.maybe <-- createResourceDiv(
           name = "Resin",
           resourceId = "resin",
+          capacityDetails = Some(ResourceCapacityView.render("resin")),
           netRateSignal = Some(TickCalculator.resinTickGain.sum),
           resourceSignal = resinSignal,
           resourceEstimationSignal =
@@ -1004,7 +976,7 @@ object MainForm {
           resourceEstimationSignal = Val(div()),
           showSignal = antsSignal.map(_.smallWorkers > 0L),
           tooltipOpt = Some(
-            div("Small founding workers: 50% task output and upkeep; live 30–40 simulated minutes.")
+            div("Small founding workers: 50% task output.")
           ),
         ),
         child.maybe <-- createResourceDiv(
@@ -1012,7 +984,7 @@ object MainForm {
           resourceId = "workers",
           resourceSignal = workersResourceSignal,
           resourceEstimationSignal = Val(div()),
-          showSignal = unlocksSignal.map(_.resources.showWorkers)
+          showSignal = upgradesSignal.map(_(UpgradeType.StandardWorkers).unlocked).distinct
         ),
         child.maybe <-- createResourceDiv(
           name = "Repletes",
@@ -1289,8 +1261,10 @@ object MainForm {
                 Some(
                   div(
                     actionFact("Worker", "Oldest available home worker"),
-                    actionFact("Lifespan", "Fresh 90–120 simulated minutes"),
-                    actionFact("Upkeep", s"${resourceRateStr(antsSugarUpkeepSecond)} sugar/s"),
+                    actionFact(
+                      "Upkeep",
+                      s"${resourceRateStr(balance.PopulationBalance.adult("replete").adultSugarPerSecond)} sugar/s"
+                    ),
                     actionFact("Role", "Water storage; no worker tasks"),
                     div(
                       ResourceIcons.icon(ResourceIcons.Water),
@@ -1335,7 +1309,9 @@ object MainForm {
                 className := "dry-clearing-outpost",
                 b(
                   child.text <-- nestSignal
-                    .map(nest => s"Dry Clearing Outpost · Level ${OutpostProgression.level(nest)}")
+                    .map(nest =>
+                      s"${OutpostProgression.name} · Level ${OutpostProgression.level(nest)}"
+                    )
                     .distinct
                 ),
                 div(
@@ -1414,7 +1390,7 @@ object MainForm {
                   div(
                     className := "row mt-2",
                     actionButton(
-                      name = "Expand Dry Clearing Outpost",
+                      name = s"Expand ${OutpostProgression.name}",
                       detailsId = Some("nest.expand-outpost"),
                       enabledSignal =
                         nestSignal.combineWith(explorationSignal, resourcesSignal).map {
@@ -1437,7 +1413,7 @@ object MainForm {
               div(
                 className := "row",
                 actionButton(
-                  name = "Establish Dry Clearing Outpost",
+                  name = s"Establish ${OutpostProgression.name}",
                   detailsId = Some("nest.establish-outpost"),
                   enabledSignal = snapshotSignal.map(OutpostProgression.canEstablish),
                   costSignal =
@@ -1760,6 +1736,16 @@ object MainForm {
     val selected = Var(Set.empty[String])
     val acknowledged = Var(false)
     val drySeason = Var(false)
+    val submitting = Var(false)
+    val rejection = Var(Option.empty[String])
+    val readiness = snapshotSignal.map(Prestige.foundingBlocker).distinct
+    val reviewBlocker = snapshotSignal
+      .combineWith(selected.signal, drySeason.signal)
+      .map { case (data, choices, challenge) =>
+        Prestige.reviewBlocker(data, choices.toSeq, challenge)
+      }
+      .distinct
+    val reviewReady = reviewBlocker.map(_.isEmpty).distinct
     val planned = snapshotSignal.combineWith(selected.signal, drySeason.signal).map {
       case (data, choices, challenge) => Prestige.plan(data, choices.toSeq, challenge)
     }
@@ -1775,6 +1761,7 @@ object MainForm {
     def advance(next: Int): Unit = {
       focusNextHeading = true
       acknowledged.set(false)
+      rejection.set(None)
       step.set(next)
     }
     def stepHeading(text: String) = h5(
@@ -1922,27 +1909,31 @@ object MainForm {
       }
     )
     def challengeChoice = div(
-      child.maybe <-- challengeAvailable.map(available =>
-        Option.when(available)(
-          div(
-            className := "dry-season-choice border rounded p-2 my-2",
-            label(
-              className := "d-flex align-items-center gap-2",
-              minHeight.px := 44,
-              input(
-                typ := "checkbox",
-                className := "form-check-input",
-                checked <-- drySeason.signal,
-                onChange.mapToChecked --> (enabled => {
-                  drySeason.set(enabled); acknowledged.set(false)
-                })
-              ),
-              b("Found in the Dry Season")
+      child.maybe <-- ifUnlockedOpt(
+        challengeAvailable
+          .combineWith(drySeason.signal)
+          .map { case (available, selected) =>
+            available || selected
+          }
+          .distinct
+      )(
+        div(
+          className := "dry-season-choice border rounded p-2 my-2",
+          label(
+            className := "d-flex align-items-center gap-2",
+            minHeight.px := 44,
+            input(
+              typ := "checkbox",
+              className := "form-check-input",
+              checked <-- drySeason.signal,
+              disabled <-- submitting.signal,
+              onChange.mapToChecked --> drySeason.writer
             ),
-            div(className := "small", DrySeasonChallenge.description)
-          )
+            b("Found in the Dry Season")
+          ),
+          div(className := "small", DrySeasonChallenge.description)
         )
-      ),
+      )
     )
     def challengeStatus = div(
       child.maybe <-- snapshotSignal
@@ -1964,7 +1955,8 @@ object MainForm {
             div(className := "small", "Dew gathered: −50%"),
             div(
               className := "small",
-              if (outpost) "Dry Clearing Outpost established" else "Establish Dry Clearing Outpost"
+              if (outpost) s"${OutpostProgression.name} established"
+              else s"Establish ${OutpostProgression.name}"
             ),
             div(
               className := "small",
@@ -2073,6 +2065,11 @@ object MainForm {
     )
     div(
       className := "col-12 lineage-section",
+      reviewBlocker.changes --> (_ => acknowledged.set(false)),
+      selected.signal.combineWith(drySeason.signal).changes --> (_ => {
+        acknowledged.set(false)
+        rejection.set(None)
+      }),
       infoHeading(
         "Queen's lineage",
         div(
@@ -2165,17 +2162,47 @@ object MainForm {
             className := "founding-step",
             dataAttr("step") := "rewards",
             stepHeading("1. Founding rewards"),
-            rewardRows,
-            div(
-              className := "small",
-              "Keep: DNA, Understandings, lifetime statistics, milestones, settings and stored time."
+            child.maybe <-- readiness.map(
+              _.map(reason =>
+                div(
+                  className := "small",
+                  p(className := "mb-2", reason),
+                  child.maybe <-- ifUnlockedOpt(
+                    antsSignal
+                      .combineWith(nestSignal)
+                      .map { case (ants, nest) =>
+                        ants.daughterQueens < u && (ants.royalBrood.nonEmpty || nest.royalBroodSlots > 0)
+                      }
+                      .distinct
+                  )(
+                    buttonFor("View Royal Brood") {
+                      Option(document.getElementById("nest-tab"))
+                        .collect { case tab: HTMLAnchorElement => tab }
+                        .foreach(_.click())
+                      window.requestAnimationFrame { _ =>
+                        Option(document.querySelector(".nest-royal-nursery"))
+                          .foreach(_.scrollIntoView())
+                      }
+                    }
+                  )
+                )
+              )
             ),
-            div(
-              className := "small",
-              "Reset: resources, population, brood, chambers, colony research, exploration, discoveries, trails, queues and assignments."
-            ),
-            resetRows,
-            buttonFor("Choose Understandings")(advance(1))
+            child.maybe <-- ifUnlockedOpt(readiness.map(_.isEmpty).distinct)(
+              div(
+                rewardRows,
+                div(
+                  className := "small",
+                  "Keep: DNA, Understandings, lifetime statistics, milestones, settings and stored time."
+                ),
+                div(
+                  className := "small",
+                  "Reset: resources, population, brood, chambers, colony research, exploration, discoveries, trails, queues and assignments."
+                ),
+                resetRows,
+                buttonFor("Choose Understandings")(advance(1))
+              )
+            )
           )
         case 1 =>
           div(
@@ -2186,10 +2213,17 @@ object MainForm {
             choices,
             div(
               className := "text-danger small",
-              child.text <-- planned.map(p =>
-                if (p.isEmpty) "Not enough DNA for this selection." else ""
-              )
+              role := "status",
+              child.text <-- reviewBlocker.map(_.getOrElse(""))
             ),
+            child.maybe <-- ifUnlockedOpt(
+              drySeason.signal
+                .combineWith(challengeAvailable)
+                .map { case (selected, available) =>
+                  selected && !available
+                }
+                .distinct
+            )(buttonFor("Clear Dry Season choice")(drySeason.set(false))),
             div(
               className := "d-flex flex-wrap gap-2 mt-2",
               buttonFor("Back to rewards")(advance(0)),
@@ -2198,7 +2232,7 @@ object MainForm {
                 className := "btn btn-primary",
                 minHeight.px := 44,
                 "Review founding",
-                disabled <-- planned.map(_.isEmpty),
+                disabled <-- reviewReady.map(!_),
                 onClick --> (_ => advance(2))
               )
             )
@@ -2226,41 +2260,69 @@ object MainForm {
               className := "alert alert-warning small mt-2",
               "This replaces the current colony. Begin with the founding queen and no workers."
             ),
-            label(
-              className := "d-flex align-items-center gap-2 my-2",
-              minHeight.px := 44,
-              input(
-                typ := "checkbox",
-                className := "form-check-input",
-                aria.label := "Confirm colony reset",
-                checked <-- acknowledged.signal,
-                onChange.mapToChecked --> acknowledged.writer
-              ),
-              "I understand that this colony will reset."
-            ),
             div(
-              className := "d-flex flex-wrap gap-2",
-              buttonFor("Back to Understandings")(advance(1)),
-              button(
-                className := "btn btn-primary",
-                typ := "button",
+              className := "text-danger small",
+              role := "status",
+              child.text <-- reviewBlocker.combineWith(rejection.signal).map {
+                case (blocked, error) => error.orElse(blocked).getOrElse("")
+              }
+            ),
+            child.maybe <-- ifUnlockedOpt(reviewReady)(
+              label(
+                className := "d-flex align-items-center gap-2 my-2",
                 minHeight.px := 44,
-                "Found daughter colony",
-                disabled <-- snapshotSignal.combineWith(planned, acknowledged.signal).map {
-                  case (data, plan, yes) => !yes || plan.isEmpty || !Prestige.canFound(data)
-                },
-                onClick --> (_ => {
-                  if (acknowledged.now()) {
-                    Actions.foundDaughterColony(selected.now().toSeq, drySeason.now());
-                    selected.set(Set.empty); drySeason.set(false); advance(0)
-                  }
-                })
+                input(
+                  typ := "checkbox",
+                  className := "form-check-input",
+                  aria.label := "Confirm colony reset",
+                  checked <-- acknowledged.signal,
+                  disabled <-- submitting.signal,
+                  onChange.mapToChecked --> acknowledged.writer
+                ),
+                "I understand that this colony will reset."
               )
             ),
             div(
-              className := "text-danger small mt-2",
-              child.text <-- antsSignal.map(a =>
-                if (a.daughterQueens < u) "Requires 1 ready daughter queen." else ""
+              className := "d-flex flex-wrap gap-2",
+              button(
+                typ := "button",
+                className := "btn btn-outline-primary",
+                minHeight.px := 44,
+                "Back to Understandings",
+                disabled <-- submitting.signal,
+                onClick --> (_ => advance(1))
+              ),
+              child.maybe <-- ifUnlockedOpt(reviewReady)(
+                button(
+                  className := "btn btn-primary",
+                  typ := "button",
+                  minHeight.px := 44,
+                  "Found daughter colony",
+                  disabled <-- acknowledged.signal.combineWith(submitting.signal).map {
+                    case (yes, busy) => !yes || busy
+                  },
+                  onClick --> (_ => {
+                    if (acknowledged.now() && !submitting.now()) {
+                      submitting.set(true)
+                      rejection.set(None)
+                      Actions.foundDaughterColony(
+                        selected.now().toSeq,
+                        drySeason.now(),
+                        result => {
+                          submitting.set(false)
+                          acknowledged.set(false)
+                          result match {
+                            case Left(reason) => rejection.set(Some(reason))
+                            case Right(_) =>
+                              selected.set(Set.empty)
+                              drySeason.set(false)
+                              advance(0)
+                          }
+                        }
+                      )
+                    }
+                  })
+                )
               )
             )
           )
@@ -2341,7 +2403,7 @@ object MainForm {
                     Some(
                       div(
                         "Reserves one colony slot. Nurses use water throughout rearing; larvae also need sugar and protein. Progress is kept when care pauses.",
-                        BroodView.adultUpkeep(small = false)
+                        BroodView.adultUpkeep("daughter-queen")
                       )
                     )
                   ),
@@ -2711,7 +2773,12 @@ object MainForm {
             s"−${prettyTimeFromTicks(ticks)} laying time"
           ),
           ifGreater0(bonus.maxEggs)(prettyNumberSimple("+", _, " brood places")),
-          ifGreater0(bonus.maxAnts)(prettyNumberSimple("+", _, " colony slots")),
+          ifGreater0(bonus.maxAnts)(value =>
+            span(
+              ResourceIcons.icon(ResourceIcons.Colony),
+              prettyNumberSimple("+", value, " colony slots")
+            )
+          ),
           ifGreater0(if (CarcassProgression.enabled) bonus.maxCarcasses.toLong else 0L)(value =>
             s"+$value carcass ${if (value == 1) "slot" else "slots"}"
           ),
@@ -3176,7 +3243,7 @@ object MainForm {
             .map { discovery =>
               (
                 discovery.destination,
-                ExplorationMap.site(discovery.destination).name,
+                ExplorationMap.site(discovery.destination).label,
                 discovery.progress(data),
                 discovery.trips
               )

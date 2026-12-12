@@ -14,7 +14,7 @@ object UpgradeVisibility {
             OutpostProgression.reconcile(
               RepleteProgression.reconcile(
                 Construction.reconcile(
-                  ChamberBonuses.reconcileProteinCapacity(
+                  ChamberBonuses.reconcileResearchStorage(
                     DiscoveryProgression.unlockTasks(UpgradeType.all.foldLeft(data) {
                       (current, upgrade) =>
                         val status = current.upgrades(upgrade)

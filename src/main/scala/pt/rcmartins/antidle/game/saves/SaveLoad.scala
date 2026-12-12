@@ -220,6 +220,8 @@ object SaveLoad {
       loadedAllData: AllData,
       messageAlert: Option[String] = Some("Game Loaded!"),
   ): Unit = {
+    pt.rcmartins.antidle.game.balance.ExplorationBalance
+      .activate(loadedAllData.exploration.generatedTiles)
     Utils.pause = true
     Utils.resetLiveClock()
     actionUpdater.writer.onNext(_ => loadedAllData)
