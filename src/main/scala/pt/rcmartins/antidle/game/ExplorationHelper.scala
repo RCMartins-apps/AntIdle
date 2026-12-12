@@ -221,7 +221,9 @@ object ExplorationHelper {
         water = cargo.water,
         resin = cargo.resin
       )
-      val key = resource(destination)
+      val key = List("sugar", "protein", "water", "resin")
+        .find(amount(cargo, _) > 0L)
+        .getOrElse(resource(destination))
       val retained = key match {
         case "sugar" => received.basicResources.sugar.amount - removed.basicResources.sugar.amount
         case "protein" =>

@@ -333,6 +333,29 @@ def check_explore(browser, origin, catalog_path, output):
                          if hex_record['id'] == 'custom-water-hex')
         assert saved_hex == {'id': 'custom-water-hex', 'q': 2, 'r': -1,
                              'routes': ['scavenge-water'], 'beyondWoodland': True}
+        layout = page.locator('details').filter(has=page.get_by_text('Map layout', exact=True))
+        if layout.get_attribute('open') is None:
+            page.get_by_text('Map layout', exact=True).click()
+        page.get_by_label('Route ID', exact=True).fill('custom-water-pool')
+        page.get_by_label('Deposit per hex').fill('120')
+        page.get_by_role('button', name='Add route', exact=True).click()
+        expect(page.get_by_text('Assigned routes: scavenge-water, custom-water-pool')).to_be_visible()
+        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        page.get_by_label('Route definition').select_option('custom-water-pool')
+        page.get_by_role('button', name='Attach to this hex').click()
+        expect(page.get_by_text('Assigned routes: custom-water-pool', exact=True)).to_be_visible()
+        dialog = review_save(page)
+        expect(dialog).to_contain_text('custom-water-pool')
+        dialog.get_by_role('button', name='Confirm save', exact=True).click()
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        route_catalog = json.loads(catalog_path.read_text())
+        assert route_catalog['routes']['custom-water-pool']['deposit'] == 1200000
+        assert {row['id'] for row in route_catalog['layout'] if 'custom-water-pool' in row['routes']} == {
+            'custom-water-hex', 'aphid-thicket'
+        }
+        page.reload()
+        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        expect(page.get_by_label('Collect water · Finite deposit')).to_have_value('120')
     finally:
         page.close()
 

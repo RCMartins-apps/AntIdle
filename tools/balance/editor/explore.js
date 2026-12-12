@@ -25,18 +25,115 @@ function explorationWarning(catalog, metadata) {
     `First-ring studies yield ${reviewAmount(total, metadata.unit)} Knowledge. Research and outpost costs total ${reviewAmount(metadata.knowledgeBudget, metadata.unit)}. Progression may stall.`;
 }
 
-function layoutInput(label, input) {
+function layoutInput(label, input, icon) {
   const wrapper = document.createElement('label');
   wrapper.className = 'field';
-  wrapper.append(label, input);
+  const caption = document.createElement('span');
+  caption.className = 'field-name';
+  if (icon) caption.append(workshopResourceIcon(icon));
+  caption.append(label);
+  wrapper.append(caption, input);
   return wrapper;
+}
+
+function routeEditor(catalog, hex, change, metadata) {
+  const section = document.createElement('details');
+  section.open = true;
+  const summary = document.createElement('summary');
+  summary.textContent = 'Reusable collection routes';
+  const picker = document.createElement('select');
+  picker.append(new Option('Create a route', ''), ...Object.keys(catalog.routes).sort()
+    .map(id => new Option(id, id)));
+  const fields = document.createElement('div');
+  fields.className = 'fields';
+  const feedback = document.createElement('p');
+  feedback.setAttribute('role', 'status');
+  const controls = document.createElement('div');
+  controls.className = 'draft-review-actions';
+  function action(label, handler) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    btn.addEventListener('click', handler);
+    controls.append(btn);
+    return btn;
+  }
+  function render() {
+    fields.replaceChildren();
+    controls.replaceChildren();
+    const selected = picker.value;
+    const route = selected ? catalog.routes[selected] : null;
+    const id = document.createElement('input');
+    id.placeholder = 'custom-water-pool';
+    id.value = selected;
+    id.readOnly = Boolean(selected);
+    const resource = document.createElement('select');
+    for (const name of ['water', 'sugar', 'protein', 'resin']) resource.append(new Option(name, name));
+    resource.value = route?.cargo?.resource ?? 'water';
+    const gate = document.createElement('select');
+    gate.append(new Option('None', ''), ...Object.entries(metadata.discoveries).map(([key, label]) => new Option(label, key)));
+    gate.value = route?.requiredDiscovery ?? '';
+    const addNumber = (label, value, min, max, step = 1, icon) => {
+      const input = document.createElement('input');
+      Object.assign(input, {type: 'number', value, min, max, step, required: true});
+      fields.append(layoutInput(label, input, icon));
+      return input;
+    };
+    if (!selected || selected.startsWith('custom-')) {
+      const caption = layoutInput('Cargo resource', resource, metadata.icons[resource.value]);
+      resource.addEventListener('change', () => {
+        const label = caption.querySelector('.field-name');
+        label.replaceChildren(workshopResourceIcon(metadata.icons[resource.value]), 'Cargo resource');
+      });
+      fields.append(layoutInput('Route ID', id), caption, layoutInput('Discovery prerequisite', gate));
+      const unit = metadata.unit;
+      const cap = metadata.maxAmount / unit;
+      const cargo = addNumber('Cargo per base crew', (route?.cargo?.amount ?? 5 * unit) / unit, 1, cap, 1 / unit);
+      const deposit = addNumber('Deposit per hex', (route?.deposit ?? 50 * unit) / unit, 0, cap, 1 / unit);
+      const time = addNumber('Trip time (s)', route?.collectionSeconds ?? 60, 1, metadata.maxSeconds);
+      const workers = addNumber('Minimum workers', route?.minimumWorkers ?? 5, 5, 50, 5);
+      const scouts = addNumber('Minimum scouts', route?.minimumScouts ?? 0, 0, 3);
+      const supplies = addNumber('Sugar supplies per worker', route?.sugarPerWorker ?? 10, 0, cap, 1, metadata.icons.sugar);
+      action(selected ? 'Update route' : 'Add route', () => {
+        if (!/^custom-[a-z0-9]+(-[a-z0-9]+)*$/.test(id.value) || (!selected && Object.hasOwn(catalog.routes, id.value))) {
+          feedback.textContent = 'Enter a unique route ID beginning with custom-.';
+          return;
+        }
+        if (![cargo, deposit, time, workers, scouts, supplies].every(input => input.reportValidity())) return;
+        change(draft => {
+          draft.routes[id.value] = {
+            cargo: {resource: resource.value, amount: Math.round(cargo.valueAsNumber * unit)},
+            deposit: Math.round(deposit.valueAsNumber * unit),
+            collectionSeconds: time.valueAsNumber,
+            minimumWorkers: workers.valueAsNumber,
+            minimumScouts: scouts.valueAsNumber,
+            sugarPerWorker: supplies.valueAsNumber,
+            ...(gate.value ? {requiredDiscovery: gate.value} : {}),
+          };
+          if (!selected) hex.routes.push(id.value);
+        });
+      });
+    }
+    if (selected) {
+      const used = catalog.layout.filter(site => site.routes.includes(selected));
+      if (!hex.routes.includes(selected)) action('Attach to this hex', () => change(() => hex.routes.push(selected)));
+      else if (selected.startsWith('custom-'))
+        action('Detach from this hex', () => change(() => { hex.routes = hex.routes.filter(id => id !== selected); }));
+      if (selected.startsWith('custom-') && used.length === 0)
+        action('Delete unassigned route', () => change(draft => { delete draft.routes[selected]; }));
+    }
+  }
+  picker.addEventListener('change', render);
+  render();
+  section.append(summary, layoutInput('Route definition', picker), fields, controls, feedback);
+  return section;
 }
 
 const mapLayout = {
   normalize(catalog, metadata) {
     return catalog.layout ? catalog : {...catalog, layout: structuredClone(metadata.layout)};
   },
-  render(catalog, selected, change, select) {
+  render(catalog, selected, change, select, metadata) {
     const panel = document.getElementById('explore-layout');
     const hex = catalog.layout.find(entry => entry.id === selected);
     const controls = document.createElement('div');
@@ -106,8 +203,9 @@ const mapLayout = {
       order.append(move);
     }
     const list = document.createElement('div');
-    for (const route of catalog.layout.flatMap(entry => entry.routes)) {
-      if (route === 'rival-food-cache') continue;
+    const assigned = catalog.layout.flatMap(entry => entry.routes);
+    for (const route of new Set(assigned)) {
+      if (route === 'rival-food-cache' || route.startsWith('custom-') || assigned.filter(id => id === route).length > 1) continue;
       const owner = catalog.layout.find(entry => entry.routes.includes(route));
       if (owner === hex) continue;
       const attach = button('Move ' + route + ' here', () => change(() => {
@@ -178,22 +276,36 @@ const mapLayout = {
       }
       map.append(tile);
     }
-    panel.replaceChildren(map, controls, actions, order, routes, list, message);
+    panel.replaceChildren(map, controls, actions, order, routes, list, message, routeEditor(catalog, hex, change, metadata));
   },
-  changes(saved, catalog) {
+  changes(saved, catalog, metadata) {
     const describe = (hex, index) => hex ? [
       `(${hex.q}, ${hex.r})`,
       hex.beyondWoodland ? 'Beyond the Woodland' : 'Local Exploration',
       'Position ' + (index + 1),
       hex.routes.join(', ') || 'No collection routes',
     ].join(' · ') : 'Not present';
-    return catalog.layout.flatMap((hex, index) => {
+    const layout = catalog.layout.flatMap((hex, index) => {
       const oldIndex = saved.layout.findIndex(item => item.id === hex.id);
       const before = describe(saved.layout[oldIndex], oldIndex);
       const after = describe(hex, index);
       return before === after ? [] : [{site: hex.id, id: hex.id, record: hex.id,
         label: 'Map layout', key: 'q', before, after}];
     });
+    const routes = [...new Set([...Object.keys(saved.routes), ...Object.keys(catalog.routes)])]
+      .filter(id => id.startsWith('custom-')).flatMap(id => {
+        const describe = route => route ? [
+          `${route.cargo.resource} · ${route.cargo.amount / metadata.unit} cargo / ${route.deposit / metadata.unit} deposit`,
+          `${route.minimumWorkers} workers · ${route.minimumScouts} scouts · ${route.collectionSeconds}s`,
+          `${route.sugarPerWorker} sugar per worker · ${route.requiredDiscovery ?? 'No prerequisite'}`,
+        ].join(' · ') : 'Not present';
+        const before = describe(saved.routes[id]);
+        const after = describe(catalog.routes[id]);
+        if (before === after) return [];
+        const site = catalog.layout.find(hex => hex.routes.includes(id)) ?? catalog.layout[0];
+        return [{site: site.id, id, record: id, label: 'Route definition', key: 'route', before, after}];
+      });
+    return [...layout, ...routes];
   },
 };
 
@@ -208,7 +320,7 @@ workshopRecordEditor({
     return catalog.layout.map(hex => {
       const ring = Math.max(Math.abs(hex.q), Math.abs(hex.r), Math.abs(hex.q + hex.r));
       const site = {...hex, ring};
-      return {...site, label: position(site), routes: hex.routes.flatMap(id => routes.has(id) ? [routes.get(id)] : [])};
+      return {...site, label: position(site), routes: hex.routes.flatMap(id => catalog.routes[id]?.cargo ? [{id, label: routes.get(id)?.label ?? id, resource: catalog.routes[id].cargo.resource}] : routes.has(id) ? [routes.get(id)] : [])};
     });
   },
   structure: mapLayout,

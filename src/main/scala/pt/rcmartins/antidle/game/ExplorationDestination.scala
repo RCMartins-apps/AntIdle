@@ -7,22 +7,40 @@ sealed abstract class ExplorationDestination(
     val id: String,
     val name: String,
     baseDuration: Long,
-    val sugarPerWorker: Long,
-    val minimumWorkers: Long,
-    val scouts: Long,
+    baseSugarPerWorker: Long,
+    baseMinimumWorkers: Long,
+    baseScouts: Long,
     val carcassSize: Int,
-    val sugarReward: Long = 0L,
-    val proteinReward: Long = 0L,
-    val requiredDiscovery: Option[String] = None,
-    val waterReward: Long = 0L,
-    val resinReward: Long = 0L,
+    baseSugarReward: Long = 0L,
+    baseProteinReward: Long = 0L,
+    baseRequiredDiscovery: Option[String] = None,
+    baseWaterReward: Long = 0L,
+    baseResinReward: Long = 0L,
 ) {
+  private def tuning = pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes
+    .get(ExplorationDestination.templateId(id))
+
+  def minimumWorkers: Long = tuning.flatMap(_.minimumWorkers).fold(baseMinimumWorkers)(_.toLong * u)
+  def scouts: Long = tuning.flatMap(_.minimumScouts).fold(baseScouts)(_.toLong * u)
+  def sugarPerWorker: Long = tuning.flatMap(_.sugarPerWorker).getOrElse(baseSugarPerWorker)
+  def requiredDiscovery: Option[String] =
+    tuning.flatMap(_.requiredDiscovery).orElse(baseRequiredDiscovery)
+
+  private def reward(resource: String, base: Long): Long =
+    tuning
+      .flatMap(_.cargo)
+      .fold(base)(cargo => if (cargo.resource == resource) cargo.amount else 0L)
+
+  def sugarReward: Long = reward("sugar", baseSugarReward)
+  def proteinReward: Long = reward("protein", baseProteinReward)
+  def waterReward: Long = reward("water", baseWaterReward)
+  def resinReward: Long = reward("resin", baseResinReward)
+
   def duration: Long =
-    pt.rcmartins.antidle.game.balance.ExplorationBalance.current.routes
-      .get(id)
+    tuning
       .fold(baseDuration)(_.collectionSeconds.toLong * TicksPerSecond)
 
-  def actionName: String = id match {
+  def actionName: String = ExplorationDestination.templateId(id) match {
     case "woodland-edge"  => "Collect Insects"
     case "rotten-log"     => "Collect Protein"
     case "nectar-meadow"  => "Collect Nectar"
@@ -57,33 +75,33 @@ object ExplorationDestination {
         id = "surroundings",
         name = "Surroundings",
         baseDuration = ExplorationTimeTicks,
-        sugarPerWorker = 10L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 10L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 1,
       )
 
   case object WoodlandEdge
       extends ExplorationDestination(
         id = "woodland-edge",
-        proteinReward = 10L * u,
+        baseProteinReward = 10L * u,
         name = ExplorationMap.site("woodland-edge").label,
         baseDuration = DistantExplorationTicks,
-        sugarPerWorker = 20L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 20L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 2,
       )
 
   case object RottenLog
       extends ExplorationDestination(
         id = "rotten-log",
-        proteinReward = 20L * u,
+        baseProteinReward = 20L * u,
         name = ExplorationMap.site("rotten-log").label,
         baseDuration = 60L * TicksPerSecond,
-        sugarPerWorker = 30L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 30L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
       )
 
@@ -92,11 +110,11 @@ object ExplorationDestination {
         id = "nectar-meadow",
         name = ExplorationMap.site("nectar-meadow").label,
         baseDuration = 90L * TicksPerSecond,
-        sugarPerWorker = 10L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 10L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
-        sugarReward = 300L * u,
+        baseSugarReward = 300L * u,
       )
 
   case object SeedGathering
@@ -104,12 +122,12 @@ object ExplorationDestination {
         id = "seed-gathering",
         name = "Seed Gathering",
         baseDuration = 120L * TicksPerSecond,
-        sugarPerWorker = 25L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 25L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
-        proteinReward = 10L * u,
-        requiredDiscovery = Some("seed-cache"),
+        baseProteinReward = 10L * u,
+        baseRequiredDiscovery = Some("seed-cache"),
       )
 
   case object DryClearing
@@ -117,11 +135,11 @@ object ExplorationDestination {
         id = "dry-clearing",
         name = ExplorationMap.site("dry-clearing").label,
         baseDuration = 120L * TicksPerSecond,
-        sugarPerWorker = 35L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 35L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
-        requiredDiscovery = Some("dry-trail"),
+        baseRequiredDiscovery = Some("dry-trail"),
       )
 
   case object ScavengeWater
@@ -129,12 +147,12 @@ object ExplorationDestination {
         id = "scavenge-water",
         name = "Scavenge Water",
         baseDuration = 90L * TicksPerSecond,
-        sugarPerWorker = 25L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 25L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
-        requiredDiscovery = Some("dew-plants"),
-        waterReward = 20L * u,
+        baseRequiredDiscovery = Some("dew-plants"),
+        baseWaterReward = 20L * u,
       )
 
   case object FallenPine
@@ -142,9 +160,9 @@ object ExplorationDestination {
         id = "fallen-pine",
         name = ExplorationMap.site("fallen-pine").label,
         baseDuration = 120L * TicksPerSecond,
-        sugarPerWorker = 30L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 30L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
       )
 
@@ -153,12 +171,12 @@ object ExplorationDestination {
         id = "collect-resin",
         name = "Collect Resin",
         baseDuration = 120L * TicksPerSecond,
-        sugarPerWorker = 35L,
-        minimumWorkers = 5L * u,
-        scouts = 0L,
+        baseSugarPerWorker = 35L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = 0L,
         carcassSize = 0,
-        requiredDiscovery = Some("resin-seep"),
-        resinReward = 5L * u,
+        baseRequiredDiscovery = Some("resin-seep"),
+        baseResinReward = 5L * u,
       ) {
     override def actionName: String = "Collect Resin"
   }
@@ -168,15 +186,15 @@ object ExplorationDestination {
         id = "rival-food-cache",
         name = ExplorationMap.site("rival-food-cache").label,
         baseDuration = 120L * TicksPerSecond,
-        sugarPerWorker = 30L,
-        minimumWorkers = 5L * u,
-        scouts = u,
+        baseSugarPerWorker = 30L,
+        baseMinimumWorkers = 5L * u,
+        baseScouts = u,
         carcassSize = 0,
       ) {
     override def actionName: String = "Raid Site"
   }
 
-  lazy val all: List[ExplorationDestination] = List(
+  lazy val stock: List[ExplorationDestination] = List(
     Surroundings,
     WoodlandEdge,
     RottenLog,
@@ -189,7 +207,42 @@ object ExplorationDestination {
     CollectResin
   )
 
+  def templateId(id: String): String = id.split("~", 2).last
+
+  final private class PlacedRoute(id: String, fallback: Option[ExplorationDestination])
+      extends ExplorationDestination(
+        id,
+        fallback.map(_.name).getOrElse("site"),
+        fallback.map(_.duration).getOrElse(ExplorationTimeTicks),
+        fallback.map(_.sugarPerWorker).getOrElse(0L),
+        fallback.map(_.minimumWorkers).getOrElse(5L * u),
+        fallback.map(_.scouts).getOrElse(0L),
+        fallback.map(_.carcassSize).getOrElse(0),
+        fallback.map(_.sugarReward).getOrElse(0L),
+        fallback.map(_.proteinReward).getOrElse(0L),
+        fallback.flatMap(_.requiredDiscovery),
+        fallback.map(_.waterReward).getOrElse(0L),
+        fallback.map(_.resinReward).getOrElse(0L)
+      ) {
+    override def actionName: String =
+      fallback.map(_.actionName).getOrElse(s"Collect ${ExplorationHelper.resource(this)}")
+
+  }
+
+  def all: List[ExplorationDestination] =
+    stock ++ ExplorationMap.allSites.iterator
+      .flatMap(_.routes)
+      .filter(_.contains("~"))
+      .map { id =>
+        new PlacedRoute(id, stock.find(_.id == templateId(id)))
+      }
+      .toList
+
   def forParty(party: ExplorationParty): ExplorationDestination =
-    all.find(_.id == party.destination).getOrElse(Surroundings)
+    all.find(_.id == party.destination).getOrElse {
+      if (party.destination.contains("~"))
+        new PlacedRoute(party.destination, stock.find(_.id == templateId(party.destination)))
+      else Surroundings
+    }
 
 }

@@ -55,6 +55,7 @@ object BalanceMain {
       knowledgeBudget: Long,
       sites: List[ExploreSite],
       layout: List[ExplorationBalance.Hex],
+      discoveries: Map[String, String],
       icons: Map[String, UpgradeTuning.CostIcon]
   )
 
@@ -172,7 +173,7 @@ object BalanceMain {
       ExplorationBalance.checked(candidate) match {
         case Right(definition) =>
           import pt.rcmartins.antidle.game.{ExplorationDestination, ExplorationHelper}
-          val routes = ExplorationDestination.all.map(route => route.id -> route).toMap
+          val routes = ExplorationDestination.stock.map(route => route.id -> route).toMap
           val sites = definition.hexes.map { hex =>
             val site = hex.site
             ExploreSite(
@@ -181,8 +182,17 @@ object BalanceMain {
               site.q,
               site.r,
               ExplorationBalance.editableRoutes(site).map { id =>
-                val route = routes(id)
-                ExploreRoute(id, route.actionName, ExplorationHelper.resource(route))
+                definition.routes(id).cargo match {
+                  case Some(cargo) if !routes.contains(id) =>
+                    ExploreRoute(id, s"Collect ${cargo.resource}", cargo.resource)
+                  case cargo =>
+                    val route = routes(id)
+                    ExploreRoute(
+                      id,
+                      route.actionName,
+                      cargo.fold(ExplorationHelper.resource(route))(_.resource)
+                    )
+                }
               }
             )
           }
@@ -194,6 +204,7 @@ object BalanceMain {
               ExplorationBalance.firstRingKnowledgeRequired,
               sites,
               definition.hexes,
+              pt.rcmartins.antidle.game.DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
               UpgradeTuning.costIcons
             ).toJson
           )

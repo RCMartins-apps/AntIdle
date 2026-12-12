@@ -42,10 +42,14 @@ object ExplorationMap {
       )).toList
 
   def sites: Vector[Site] =
-    ExplorationBalance.current.hexes.iterator.filterNot(_.beyondWoodland).map(_.site).toVector
+    ExplorationBalance.current.mapSites.iterator.collect {
+      case (hex, site) if !hex.beyondWoodland => site
+    }.toVector
 
   def outerSites: Vector[Site] =
-    ExplorationBalance.current.hexes.iterator.filter(_.beyondWoodland).map(_.site).toVector
+    ExplorationBalance.current.mapSites.iterator.collect {
+      case (hex, site) if hex.beyondWoodland => site
+    }.toVector
 
   def availableSites(ants: AntsData): Vector[Site] =
     if (ants.lineage.beyondWoodland) sites ++ outerSites else sites
@@ -57,9 +61,14 @@ object ExplorationMap {
   val MaxSurveyScouts: Int = 3
   // Fixed deposits, independent of seeds. Essential resources never require combat.
   def deposits: Map[String, Long] =
-    ExplorationBalance.current.routes.map { case (id, route) =>
-      id -> route.deposit
-    } +
+    allSites.iterator
+      .flatMap(_.routes)
+      .flatMap { id =>
+        ExplorationBalance.current.routes
+          .get(ExplorationDestination.templateId(id))
+          .map(route => id -> route.deposit)
+      }
+      .toMap +
       ("rival-food-cache" -> (1500L * u))
 
   def site(id: String): Site = allSites.find(_.id == id).get
@@ -87,13 +96,14 @@ object ExplorationMap {
     List(50L, 30L, 20L).drop(studies(data, id)).map(site(id).knowledge * _ / 100L).sum
 
   def remaining(data: ExplorationData, route: String): Long =
-    Math.max(
-      0L,
-      ExplorationBalance.current.routes
-        .get(route)
-        .fold(if (route == "rival-food-cache") 1500L * u else 0L)(_.deposit) -
-        data.depleted.getOrElse(route, 0L)
-    )
+    remaining(data, route, ExplorationBalance.current)
+
+  private[game] def remaining(
+      data: ExplorationData,
+      route: String,
+      catalog: ExplorationBalance.Definition
+  ): Long =
+    Math.max(0L, catalog.depositFor(route) - data.depleted.getOrElse(route, 0L))
 
   def busy(data: ExplorationData, id: String, mission: String): Boolean =
     data.explorationParties.exists(p => p.destination == id && p.mission == mission)

@@ -52,7 +52,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
         sitePicker.value = selected;
         render();
         refresh(false);
-      });
+      }, metadata);
     }
     const site = entries.find(entry => entry.id === sitePicker.value);
     const rows = fields(site, metadata).map(field => {
@@ -120,7 +120,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
       const after = reviewAmount(read(catalog, field), scale(field));
       return before === after ? [] : [{...field, before, after, icon: metadata.icons[field.icon]}];
     });
-    return [...(structure?.changes(saved, catalog) ?? []), ...numeric];
+    return [...(structure?.changes(saved, catalog, metadata) ?? []), ...numeric];
   }
 
   async function saveCatalog() {
