@@ -35,6 +35,24 @@
     "maxLifeMinutes": 120
   },
   "daughter-queen": {
-    "adultSugarPerSecond": 2000
+    "adultSugarPerSecond": 2000,
+    "royal": {
+      "nurses": 5,
+      "egg": 1500,
+      "larva": 12000,
+      "pupa": 1500,
+      "startSugar": 5000000,
+      "startProtein": 500000,
+      "startWater": 200000,
+      "eggSugar": 0,
+      "eggProtein": 0,
+      "eggWater": 20,
+      "larvaSugar": 1000,
+      "larvaProtein": 100,
+      "larvaWater": 20,
+      "pupaSugar": 0,
+      "pupaProtein": 0,
+      "pupaWater": 20
+    }
   }
 }

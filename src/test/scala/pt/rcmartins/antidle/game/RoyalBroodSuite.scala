@@ -378,4 +378,44 @@ class RoyalBroodSuite extends FunSuite {
     assertEquals(PopulationAging.starveOne(worker).workers, 0L)
   }
 
+  test("royal catalog rejects stalled stages and invalid costs, and retains care targets") {
+    import balance.PopulationBalance
+    import zio.json._
+    val catalog = PopulationBalance.current
+    val queen = catalog("daughter-queen")
+    def check(r: PopulationBalance.Royal) = PopulationBalance.checked(
+      catalog.updated("daughter-queen", queen.copy(royal = Some(r))).toJson
+    )
+    val changed = PopulationBalance.royal.copy(larva = 1234, larvaWater = 40)
+    assertEquals(check(changed).toOption.get("daughter-queen").royal, Some(changed))
+    assert(check(changed.copy(nurses = 0)).isLeft)
+    assert(check(changed.copy(egg = 0)).isLeft)
+    assert(check(changed.copy(pupaSugar = -1)).isLeft)
+  }
+
+  test("edited royal costs and stage durations match the Workshop and keep earned care") {
+    import balance.PopulationBalance
+    val catalog = PopulationBalance.current
+    val changed = PopulationBalance.royal.copy(larva = 6000, larvaWater = 40)
+    val queen = catalog("daughter-queen").copy(royal = Some(changed))
+    val previous = AllDataForSave.fromAllData(rearing(1600))
+    PopulationBalance.withScenario(catalog.updated("daughter-queen", queen).toJson) {
+      assertEquals(previous.toAllData.ants.royalBrood.get.careUnits, 1600L)
+      val initial = colony
+      val started = start(initial)
+      val ticks = 360 * TicksPerSecond
+      assertEquals(remainingTicks(RoyalBrood(), 5L), ticks.toLong)
+      val last = (1 until ticks).foldLeft(started)((data, _) => tick(data))
+      assert(last.ants.royalBrood.nonEmpty)
+      val done = tick(last)
+      assertEquals(done.ants.daughterQueens, u)
+      assertEquals(initial.basicResources.sugar.amount - done.basicResources.sugar.amount, 1100 * u)
+      assertEquals(
+        initial.basicResources.protein.amount - done.basicResources.protein.amount,
+        110 * u
+      )
+      assertEquals(initial.basicResources.water.amount - done.basicResources.water.amount, 50 * u)
+    }
+  }
+
 }

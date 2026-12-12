@@ -5,6 +5,48 @@ import zio.json._
 
 object PopulationBalance {
   @jsonNoExtraFields
+  case class Royal(
+      nurses: Long = 5L,
+      egg: Long = 1500L,
+      larva: Long = 12000L,
+      pupa: Long = 1500L,
+      startSugar: Long = 5000000L,
+      startProtein: Long = 500000L,
+      startWater: Long = 200000L,
+      eggSugar: Long = 0L,
+      eggProtein: Long = 0L,
+      eggWater: Long = 20L,
+      larvaSugar: Long = 1000L,
+      larvaProtein: Long = 100L,
+      larvaWater: Long = 20L,
+      pupaSugar: Long = 0L,
+      pupaProtein: Long = 0L,
+      pupaWater: Long = 20L
+  ) {
+    def valid: Boolean = nurses >= 1 && nurses <= 100 && List(egg, larva, pupa).forall(x =>
+      x >= 1 && x <= 86400L * TicksPerSecond
+    ) &&
+      List(
+        startSugar,
+        startProtein,
+        startWater,
+        eggSugar,
+        eggProtein,
+        eggWater,
+        larvaSugar,
+        larvaProtein,
+        larvaWater,
+        pupaSugar,
+        pupaProtein,
+        pupaWater
+      ).forall(x => x >= 0 && x <= 10000L * u)
+
+  }
+
+  object Royal { implicit val codec: JsonCodec[Royal] = DeriveJsonCodec.gen[Royal] }
+  def royal: Royal = adult("daughter-queen").royal.getOrElse(Royal())
+
+  @jsonNoExtraFields
   case class Caste(
       adultSugarPerSecond: Long,
       eggCare: Option[Long] = None,
@@ -13,7 +55,8 @@ object PopulationBalance {
       larvalSugar: Option[Long] = None,
       larvalProtein: Option[Long] = None,
       minLifeMinutes: Option[Int] = None,
-      maxLifeMinutes: Option[Int] = None
+      maxLifeMinutes: Option[Int] = None,
+      royal: Option[Royal] = None
   ) {
     def development: Development =
       Development(eggCare.get, larvaCare.get, pupaCare.get, larvalSugar.get, larvalProtein.get)
@@ -66,7 +109,9 @@ object PopulationBalance {
               case _            => false
             }
             Option.when(
-              !validDevelopment || !validLife || caste.adultSugarPerSecond < 0L ||
+              caste.royal.exists(r =>
+                id != "daughter-queen" || !r.valid
+              ) || !validDevelopment || !validLife || caste.adultSugarPerSecond < 0L ||
                 caste.adultSugarPerSecond > 100L * u || caste.adultSugarPerSecond % TicksPerSecond != 0L
             )(
               s"$id: Invalid care, feeding, upkeep or lifespan settings."
@@ -91,6 +136,12 @@ object PopulationBalance {
 
   def adult(kind: String): Caste =
     current(if (kind == "emergency-small") "small" else kind)
+
+  private[game] def withScenario[A](json: String)(run: => A): A = {
+    useScenarioCatalog(json)
+    try run
+    finally scenario = None
+  }
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "A population scenario catalog is already active")

@@ -5,18 +5,22 @@ import pt.rcmartins.antidle.game.Constants._
 import pt.rcmartins.antidle.model._
 
 object RoyalBroodProgression {
-  val MaxNurses: Long = 5L
-  val TotalCare: Long = MaxNurses * 600L * TicksPerSecond
-  val EggCare: Long = TotalCare / 10L
-  val LarvaEnd: Long = TotalCare - EggCare
-  val startCost: ActionCost = ActionCost(sugar = 500 * u, protein = 50 * u, water = 20 * u)
-  val larvaUnitCost: ActionCost = ActionCost(
-    sugar = 5000L / TicksPerSecond,
-    protein = 500L / TicksPerSecond,
-    water = 100L / TicksPerSecond
-  )
+  private def rules = balance.PopulationBalance.royal
+  def MaxNurses: Long = rules.nurses
+  def EggCare: Long = rules.egg
+  def LarvaEnd: Long = EggCare + rules.larva
+  def TotalCare: Long = LarvaEnd + rules.pupa
+  def startCost: ActionCost =
+    ActionCost(sugar = rules.startSugar, protein = rules.startProtein, water = rules.startWater)
 
-  val tendingUnitCost: ActionCost = ActionCost(water = 100L / TicksPerSecond)
+  def tendingUnitCost: ActionCost =
+    ActionCost(sugar = rules.eggSugar, protein = rules.eggProtein, water = rules.eggWater)
+
+  def larvaUnitCost: ActionCost =
+    ActionCost(sugar = rules.larvaSugar, protein = rules.larvaProtein, water = rules.larvaWater)
+
+  def pupaUnitCost: ActionCost =
+    ActionCost(sugar = rules.pupaSugar, protein = rules.pupaProtein, water = rules.pupaWater)
 
   def capacity(nest: NestAttributes): Long = nest.royalBroodSlots.toLong * MaxNurses * u
   def nurses(ants: AntsData, nest: NestAttributes): Long =
@@ -36,7 +40,9 @@ object RoyalBroodProgression {
     else TotalCare
 
   def unitCost(brood: RoyalBrood): ActionCost =
-    if (brood.careUnits >= EggCare && brood.careUnits < LarvaEnd) larvaUnitCost else tendingUnitCost
+    if (brood.careUnits < EggCare) tendingUnitCost
+    else if (brood.careUnits < LarvaEnd) larvaUnitCost
+    else pupaUnitCost
 
   def scaledCost(cost: ActionCost, units: Long): ActionCost =
     ActionCost(
@@ -45,10 +51,13 @@ object RoyalBroodProgression {
       water = cost.water * units
     )
 
-  val rearingCost: ActionCost = ActionCost(
-    sugar = larvaUnitCost.sugar * (LarvaEnd - EggCare),
-    protein = larvaUnitCost.protein * (LarvaEnd - EggCare),
-    water = tendingUnitCost.water * TotalCare
+  def rearingCost: ActionCost = ActionCost(
+    sugar =
+      tendingUnitCost.sugar * rules.egg + larvaUnitCost.sugar * rules.larva + pupaUnitCost.sugar * rules.pupa,
+    protein =
+      tendingUnitCost.protein * rules.egg + larvaUnitCost.protein * rules.larva + pupaUnitCost.protein * rules.pupa,
+    water =
+      tendingUnitCost.water * rules.egg + larvaUnitCost.water * rules.larva + pupaUnitCost.water * rules.pupa
   )
 
   case class Care(units: Long = 0L, cost: ActionCost = ActionCost.empty)
