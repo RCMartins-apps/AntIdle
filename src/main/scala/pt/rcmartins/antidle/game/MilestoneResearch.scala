@@ -5,7 +5,6 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType._
 
 /** Current-colony achievements open paid research; they are not inherited Understandings. */
 object MilestoneResearch {
-  val ScoutDurationPercent: Long = 80L
   val NurseCarePercent: Long = 150L
   val LayingIntervalPercent: Long = 80L
   def standardWorkers(stats: StatisticsData): Int =

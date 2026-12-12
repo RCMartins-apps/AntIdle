@@ -100,6 +100,20 @@ object UpgradeBonus {
     def description: String = s"+$percent% laying speed per added level"
   }
 
+  @jsonHint("scoutDurationReduction")
+  case class ScoutDurationReduction(percent: Int) extends UpgradeBonus {
+    def description: String =
+      s"−$percent% scout reveal and search time on new departures. Total research reduction caps at 90%."
+
+  }
+
+  @jsonHint("trailEfficiency")
+  case class TrailEfficiency(points: Int) extends UpgradeBonus {
+    def description: String =
+      s"+$points percentage points to collection trail yield and supply use, up to 100% of the manual haul rate."
+
+  }
+
   implicit val jsonCodec: JsonCodec[UpgradeBonus] = DeriveJsonCodec.gen[UpgradeBonus]
 }
 
@@ -181,6 +195,30 @@ object UpgradeBalance {
     ownedBonuses(upgrades, catalog).collect { case UpgradeBonus.SlotCapacity(`slot`, count) =>
       count
     }.sum
+
+  def scoutDurationPercent(upgrades: UpgradesData): Long =
+    scoutDurationPercent(upgrades, definitions)
+
+  private[balance] def scoutDurationPercent(
+      upgrades: UpgradesData,
+      catalog: Map[UpgradeType, UpgradeDefinition]
+  ): Long =
+    100L - ownedBonuses(upgrades, catalog)
+      .collect { case UpgradeBonus.ScoutDurationReduction(percent) => percent.toLong }
+      .sum
+      .min(90L)
+
+  def trailEfficiency(upgrades: UpgradesData, base: Long): Long =
+    trailEfficiency(upgrades, base, definitions)
+
+  private[balance] def trailEfficiency(
+      upgrades: UpgradesData,
+      base: Long,
+      catalog: Map[UpgradeType, UpgradeDefinition]
+  ): Long =
+    (base + ownedBonuses(upgrades, catalog).collect { case UpgradeBonus.TrailEfficiency(points) =>
+      points.toLong
+    }.sum).min(100L)
 
   def production(amount: Long, source: String, upgrades: UpgradesData): Long =
     production(amount, source, upgrades, definitions)

@@ -117,12 +117,15 @@ object ChamberPricing {
     )
   )
 
-  private def bonusValue(bonus: UpgradeBonus): (String, String, Long) = bonus match {
-    case UpgradeBonus.StorageCapacity(resource, amount) => ("storageCapacity", resource, amount)
-    case UpgradeBonus.SlotCapacity(slot, count)         => ("slotCapacity", slot, count.toLong)
-    case UpgradeBonus.LayingSpeedPercent(percent) => ("layingSpeedPercent", "", percent.toLong)
+  private def bonusValue(bonus: UpgradeBonus): Option[(String, String, Long)] = bonus match {
+    case UpgradeBonus.StorageCapacity(resource, amount) =>
+      Some(("storageCapacity", resource, amount))
+    case UpgradeBonus.SlotCapacity(slot, count) => Some(("slotCapacity", slot, count.toLong))
+    case UpgradeBonus.LayingSpeedPercent(percent) =>
+      Some(("layingSpeedPercent", "", percent.toLong))
     case UpgradeBonus.ProductionPercent(source, percent) =>
-      ("productionPercent", source, percent.toLong)
+      Some(("productionPercent", source, percent.toLong))
+    case _: UpgradeBonus.ScoutDurationReduction | _: UpgradeBonus.TrailEfficiency => None
   }
 
   @jsonNoExtraFields
@@ -143,14 +146,15 @@ object ChamberPricing {
           .sortBy(_._1)
           .iterator
           .flatMap { case (chamber, definition) =>
-            val bonuses = definition.bonuses.map(bonusValue)
+            val bonuses = definition.bonuses.flatMap(bonusValue)
             val targets = bonuses.map { case (kind, target, _) => (kind, target) }
-            val invalidBonus = targets.distinct.size != bonuses.size ||
-              bonuses.exists { case (kind, target, value) =>
-                !bonusFields.exists(field =>
-                  field.kind == kind && field.target == target && value >= 0L && value <= field.max
-                )
-              }
+            val invalidBonus =
+              bonuses.size != definition.bonuses.size || targets.distinct.size != bonuses.size ||
+                bonuses.exists { case (kind, target, value) =>
+                  !bonusFields.exists(field =>
+                    field.kind == kind && field.target == target && value >= 0L && value <= field.max
+                  )
+                }
             if (invalidBonus)
               Iterator(
                 CatalogProblem(

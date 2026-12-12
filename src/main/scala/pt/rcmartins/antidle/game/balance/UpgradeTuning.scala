@@ -106,6 +106,16 @@ object UpgradeTuning {
         ),
         BonusField("count", "Slots added", Json.Num(1), min = 1, max = 100)
       )
+    ),
+    BonusKind(
+      "scoutDurationReduction",
+      "Scout travel time reduction",
+      List(BonusField("percent", "Reduction (%)", Json.Num(10), min = 1, max = 90))
+    ),
+    BonusKind(
+      "trailEfficiency",
+      "Collection trail efficiency",
+      List(BonusField("points", "Added percentage points", Json.Num(15), min = 1, max = 40))
     )
   )
 
