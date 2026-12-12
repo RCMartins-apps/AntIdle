@@ -1716,6 +1716,16 @@ object MainForm {
     val selected = Var(Set.empty[String])
     val acknowledged = Var(false)
     val drySeason = Var(false)
+    val submitting = Var(false)
+    val rejection = Var(Option.empty[String])
+    val readiness = snapshotSignal.map(Prestige.foundingBlocker).distinct
+    val reviewBlocker = snapshotSignal
+      .combineWith(selected.signal, drySeason.signal)
+      .map { case (data, choices, challenge) =>
+        Prestige.reviewBlocker(data, choices.toSeq, challenge)
+      }
+      .distinct
+    val reviewReady = reviewBlocker.map(_.isEmpty).distinct
     val planned = snapshotSignal.combineWith(selected.signal, drySeason.signal).map {
       case (data, choices, challenge) => Prestige.plan(data, choices.toSeq, challenge)
     }
@@ -1731,6 +1741,7 @@ object MainForm {
     def advance(next: Int): Unit = {
       focusNextHeading = true
       acknowledged.set(false)
+      rejection.set(None)
       step.set(next)
     }
     def stepHeading(text: String) = h5(
@@ -1878,27 +1889,31 @@ object MainForm {
       }
     )
     def challengeChoice = div(
-      child.maybe <-- challengeAvailable.map(available =>
-        Option.when(available)(
-          div(
-            className := "dry-season-choice border rounded p-2 my-2",
-            label(
-              className := "d-flex align-items-center gap-2",
-              minHeight.px := 44,
-              input(
-                typ := "checkbox",
-                className := "form-check-input",
-                checked <-- drySeason.signal,
-                onChange.mapToChecked --> (enabled => {
-                  drySeason.set(enabled); acknowledged.set(false)
-                })
-              ),
-              b("Found in the Dry Season")
+      child.maybe <-- ifUnlockedOpt(
+        challengeAvailable
+          .combineWith(drySeason.signal)
+          .map { case (available, selected) =>
+            available || selected
+          }
+          .distinct
+      )(
+        div(
+          className := "dry-season-choice border rounded p-2 my-2",
+          label(
+            className := "d-flex align-items-center gap-2",
+            minHeight.px := 44,
+            input(
+              typ := "checkbox",
+              className := "form-check-input",
+              checked <-- drySeason.signal,
+              disabled <-- submitting.signal,
+              onChange.mapToChecked --> drySeason.writer
             ),
-            div(className := "small", DrySeasonChallenge.description)
-          )
+            b("Found in the Dry Season")
+          ),
+          div(className := "small", DrySeasonChallenge.description)
         )
-      ),
+      )
     )
     def challengeStatus = div(
       child.maybe <-- snapshotSignal
@@ -2030,6 +2045,11 @@ object MainForm {
     )
     div(
       className := "col-12 lineage-section",
+      reviewBlocker.changes --> (_ => acknowledged.set(false)),
+      selected.signal.combineWith(drySeason.signal).changes --> (_ => {
+        acknowledged.set(false)
+        rejection.set(None)
+      }),
       infoHeading(
         "Queen's lineage",
         div(
@@ -2122,17 +2142,47 @@ object MainForm {
             className := "founding-step",
             dataAttr("step") := "rewards",
             stepHeading("1. Founding rewards"),
-            rewardRows,
-            div(
-              className := "small",
-              "Keep: DNA, Understandings, lifetime statistics, milestones, settings and stored time."
+            child.maybe <-- readiness.map(
+              _.map(reason =>
+                div(
+                  className := "small",
+                  p(className := "mb-2", reason),
+                  child.maybe <-- ifUnlockedOpt(
+                    antsSignal
+                      .combineWith(nestSignal)
+                      .map { case (ants, nest) =>
+                        ants.daughterQueens < u && (ants.royalBrood.nonEmpty || nest.royalBroodSlots > 0)
+                      }
+                      .distinct
+                  )(
+                    buttonFor("View Royal Brood") {
+                      Option(document.getElementById("nest-tab"))
+                        .collect { case tab: HTMLAnchorElement => tab }
+                        .foreach(_.click())
+                      window.requestAnimationFrame { _ =>
+                        Option(document.querySelector(".nest-royal-nursery"))
+                          .foreach(_.scrollIntoView())
+                      }
+                    }
+                  )
+                )
+              )
             ),
-            div(
-              className := "small",
-              "Reset: resources, population, brood, chambers, colony research, exploration, discoveries, trails, queues and assignments."
-            ),
-            resetRows,
-            buttonFor("Choose Understandings")(advance(1))
+            child.maybe <-- ifUnlockedOpt(readiness.map(_.isEmpty).distinct)(
+              div(
+                rewardRows,
+                div(
+                  className := "small",
+                  "Keep: DNA, Understandings, lifetime statistics, milestones, settings and stored time."
+                ),
+                div(
+                  className := "small",
+                  "Reset: resources, population, brood, chambers, colony research, exploration, discoveries, trails, queues and assignments."
+                ),
+                resetRows,
+                buttonFor("Choose Understandings")(advance(1))
+              )
+            )
           )
         case 1 =>
           div(
@@ -2143,10 +2193,17 @@ object MainForm {
             choices,
             div(
               className := "text-danger small",
-              child.text <-- planned.map(p =>
-                if (p.isEmpty) "Not enough DNA for this selection." else ""
-              )
+              role := "status",
+              child.text <-- reviewBlocker.map(_.getOrElse(""))
             ),
+            child.maybe <-- ifUnlockedOpt(
+              drySeason.signal
+                .combineWith(challengeAvailable)
+                .map { case (selected, available) =>
+                  selected && !available
+                }
+                .distinct
+            )(buttonFor("Clear Dry Season choice")(drySeason.set(false))),
             div(
               className := "d-flex flex-wrap gap-2 mt-2",
               buttonFor("Back to rewards")(advance(0)),
@@ -2155,7 +2212,7 @@ object MainForm {
                 className := "btn btn-primary",
                 minHeight.px := 44,
                 "Review founding",
-                disabled <-- planned.map(_.isEmpty),
+                disabled <-- reviewReady.map(!_),
                 onClick --> (_ => advance(2))
               )
             )
@@ -2183,41 +2240,69 @@ object MainForm {
               className := "alert alert-warning small mt-2",
               "This replaces the current colony. Begin with the founding queen and no workers."
             ),
-            label(
-              className := "d-flex align-items-center gap-2 my-2",
-              minHeight.px := 44,
-              input(
-                typ := "checkbox",
-                className := "form-check-input",
-                aria.label := "Confirm colony reset",
-                checked <-- acknowledged.signal,
-                onChange.mapToChecked --> acknowledged.writer
-              ),
-              "I understand that this colony will reset."
-            ),
             div(
-              className := "d-flex flex-wrap gap-2",
-              buttonFor("Back to Understandings")(advance(1)),
-              button(
-                className := "btn btn-primary",
-                typ := "button",
+              className := "text-danger small",
+              role := "status",
+              child.text <-- reviewBlocker.combineWith(rejection.signal).map {
+                case (blocked, error) => error.orElse(blocked).getOrElse("")
+              }
+            ),
+            child.maybe <-- ifUnlockedOpt(reviewReady)(
+              label(
+                className := "d-flex align-items-center gap-2 my-2",
                 minHeight.px := 44,
-                "Found daughter colony",
-                disabled <-- snapshotSignal.combineWith(planned, acknowledged.signal).map {
-                  case (data, plan, yes) => !yes || plan.isEmpty || !Prestige.canFound(data)
-                },
-                onClick --> (_ => {
-                  if (acknowledged.now()) {
-                    Actions.foundDaughterColony(selected.now().toSeq, drySeason.now());
-                    selected.set(Set.empty); drySeason.set(false); advance(0)
-                  }
-                })
+                input(
+                  typ := "checkbox",
+                  className := "form-check-input",
+                  aria.label := "Confirm colony reset",
+                  checked <-- acknowledged.signal,
+                  disabled <-- submitting.signal,
+                  onChange.mapToChecked --> acknowledged.writer
+                ),
+                "I understand that this colony will reset."
               )
             ),
             div(
-              className := "text-danger small mt-2",
-              child.text <-- antsSignal.map(a =>
-                if (a.daughterQueens < u) "Requires 1 ready daughter queen." else ""
+              className := "d-flex flex-wrap gap-2",
+              button(
+                typ := "button",
+                className := "btn btn-outline-primary",
+                minHeight.px := 44,
+                "Back to Understandings",
+                disabled <-- submitting.signal,
+                onClick --> (_ => advance(1))
+              ),
+              child.maybe <-- ifUnlockedOpt(reviewReady)(
+                button(
+                  className := "btn btn-primary",
+                  typ := "button",
+                  minHeight.px := 44,
+                  "Found daughter colony",
+                  disabled <-- acknowledged.signal.combineWith(submitting.signal).map {
+                    case (yes, busy) => !yes || busy
+                  },
+                  onClick --> (_ => {
+                    if (acknowledged.now() && !submitting.now()) {
+                      submitting.set(true)
+                      rejection.set(None)
+                      Actions.foundDaughterColony(
+                        selected.now().toSeq,
+                        drySeason.now(),
+                        result => {
+                          submitting.set(false)
+                          acknowledged.set(false)
+                          result match {
+                            case Left(reason) => rejection.set(Some(reason))
+                            case Right(_) =>
+                              selected.set(Set.empty)
+                              drySeason.set(false)
+                              advance(0)
+                          }
+                        }
+                      )
+                    }
+                  })
+                )
               )
             )
           )

@@ -93,8 +93,31 @@ object Prestige {
 
   val DnaReward: Long = 1L
   def sugarBonus(lineage: Lineage): Long = Math.max(0, lineage.foundings).toLong * 10L
-  def canFound(data: AllData): Boolean = data.ants.daughterQueens >= u &&
-    data.ants.lineage.foundings < Int.MaxValue && data.ants.lineage.dna <= Long.MaxValue - DnaReward
+  def foundingBlocker(data: AllData): Option[String] = {
+    val ants = data.ants
+    if (ants.daughterQueens < u)
+      Some(
+        if (ants.royalBrood.nonEmpty) "Daughter queen still developing."
+        else "Raise a daughter queen first."
+      )
+    else if (ants.lineage.foundings == Int.MaxValue)
+      Some("The lineage has reached its generation limit.")
+    else if (ants.lineage.dna > Long.MaxValue - DnaReward)
+      Some("Spend DNA before founding to make room for the reward.")
+    else None
+  }
+
+  def canFound(data: AllData): Boolean = foundingBlocker(data).isEmpty
+
+  def reviewBlocker(data: AllData, selected: Seq[String], drySeason: Boolean): Option[String] =
+    foundingBlocker(data).orElse(
+      if (drySeason && !DrySeasonChallenge.canEnter(data.ants.lineage))
+        Some("Dry Season is unavailable for this founding. Clear the challenge choice to continue.")
+      else
+        Option.when(plan(data, selected, drySeason).isEmpty)(
+          "The selected Understandings are unavailable or cost more DNA than you have. Review your selections."
+        )
+    )
 
   def plan(data: AllData, selected: Seq[String], drySeason: Boolean = false): Option[Lineage] = {
     val old = data.ants.lineage
