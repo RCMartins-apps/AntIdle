@@ -169,4 +169,20 @@ class ColonyMilestonesSuite extends FunSuite {
     assertEquals(ColonyMilestones.bonus(loaded.statistics), 8)
   }
 
+  test("edited tiers use lifetime totals after founding and reject invalid IDs or thresholds") {
+    import balance.ColonyBase
+    val current = ColonyBase.current
+    val tiers = current.milestones("workers")
+    def edited(first: ColonyBase.Tier) =
+      current.copy(milestones = current.milestones.updated("workers", first :: tiers.tail))
+    val draft = edited(tiers.head.copy(target = 12, sugarPercent = 5))
+    assert(ColonyBase.checked(draft.toJson).isRight)
+    assert(ColonyBase.checked(edited(tiers(1)).toJson).isLeft)
+    assert(ColonyBase.checked(edited(tiers.head.copy(target = 25)).toJson).isLeft)
+    val lifetime = StatisticsData(workersMatured = StatInt(12, 12))
+    val inherited = StatisticsData.newColony(lifetime)
+    assertEquals(draft.goals.find(_.id == "workers").get.next(inherited), Some(25L))
+    assertEquals(ColonyMilestones.ratio(inherited, draft), BigInt(105) -> BigInt(100))
+  }
+
 }

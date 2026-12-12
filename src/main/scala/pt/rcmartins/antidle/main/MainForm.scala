@@ -552,7 +552,7 @@ object MainForm {
         s" Sugar production ×${ColonyMilestones.multiplier(s)}"
       )
     ),
-    div(className := "small text-body-secondary mb-3", "×1.01 per milestone · permanent"),
+    div(className := "small text-body-secondary mb-3", "Permanent sugar multipliers"),
     ColonyMilestones.goals.map { goal =>
       val icon = goal.id match {
         case "sugar"                  => ResourceIcons.Sugar
@@ -620,7 +620,10 @@ object MainForm {
                 )
                 .distinct,
               child.text <-- statisticsData.signal
-                .map(s => if (goal.progress(s) >= target) "✓ ×1.01" else "×1.01")
+                .map(s =>
+                  (if (goal.progress(s) >= target) "✓ " else "") + ColonyMilestones
+                    .reward(goal, target)
+                )
                 .distinct
             )
           )
