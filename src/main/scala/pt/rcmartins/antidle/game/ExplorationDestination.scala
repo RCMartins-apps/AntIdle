@@ -22,10 +22,13 @@ sealed abstract class ExplorationDestination(
   def minimumWorkers: Long = tuning.flatMap(_.minimumWorkers).fold(baseMinimumWorkers)(_.toLong * u)
   def scouts: Long = tuning.flatMap(_.minimumScouts).fold(baseScouts)(_.toLong * u)
   def sugarPerWorker: Long = tuning.flatMap(_.sugarPerWorker).getOrElse(baseSugarPerWorker)
-  def requiredDiscovery: Option[String] = tuning.flatMap(_.requiredDiscovery).orElse(baseRequiredDiscovery)
+  def requiredDiscovery: Option[String] =
+    tuning.flatMap(_.requiredDiscovery).orElse(baseRequiredDiscovery)
 
   private def reward(resource: String, base: Long): Long =
-    tuning.flatMap(_.cargo).fold(base)(cargo => if (cargo.resource == resource) cargo.amount else 0L)
+    tuning
+      .flatMap(_.cargo)
+      .fold(base)(cargo => if (cargo.resource == resource) cargo.amount else 0L)
 
   def sugarReward: Long = reward("sugar", baseSugarReward)
   def proteinReward: Long = reward("protein", baseProteinReward)
