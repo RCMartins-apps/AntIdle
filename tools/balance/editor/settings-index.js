@@ -67,7 +67,7 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
     keywords: Object.keys(current.cost).map(label).join(' '),
   }));
   const sites = explore.sites.flatMap(site => {
-    const title = `Ring ${site.ring} · (${site.q}, ${site.r})`;
+    const title = `(${site.q}, ${site.r})`;
     const setting = (id, field, name) => ({
       title: title + ' · ' + name,
       url: link('/explore', {site: site.id, field: id + '-' + field}),

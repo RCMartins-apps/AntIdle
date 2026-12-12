@@ -4,6 +4,8 @@ Save version 7 replaces the XP expedition prototype. Older saves are deliberatel
 rejected, as approved for this redesign. The map restarts on founding; inherited
 Understandings persist, and current-colony resource visibility resets.
 
+Identify revealed hexes by axial coordinates `(q, r)` in the game and Workshop. Search missions use the site ID, while hauls use the attached route to locate the hex. Stable IDs remain internal so changing the layout preserves saves.
+
 ## What scouts do
 
 - **Explore Surroundings:** reveal one of six neighboring hexagons, in fixed order.
@@ -31,12 +33,12 @@ No terrain or essential reward is rolled randomly. The reveal order is fixed:
 
 | Site | Knowledge | Opportunity |
 | --- | ---: | --- |
-| Ring 1 · (0, -1) | 800 | One guaranteed carcass from first study; finite insects; aphid discovery and relocation |
-| Ring 1 · (1, -1) | 1,000 | Finite nectar and seeds; automated trails |
-| Ring 1 · (1, 0) | 1,100 | Finite insects; Dry Trail discovery |
-| Ring 1 · (0, 1) | 1,200 | Water deposit; dew collection, repletes and outpost progression |
-| Ring 1 · (-1, 1) | 1,400 | Finite resin; royal-nursery progression |
-| Ring 1 · (-1, 0) | 1,500 | Safe scouting from a distance; optional dangerous raids and territory |
+| (0, -1) | 800 | One guaranteed carcass from first study; finite insects; aphid discovery and relocation |
+| (1, -1) | 1,000 | Finite nectar and seeds; automated trails |
+| (1, 0) | 1,100 | Finite insects; Dry Trail discovery |
+| (0, 1) | 1,200 | Water deposit; dew collection, repletes and outpost progression |
+| (-1, 1) | 1,400 | Finite resin; royal-nursery progression |
+| (-1, 0) | 1,500 | Safe scouting from a distance; optional dangerous raids and territory |
 
 All 7,000 Knowledge is available through safe scout studies. It exceeds **all**
 current upgrade, supplies, establishment and both outpost-extension Knowledge
@@ -69,7 +71,7 @@ and workers collecting them share expedition slots. The fourth reveal opens a
 second slot; Expedition Coordination adds a third when purchased.
 
 Sugar collectors, scraps gatherers, aphids and outpost workers remain renewable
-colony jobs. Three studies at Ring 1 · (0, 1) open **Dew Gatherers**: up to five standard
+colony jobs. Three studies at (0, 1) open **Dew Gatherers**: up to five standard
 workers gathering 0.15 water/s each. Their normal sugar upkeep and opportunity cost
 remain. This prevents exhausted water deposits from permanently blocking ongoing
 outpost/royal maintenance. Shared Paths automates gathering from those same finite
@@ -106,7 +108,7 @@ outer sites, distance-three range and procedural generation remain future work.
 
 The map uses inline SVG terrain symbols with short labels and distinct terrain
 colors. Unrevealed sites show only fog; selected and exhausted states retain
-explicit accessible labels and visible indicators. Ring coordinates, finite rewards,
+explicit accessible labels and visible indicators. Coordinates, finite rewards,
 costs and missions remain in the selected-site card. All seven hexagons remain
 native keyboard-accessible buttons. This presentation changes no deposits,
 Knowledge, unlock requirements, scout roles or save data.
@@ -173,7 +175,7 @@ Base per-worker rates before supplies upgrades (resource/s):
 | Route | Manual output | Trail output | Trail sugar supplies |
 | --- | ---: | ---: | ---: |
 | Woodland insects | 0.08889 protein | 0.05333 protein | 0.26667 |
-| Ring 1 · (1, 0) | 0.13333 protein | 0.08000 protein | 0.30000 |
+| (1, 0) | 0.13333 protein | 0.08000 protein | 0.30000 |
 | Nectar | 1.33333 sugar | 0.80000 sugar | 0.06667 |
 | Seeds | 0.03333 protein | 0.02000 protein | 0.12500 |
 | Water | 0.08889 water | 0.05333 water | 0.16667 |

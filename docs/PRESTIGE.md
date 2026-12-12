@@ -45,9 +45,9 @@ finite, paid in the same 50% / 30% / 20% sequence. Three studies reveal research
 
 | Site | Knowledge | Research | Cost | Effect |
 | --- | ---: | --- | --- | --- |
-| Ring 2 · (0, -2) | 800 | Aphid Shelters | 2,000 sugar, 200 Knowledge, 20 resin | 10 → 20 aphid places per chamber level |
-| Ring 2 · (1, -2) | 900 | Trail Logistics | 3,000 sugar, 300 Knowledge | 60% → 75% of equivalent manual haul rate |
-| Ring 2 · (-1, -1) | 1,000 | Coordinated Expeditions | 4,000 sugar, 400 Knowledge | +1 expedition slot |
+| (0, -2) | 800 | Aphid Shelters | 2,000 sugar, 200 Knowledge, 20 resin | 10 → 20 aphid places per chamber level |
+| (1, -2) | 900 | Trail Logistics | 3,000 sugar, 300 Knowledge | 60% → 75% of equivalent manual haul rate |
+| (-1, -1) | 1,000 | Coordinated Expeditions | 4,000 sugar, 400 Knowledge | +1 expedition slot |
 
 Aphid Shelters creates housing, not animals; relocation and one tender per ten
 aphids still apply, with unchanged per-tender rates. Trail Logistics scales

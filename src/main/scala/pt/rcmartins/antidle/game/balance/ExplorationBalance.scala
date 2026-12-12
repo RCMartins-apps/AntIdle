@@ -99,6 +99,9 @@ object ExplorationBalance {
       })
     }
 
+    def siteForRoute(id: String): Option[ExplorationMap.Site] =
+      mapSites.collectFirst { case (_, site) if site.routes.contains(id) => site }
+
     def depositFor(destination: String): Long =
       routes
         .get(pt.rcmartins.antidle.game.ExplorationDestination.templateId(destination))
@@ -142,7 +145,7 @@ object ExplorationBalance {
       else if (layout.exists(hex => hex.routes.distinct.size != hex.routes.size))
         Left("A collection route can appear only once on the same hex.")
       else if (routes.count(_ == "rival-food-cache") != 1)
-        Left("The rival food cache must occur on exactly one hex.")
+        Left("The raid route must occur on exactly one hex.")
       else if (
         !stockRoutes.subsetOf(routes.toSet) || !routes
           .filterNot(_ == "rival-food-cache")

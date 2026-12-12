@@ -9,7 +9,7 @@ object ExplorationMap {
   case class Site(id: String, routes: List[String], q: Int, r: Int) {
     def knowledge: Long = ExplorationBalance.current.sites(id).knowledge
     def distance: Int = Math.max(Math.abs(q), Math.max(Math.abs(r), Math.abs(q + r)))
-    def label: String = s"Ring ${distance} · ($q, $r)"
+    def label: String = s"($q, $r)"
     def x: Int = 50 + 27 * q
     def y: Int = 50 + 16 * q + 32 * r
   }
@@ -72,7 +72,7 @@ object ExplorationMap {
       ("rival-food-cache" -> (1500L * u))
 
   def site(id: String): Site = allSites.find(_.id == id).get
-  def siteForRoute(id: String): Option[Site] = allSites.find(_.routes.contains(id))
+  def siteForRoute(id: String): Option[Site] = ExplorationBalance.current.siteForRoute(id)
   private def revealedIds(data: ExplorationData): Set[String] =
     data.revealedHexIds.getOrElse(stockLayout.take(data.revealedSites).map(_.id).toSet)
 

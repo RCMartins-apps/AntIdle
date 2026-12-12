@@ -1,7 +1,13 @@
 'use strict';
 
 function position(site) {
-  return `Ring ${site.ring} · (${site.q}, ${site.r})`;
+  return `(${site.q}, ${site.r})`;
+}
+
+function routeLabel(metadata, id) {
+  if (id === 'rival-food-cache') return 'Raid Site';
+  if (id.startsWith('custom-')) return id;
+  return metadata.sites.flatMap(site => site.routes).find(route => route.id === id)?.label ?? 'Collection';
 }
 
 function fields(site) {
@@ -43,7 +49,7 @@ function routeEditor(catalog, hex, change, metadata) {
   summary.textContent = 'Reusable collection routes';
   const picker = document.createElement('select');
   picker.append(new Option('Create a route', ''), ...Object.keys(catalog.routes).sort()
-    .map(id => new Option(id, id)));
+    .map(id => new Option(routeLabel(metadata, id), id)));
   const fields = document.createElement('div');
   fields.className = 'fields';
   const feedback = document.createElement('p');
@@ -208,14 +214,14 @@ const mapLayout = {
       if (route === 'rival-food-cache' || route.startsWith('custom-') || assigned.filter(id => id === route).length > 1) continue;
       const owner = catalog.layout.find(entry => entry.routes.includes(route));
       if (owner === hex) continue;
-      const attach = button('Move ' + route + ' here', () => change(() => {
+      const attach = button('Move ' + routeLabel(metadata, route) + ' here', () => change(() => {
         owner.routes = owner.routes.filter(id => id !== route);
         hex.routes.push(route);
       }));
       list.append(attach);
     }
     const routes = document.createElement('p');
-    routes.textContent = 'Assigned routes: ' + (hex.routes.join(', ') || 'None');
+    routes.textContent = 'Assigned routes: ' + (hex.routes.map(id => routeLabel(metadata, id)).join(', ') || 'None');
     const ns = 'http://www.w3.org/2000/svg';
     const map = document.createElementNS(ns, 'svg');
     const locations = new Map(catalog.layout.map(entry => [`${entry.q},${entry.r}`, entry]));
@@ -280,16 +286,16 @@ const mapLayout = {
   },
   changes(saved, catalog, metadata) {
     const describe = (hex, index) => hex ? [
-      `(${hex.q}, ${hex.r})`,
+      position(hex),
       hex.beyondWoodland ? 'Beyond the Woodland' : 'Local Exploration',
       'Position ' + (index + 1),
-      hex.routes.join(', ') || 'No collection routes',
+      hex.routes.map(id => routeLabel(metadata, id)).join(', ') || 'No collection routes',
     ].join(' · ') : 'Not present';
     const layout = catalog.layout.flatMap((hex, index) => {
       const oldIndex = saved.layout.findIndex(item => item.id === hex.id);
       const before = describe(saved.layout[oldIndex], oldIndex);
       const after = describe(hex, index);
-      return before === after ? [] : [{site: hex.id, id: hex.id, record: hex.id,
+      return before === after ? [] : [{site: hex.id, id: hex.id, record: position(hex),
         label: 'Map layout', key: 'q', before, after}];
     });
     const routes = [...new Set([...Object.keys(saved.routes), ...Object.keys(catalog.routes)])]
@@ -318,9 +324,7 @@ workshopRecordEditor({
   records: (data, catalog) => {
     const routes = new Map(data.sites.flatMap(site => site.routes).map(route => [route.id, route]));
     return catalog.layout.map(hex => {
-      const ring = Math.max(Math.abs(hex.q), Math.abs(hex.r), Math.abs(hex.q + hex.r));
-      const site = {...hex, ring};
-      return {...site, label: position(site), routes: hex.routes.flatMap(id => catalog.routes[id]?.cargo ? [{id, label: routes.get(id)?.label ?? id, resource: catalog.routes[id].cargo.resource}] : routes.has(id) ? [routes.get(id)] : [])};
+      return {...hex, label: position(hex), routes: hex.routes.flatMap(id => catalog.routes[id]?.cargo ? [{id, label: routes.get(id)?.label ?? id, resource: catalog.routes[id].cargo.resource}] : routes.has(id) ? [routes.get(id)] : [])};
     });
   },
   structure: mapLayout,

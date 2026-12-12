@@ -94,12 +94,11 @@ private[main] object ExploreView {
               val scouts = party.scouts / u
               val workers = party.amountWorkers / u
               val raid = party.mission == "haul" && RaidProgression.isRaid(route)
-              val destination =
-                if (party.mission == "reveal") None
-                else
-                  ExplorationMap
-                    .siteForRoute(party.destination)
-                    .orElse(ExplorationMap.allSites.find(_.id == party.destination))
+              val destination = party.mission match {
+                case "reveal" => None
+                case "haul"   => ExplorationMap.siteForRoute(party.destination)
+                case _        => ExplorationMap.allSites.find(_.id == party.destination)
+              }
               val cargo = List(
                 ("sugar", party.cargo.sugar),
                 ("protein", party.cargo.protein),
@@ -409,7 +408,7 @@ private[main] object ExploreView {
           )
         }),
     )
-    def trailControls(route: ExplorationDestination): ReactiveHtmlElement[HTMLDivElement] =
+    def trailControls(route: ExplorationDestination, siteLabel: String): ReactiveHtmlElement[HTMLDivElement] =
       div(
         className := "collection-trail mt-2",
         dataAttr("route") := route.id,
@@ -455,7 +454,7 @@ private[main] object ExploreView {
             className := "btn btn-outline-primary",
             minHeight.px := 44,
             "−5",
-            aria.label := s"Remove 5 trail workers from ${route.name}",
+            aria.label := s"Remove 5 trail workers from $siteLabel",
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, -PheromoneTrails.Step)),
             onClick --> (_ => Actions.assignTrailWorkers(route.id, -PheromoneTrails.Step))
@@ -471,7 +470,7 @@ private[main] object ExploreView {
             className := "btn btn-outline-primary",
             minHeight.px := 44,
             "+5",
-            aria.label := s"Assign 5 trail workers to ${route.name}",
+            aria.label := s"Assign 5 trail workers to $siteLabel",
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
             onClick --> (_ => Actions.assignTrailWorkers(route.id, PheromoneTrails.Step))
@@ -481,7 +480,7 @@ private[main] object ExploreView {
             className := "btn btn-outline-secondary",
             minHeight.px := 44,
             "Max",
-            aria.label := s"Maximize trail workers at ${route.name}",
+            aria.label := s"Maximize trail workers at $siteLabel",
             disabled <-- snapshotSignal
               .map(data => !PheromoneTrails.canAdjust(data, route.id, PheromoneTrails.Step)),
             onClick --> (_ => Actions.maximizeTrail(route.id))
@@ -636,7 +635,7 @@ private[main] object ExploreView {
         ),
       )
     }
-    def haul(route: ExplorationDestination): ReactiveHtmlElement[HTMLDivElement] = {
+    def haul(route: ExplorationDestination, siteLabel: String): ReactiveHtmlElement[HTMLDivElement] = {
       val resource = ExplorationHelper.resource(route)
       val resourceIcon = ResourceIcons.forLabel(resource)
       val noSpace =
@@ -667,7 +666,7 @@ private[main] object ExploreView {
           )
         ),
         child <-- useTrail.map { trail =>
-          if (trail) trailControls(route)
+          if (trail) trailControls(route, siteLabel)
           else
             div(
               workerPicker(route),
@@ -873,7 +872,7 @@ private[main] object ExploreView {
               child.maybe <-- snapshotSignal
                 .map(data => routeAvailable(route, data))
                 .distinct
-                .map(available => Option.when(available)(haul(route)))
+                .map(available => Option.when(available)(haul(route, site.label)))
           },
           if (id == "woodland-edge")
             child.maybe <-- snapshotSignal
