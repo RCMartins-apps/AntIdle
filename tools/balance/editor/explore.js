@@ -148,6 +148,7 @@ function scoutFields(metadata) {
 const mapLayout = {
   extraFields(catalog, site, metadata, numericRow, record) {
     renderRings(catalog, metadata, record);
+    renderTrails(catalog, metadata, numericRow);
     document.getElementById('scout-fields').replaceChildren(...scoutFields(metadata).map(numericRow));
     const result = document.getElementById('scout-result');
     const preview = document.getElementById('preview-scouts');
@@ -177,6 +178,7 @@ const mapLayout = {
     };
   },
   update(catalog, site) {
+    document.getElementById('trail-rates').replaceChildren();
     const min = document.getElementById('scouts-minCrew');
     const max = document.getElementById('scouts-maxCrew');
     min.setCustomValidity(min.valueAsNumber > max.valueAsNumber ? 'Minimum cannot exceed maximum.' : '');
@@ -185,7 +187,7 @@ const mapLayout = {
     document.getElementById("ring-result").replaceChildren();
   },
   normalize(catalog, metadata) {
-    return {layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
+    return {trails: trailDefaults(), layout: structuredClone(metadata.layout), scouts: structuredClone(metadata.scouts), ...catalog};
   },
   render(catalog, selected, change, select, metadata) {
     const panel = document.getElementById('explore-layout');
@@ -360,8 +362,8 @@ const mapLayout = {
         const site = catalog.layout.find(hex => hex.routes.includes(id)) ?? catalog.layout[0];
         return [{site: site.id, id, record: id, label: 'Route definition', key: 'route', before, after}];
       });
-    const scouts = scoutFields(metadata).flatMap(field => {
-      const before = saved.scouts[field.key], after = catalog.scouts[field.key];
+    const scouts = [...trailFields, ...scoutFields(metadata)].flatMap(field => {
+      const before = saved[field.id][field.key], after = catalog[field.id][field.key];
       return before === after ? [] : [{...field, before: String(before), after: String(after),
         icon: metadata.icons[field.icon], site: document.getElementById('explore-site').value}];
     });
@@ -378,6 +380,7 @@ workshopRecordEditor({
   fieldsId: 'explore-fields',
   name: 'Explore',
   records: (data, catalog) => {
+    catalog.trails ??= trailDefaults();
     const routes = new Map(data.sites.flatMap(site => site.routes).map(route => [route.id, route]));
     return catalog.layout.map(hex => {
       return {...hex, label: position(hex), routes: hex.routes.flatMap(id => catalog.routes[id]?.cargo ? [{id, label: routes.get(id)?.label ?? id, resource: catalog.routes[id].cargo.resource}] : routes.has(id) ? [routes.get(id)] : [])};
@@ -484,4 +487,58 @@ function renderRings(catalog, metadata, record) {
     }
   });
   panel.append(add, preview);
+}
+
+function trailDefaults() {
+  return {minWorkers: 5, maxWorkers: 50, step: 5, workersPerGuide: 10, efficiency: 60, supplies: 100};
+}
+
+const trailFields = [
+  ['minWorkers', 'Minimum workers'], ['maxWorkers', 'Maximum workers'],
+  ['step', 'Crew step'], ['workersPerGuide', 'Workers per guide'],
+  ['efficiency', 'Base efficiency (%)', 100], ['supplies', 'Supply scaling (%)', 200, 0],
+].map(([key, label, max = 50, min = 1]) => ({id: 'trails', record: 'Collection trails', key, label, max, min}));
+
+function renderTrails(catalog, metadata, numericRow) {
+  document.getElementById('trail-fields').replaceChildren(...trailFields.map(numericRow));
+  const output = document.getElementById('trail-rates');
+  const preview = document.getElementById('trail-preview');
+  preview.onclick = async () => {
+    if (!preview.form.reportValidity()) return;
+    const snapshot = JSON.stringify(catalog);
+    const handler = preview.onclick;
+    const current = () => preview.onclick === handler && JSON.stringify(catalog) === snapshot;
+    output.textContent = 'Calculating…';
+    try {
+      const response = await fetch('/api/explore/trails', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: snapshot,
+      });
+      const rows = await response.json();
+      if (!current()) return;
+      if (!response.ok) throw new Error(rows.error);
+      const route = document.createElement('select');
+      const crew = document.createElement('select');
+      const rates = document.createElement('p');
+      for (const id of new Set(rows.map(row => row[0]))) {
+        const [site, template] = id.includes('~') ? id.split('~') : [null, id];
+        const hex = catalog.layout.find(h => site ? h.id === site : h.routes.includes(template) && h.id === id)
+          ?? catalog.layout.find(h => h.routes.includes(template));
+        route.append(new Option(position(hex) + ' · ' + routeLabel(metadata, template), id));
+      }
+      for (const count of new Set(rows.map(row => row[2]))) crew.append(new Option(count, count));
+      function show() {
+        const [, resource, , guides, gain, cost] = rows.find(row => row[0] === route.value && row[2] === crew.value);
+        rates.replaceChildren(guides + (guides === '1' ? ' guide' : ' guides') + ' · ',
+          workshopResourceIcon(metadata.icons[resource]), ' +' + gain / metadata.unit + '/s · ',
+          workshopResourceIcon(metadata.icons.sugar), ' −' + cost / metadata.unit + '/s');
+      }
+      route.onchange = show;
+      crew.onchange = show;
+      output.replaceChildren('Before bonuses, with storage and supplies available',
+        layoutInput('Trail route', route), layoutInput('Trail workers', crew), rates);
+      show();
+    } catch (error) {
+      if (current()) output.textContent = error.message;
+    }
+  };
 }

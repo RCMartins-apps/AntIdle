@@ -30,7 +30,7 @@ object Prestige {
     "Shared Paths",
     1L,
     1,
-    "Automated collection: 5–50 workers per trail; 1 scout per 10 workers, rounded up; 60% of manual haul rate.",
+    "Assign workers and scout guides to collect continuously from safe routes.",
     _.sharedPaths,
     _.copy(sharedPaths = true)
   )

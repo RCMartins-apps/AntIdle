@@ -410,6 +410,22 @@ def check_explore(browser, origin, catalog_path, output):
         expect(page.locator('#status')).to_contain_text('Saved Explore settings')
         page.reload()
         expect(page.get_by_label('Guarantee water')).to_be_checked()
+        page.get_by_text('Collection trails', exact=True).click()
+        page.get_by_label('Workers per guide', exact=True).fill('7')
+        page.get_by_label('Base efficiency (%)').fill('80')
+        page.get_by_label('Supply scaling (%)').fill('50')
+        page.get_by_role('button', name='Preview trail').click()
+        crew = page.get_by_label('Trail workers', exact=True)
+        expect(crew).to_be_visible(timeout=20000)
+        crew.select_option('10')
+        expect(page.locator('#trail-rates')).to_contain_text('2 guides')
+        if output:
+            page.locator('#trail-rates').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'trail-editor.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        expect(page.get_by_label('Workers per guide', exact=True)).to_have_value('7')
     finally:
         page.close()
 
