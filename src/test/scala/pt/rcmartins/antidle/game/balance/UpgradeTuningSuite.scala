@@ -110,7 +110,9 @@ class UpgradeTuningSuite extends FunSuite {
         "storageCapacity",
         "slotCapacity",
         "layingTimeReduction",
-        "broodNurseCare"
+        "broodNurseCare",
+        "scoutDurationReduction",
+        "trailEfficiency"
       )
         .subsetOf(editor.bonusKinds.map(_.id).toSet)
     )
@@ -143,6 +145,42 @@ class UpgradeTuningSuite extends FunSuite {
         _.copy(bonuses = List(UpgradeBonus.SlotCapacity("expedition", 101)))
       ).isLeft
     )
+  }
+
+  test("custom exploration bonuses stack with shipped research and respect their caps") {
+    val custom = Custom("custom-exploration")
+    val definition = UpgradeDefinition(
+      "Exploration",
+      ActionCost.empty,
+      UpgradeRequirements(),
+      "",
+      List(UpgradeBonus.ScoutDurationReduction(10), UpgradeBonus.TrailEfficiency(12))
+    )
+    val edited = UpgradeTuning.load(encode(catalog.updated(custom, definition))).toOption.get
+    val shipped = UpgradesData.initial.unlock(ScoutWayfinding, TrailLogistics)
+    val owned = UpgradesData(
+      shipped.upgrades.updated(
+        custom,
+        pt.rcmartins.antidle.model.UpgradeData(show = true, unlocked = true)
+      )
+    )
+    assertEquals(UpgradeBalance.scoutDurationPercent(shipped, edited), 80L)
+    assertEquals(UpgradeBalance.trailEfficiency(shipped, 60L, edited), 75L)
+    assertEquals(UpgradeBalance.scoutDurationPercent(owned, edited), 70L)
+    assertEquals(UpgradeBalance.trailEfficiency(owned, 60L, edited), 87L)
+
+    val strong = definition.copy(bonuses =
+      List(UpgradeBonus.ScoutDurationReduction(90), UpgradeBonus.TrailEfficiency(40))
+    )
+    val capped = UpgradeTuning.load(encode(catalog.updated(custom, strong))).toOption.get
+    assertEquals(UpgradeBalance.scoutDurationPercent(owned, capped), 10L)
+    assertEquals(UpgradeBalance.trailEfficiency(owned, 60L, capped), 100L)
+    assert(
+      change(ScoutWayfinding)(
+        _.copy(bonuses = List(UpgradeBonus.ScoutDurationReduction(91)))
+      ).isLeft
+    )
+    assert(change(TrailLogistics)(_.copy(bonuses = List(UpgradeBonus.TrailEfficiency(0)))).isLeft)
   }
 
   test("shipped brood research preserves laying time and nurse output") {

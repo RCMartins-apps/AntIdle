@@ -214,15 +214,29 @@ def check(browser, origin, tuning, output):
     assert 'bonuses' not in json.loads(tuning.read_text())['ImproveSugarCollectorTask1']
     page.get_by_label('Add bonus', exact=True).select_option('slotCapacity')
     page.get_by_label('Slots added').fill('3')
-    save_changes(page)
+    page.get_by_label('Add bonus', exact=True).select_option('scoutDurationReduction')
+    page.get_by_label('Reduction (%)').fill('12')
+    page.get_by_label('Add bonus', exact=True).select_option('trailEfficiency')
+    page.get_by_label('Added percentage points').fill('20')
+    review = review_save(page)
+    expect(review).to_contain_text('Scout travel time reduction')
+    expect(review).to_contain_text('Collection trail efficiency')
+    review.get_by_role('button', name='Confirm save', exact=True).click()
     expect(page.get_by_role('status')).to_contain_text('Saved to src/main/balance/upgrades.json')
     assert json.loads(tuning.read_text())['ImproveSugarCollectorTask1']['bonuses'] == [
-        {'type': 'slotCapacity', 'slot': 'expedition', 'count': 3}
+        {'type': 'slotCapacity', 'slot': 'expedition', 'count': 3},
+        {'type': 'scoutDurationReduction', 'percent': 12},
+        {'type': 'trailEfficiency', 'points': 20},
     ]
     page.reload()
     page.get_by_label('Find an upgrade').fill('Foraging Techniques 1')
     page.get_by_label('Find an upgrade').press('Enter')
     expect(page.get_by_label('Slots added')).to_have_value('3')
+    expect(page.get_by_label('Reduction (%)')).to_have_value('12')
+    expect(page.get_by_label('Added percentage points')).to_have_value('20')
+    if output:
+        page.get_by_label('Reduction (%)').evaluate("(el) => el.scrollIntoView({block: 'center'})")
+        page.screenshot(path=str(output / 'exploration-upgrade-bonuses.png'))
     assert not errors, errors
     assert not unexpected_requests, unexpected_requests
     context.close()
