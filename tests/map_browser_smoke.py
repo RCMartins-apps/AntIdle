@@ -119,7 +119,9 @@ def check_map(page, width, url):
     assert_fits(page, width)
     page.screenshot(path=str(artifacts / f'map-{width}.png'), full_page=True)
     ring = copy.deepcopy(studied)
-    ring['exploration'].update(revealedSites=6, surveys={key: 1 for key in ['woodland-edge', 'nectar-meadow', 'rotten-log', 'dry-clearing', 'fallen-pine', 'rival-food-cache']}, depleted={})
+    inner_ids = ['woodland-edge', 'nectar-meadow', 'rotten-log', 'dry-clearing', 'fallen-pine', 'rival-food-cache']
+    ring['exploration'].update(revealedSites=len(inner_ids), revealedHexIds=inner_ids,
+                               surveys=dict.fromkeys(inner_ids, 1), depleted={})
     # A studied site can still lack a collection prerequisite (resin needs seep study 3).
     load_game(page, ring)
     select_tab(page, 'Explore')
@@ -175,7 +177,8 @@ def check_map(page, width, url):
     expect(page.locator('.expedition-supplies')).not_to_be_visible()
     outer = copy.deepcopy(ring)
     outer['ants']['lineage']['beyondWoodland'] = True
-    outer['exploration']['revealedSites'] = 8
+    outer_ids = inner_ids + ['aphid-thicket', 'fallen-oak']
+    outer['exploration'].update(revealedSites=len(outer_ids), revealedHexIds=outer_ids)
     load_game(page, outer)
     select_tab(page, 'Explore')
     expect(page.locator('.hex-map.expanded .map-hex')).to_have_count(10)
