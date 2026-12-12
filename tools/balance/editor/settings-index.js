@@ -93,6 +93,7 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
     larvaCare: 'Larval care time', pupaCare: 'Pupal care time', larvalSugar: 'Sugar per larva',
     larvalProtein: 'Protein per larva', minLifeMinutes: 'Minimum adult lifespan',
     maxLifeMinutes: 'Maximum adult lifespan',
+    eggSugar: 'Egg price · Sugar', eggProtein: 'Egg price · Protein',
   };
   const castes = Object.entries(population.catalog).flatMap(([caste, values]) =>
     Object.keys(values).filter(key => caste !== 'small' || !['larvalSugar', 'larvalProtein'].includes(key))

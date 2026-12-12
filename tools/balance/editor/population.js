@@ -16,6 +16,10 @@ function populationFields(caste, metadata) {
   });
   const result = [field('adultSugarPerSecond', 'Adult upkeep · Sugar/s', 0, 100,
     metadata.unit, 'sugar', metadata.ticksPerSecond / metadata.unit)];
+  if (values.eggSugar !== undefined) {
+    result.push(field('eggSugar', 'Egg price · Sugar', 1 / metadata.unit, 10000, metadata.unit, 'sugar'));
+    if (caste.id === 'scout') result.push(field('eggProtein', 'Egg price · Protein', 0, 10000, metadata.unit, 'protein'));
+  }
   if (values.royal) result.push(...royalFields(metadata));
   if (values.eggCare !== undefined) {
     for (const [key, label] of [['eggCare', 'Egg care time (s)'], ['larvaCare', 'Larval care time (s)'], ['pupaCare', 'Pupal care time (s)']]) {
@@ -88,8 +92,50 @@ const royalEditor = {
   },
 };
 
+const populationEditor = {
+  ...royalEditor,
+  normalize(catalog, metadata) {
+    for (const id of ['small', 'worker', 'scout']) catalog[id] = {...metadata.catalog[id], ...catalog[id]};
+    return catalog;
+  },
+  extraFields(catalog, site, metadata) {
+    royalEditor.extraFields(catalog, site, metadata);
+    if (catalog[site.id].eggSugar === undefined) return;
+    const panel = document.getElementById('population-fields');
+    const details = document.createElement('details');
+    details.innerHTML = `<summary>Egg price</summary>
+      <div class="chamber-bonus-list"></div>
+      <label>Sample eggs <input type="number" form="sample-only" min="1" max="1000" value="1"></label>
+      <output id="egg-bill" aria-live="polite"></output>`;
+    const rows = details.querySelector('div');
+    for (const key of ['eggSugar', 'eggProtein']) {
+      const field = document.getElementById(site.id + '-' + key);
+      if (field) rows.append(field.closest('label'));
+    }
+    const sample = details.querySelector('input[form]');
+    const output = details.querySelector('output');
+    const values = catalog[site.id];
+    const preview = () => {
+      const count = sample.valueAsNumber;
+      output.replaceChildren();
+      if (!sample.validity.valid || !Number.isInteger(count)) return;
+      output.append('Upfront');
+      for (const [key, resource] of [['eggSugar', 'sugar'], ['eggProtein', 'protein']]) {
+        if (values[key] != null) output.append(' ', workshopResourceIcon(metadata.icons[resource]),
+          ' ' + count * values[key] / metadata.unit);
+      }
+      if (site.id === 'small' && values.eggSugar > metadata.startingSugar)
+        output.append(' · First egg costs more than starting stock.');
+    };
+    details.oninput = preview;
+    panel.append(details);
+    preview();
+  },
+  update(catalog) { royalEditor.update(catalog); },
+};
+
 workshopRecordEditor({
-  structure: royalEditor,
+  structure: populationEditor,
   endpoint: '/api/population',
   formId: 'population-editor',
   pickerId: 'population-caste',

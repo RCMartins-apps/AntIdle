@@ -1,5 +1,6 @@
 {
   "small": {
+    "eggSugar": 50000,
     "eggCare": 125000,
     "larvaCare": 500000,
     "pupaCare": 125000,
@@ -10,6 +11,7 @@
     "maxLifeMinutes": 40
   },
   "worker": {
+    "eggSugar": 100000,
     "eggCare": 1000000,
     "larvaCare": 4000000,
     "pupaCare": 1000000,
@@ -20,6 +22,8 @@
     "maxLifeMinutes": 60
   },
   "scout": {
+    "eggSugar": 500000,
+    "eggProtein": 20000,
     "eggCare": 750000,
     "larvaCare": 3000000,
     "pupaCare": 750000,

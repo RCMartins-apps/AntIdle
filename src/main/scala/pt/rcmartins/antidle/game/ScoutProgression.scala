@@ -7,7 +7,10 @@ import pt.rcmartins.antidle.game.balance.PopulationBalance
 
 object ScoutProgression {
 
-  val eggCost: ActionCost = ActionCost(sugar = ScoutSugarCost, protein = ScoutProteinCost)
+  def eggCost: ActionCost = ActionCost(
+    sugar = PopulationBalance.eggSugar("scout"),
+    protein = PopulationBalance.current("scout").eggProtein.getOrElse(2L * u)
+  )
 
   def atHome(ants: AntsData, exploration: ExplorationData): Long =
     Math.max(0L, ants.scouts - exploration.explorationParties.map(_.scouts).sum)
