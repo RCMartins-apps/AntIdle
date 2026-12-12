@@ -242,7 +242,7 @@ private[main] object ExploreView {
       }.distinct
     }
 
-    val scoutCrew = Var(1)
+    val scoutCrew = Var(ExplorationMap.scoutCrews.start)
     def exploreAmount(
         icon: Option[ResourceIcons.ResourceIcon],
         amount: Signal[String]
@@ -264,7 +264,7 @@ private[main] object ExploreView {
       role := "group",
       aria.label := "Scout crew",
       className := "btn-group",
-      (1 to ExplorationMap.MaxSurveyScouts).map(n =>
+      ExplorationMap.scoutCrews.map(n =>
         button(
           typ := "button",
           className := "btn",

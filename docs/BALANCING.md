@@ -89,6 +89,13 @@ trip times. The editor warns when the first ring yields less Knowledge than
 the shipped research and outpost budget. Changes apply after rebuilding the
 game, and Workshop comparisons run each variant with its own catalog.
 
+Open **Explore → Scout missions** for the baseline reveal and search times,
+whole sugar per scout and allowed crew range within 1–3. **Preview crews**
+calculates the selected site's cost and duration for each allowed crew before
+research and station effects. Leave a site's base search time blank to inherit
+the default. Existing explicit overrides remain in force. New settings apply
+at departure, so a mission already in flight keeps its return tick.
+
 Open **Explore → Map layout** to select a placed or empty hex. Give a new
 hex a stable ID, choose its coordinates and unlock gate, then add it to the
 draft. Set **Discovery priority** and click **Update selected hex** to change an

@@ -33,6 +33,13 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
     return `${field.id}-${field.key}`;
   }
 
+  function focusField(id) {
+    const input = document.getElementById(id);
+    const disclosure = input?.closest('details');
+    if (disclosure) disclosure.open = true;
+    input?.focus();
+  }
+
   function render() {
     if (structure) {
       const current = sitePicker.value;
@@ -55,7 +62,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
       }, metadata);
     }
     const site = entries.find(entry => entry.id === sitePicker.value);
-    const rows = fields(site, metadata).map(field => {
+    function numericRow(field) {
       const row = document.createElement('label');
       row.className = 'chamber-bonus-row';
       const caption = document.createElement('span');
@@ -71,18 +78,25 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
       input.max = String(field.max ?? (field.icon ? metadata.maxAmount / factor : metadata.maxSeconds));
       input.step = String(field.step ?? (1 / factor));
       input.required = true;
-      input.value = String(read(catalog, field) / factor);
+      const current = read(catalog, field);
+      if (field.inherit) {
+        input.required = false;
+        input.placeholder = String(field.inherit(catalog));
+      }
+      input.value = current == null ? '' : String(current / factor);
       input.addEventListener('input', event => {
         if (input.validity.valid) {
-          recordValues(catalog, field)[field.key] = Math.round(input.valueAsNumber * factor);
+          if (field.inherit && !input.value) delete recordValues(catalog, field)[field.key];
+          else recordValues(catalog, field)[field.key] = Math.round(input.valueAsNumber * factor);
           draftHistory.record(catalog, site.id, event);
         }
         refresh(input.validity.valid);
       });
       row.append(caption, input);
       return row;
-    });
-    fieldsPanel.replaceChildren(...rows);
+    }
+    fieldsPanel.replaceChildren(...fields(site, metadata).map(numericRow));
+    structure?.extraFields?.(catalog, site, metadata, numericRow);
   }
 
   function showError(error) {
@@ -100,6 +114,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   function refresh(persist = true) {
     dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
     if (persist) recoveryFailed = !drafts.store(dirty ? {revision, catalog, base: saved} : null);
+    structure?.update?.(catalog, sitePicker.value);
     const invalid = !form.checkValidity();
     warning.textContent = warningText(catalog, metadata);
     warning.hidden = !warning.textContent;
@@ -116,8 +131,9 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   function reviewChanges() {
     const numeric = entries.flatMap(entry => fields(entry, metadata)).flatMap(field => {
       const oldValue = read(saved, field);
-      const before = oldValue === undefined ? 'New hex' : reviewAmount(oldValue, scale(field));
-      const after = reviewAmount(read(catalog, field), scale(field));
+      const display = value => value == null ? (field.inherit ? 'Default' : 'New hex') : reviewAmount(value, scale(field));
+      const before = display(oldValue);
+      const after = display(read(catalog, field));
       return before === after ? [] : [{...field, before, after, icon: metadata.icons[field.icon]}];
     });
     return [...(structure?.changes(saved, catalog, metadata) ?? []), ...numeric];
@@ -164,7 +180,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
     render();
     refresh(false);
     form.hidden = false;
-    if (!stale) document.getElementById(link.get('field'))?.focus();
+    if (!stale) focusField(link.get('field'));
 
     sitePicker.addEventListener('change', () => {
       render();
@@ -188,7 +204,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
     const review = workshopDraftReview(reviewChanges, field => {
       sitePicker.value = field.site;
       render();
-      document.getElementById(inputId(field))?.focus();
+      focusField(inputId(field));
     }, saveCatalog);
     form.addEventListener('submit', event => {
       event.preventDefault();

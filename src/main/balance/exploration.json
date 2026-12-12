@@ -1,39 +1,30 @@
 {
   "sites": {
     "woodland-edge": {
-      "searchSeconds": 180,
       "knowledge": 8000000
     },
     "nectar-meadow": {
-      "searchSeconds": 180,
       "knowledge": 10000000
     },
     "rotten-log": {
-      "searchSeconds": 180,
       "knowledge": 11000000
     },
     "dry-clearing": {
-      "searchSeconds": 180,
       "knowledge": 12000000
     },
     "fallen-pine": {
-      "searchSeconds": 180,
       "knowledge": 14000000
     },
     "rival-food-cache": {
-      "searchSeconds": 180,
       "knowledge": 15000000
     },
     "aphid-thicket": {
-      "searchSeconds": 180,
       "knowledge": 8000000
     },
     "fallen-oak": {
-      "searchSeconds": 180,
       "knowledge": 9000000
     },
     "root-hollow": {
-      "searchSeconds": 180,
       "knowledge": 10000000
     }
   },

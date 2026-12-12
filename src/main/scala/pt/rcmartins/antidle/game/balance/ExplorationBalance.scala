@@ -7,7 +7,20 @@ import zio.json._
 
 object ExplorationBalance {
   @jsonNoExtraFields
-  case class Site(searchSeconds: Int, knowledge: Long)
+  case class Scouts(
+      revealSeconds: Int = 60,
+      searchSeconds: Int = 180,
+      sugarPerScout: Int = 10,
+      minCrew: Int = 1,
+      maxCrew: Int = 3
+  )
+
+  object Scouts {
+    implicit val codec: JsonCodec[Scouts] = DeriveJsonCodec.gen[Scouts]
+  }
+
+  @jsonNoExtraFields
+  case class Site(searchSeconds: Option[Int] = None, knowledge: Long)
 
   object Site {
     implicit val codec: JsonCodec[Site] = DeriveJsonCodec.gen[Site]
@@ -77,7 +90,8 @@ object ExplorationBalance {
   case class Definition(
       sites: Map[String, Site],
       routes: Map[String, Route],
-      layout: List[Hex] = Nil
+      layout: List[Hex] = Nil,
+      scouts: Scouts = Scouts()
   ) {
     lazy val hexes: List[Hex] = if (layout.isEmpty) ExplorationMap.stockLayout else layout
 
@@ -128,7 +142,14 @@ object ExplorationBalance {
       val coordinates = layout.map(hex => (hex.q, hex.r))
       val routes = layout.flatMap(_.routes)
       val stockRoutes = stock.flatMap(_.routes).toSet
-      if (
+      val rules = definition.scouts
+      if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
+        Left("Scout crew must be between 1 and 3, with minimum no greater than maximum.")
+      else if (rules.sugarPerScout < 0 || rules.sugarPerScout > MaxAmount / u)
+        Left("Sugar per scout is outside the supported range.")
+      else if (List(rules.revealSeconds, rules.searchSeconds).exists(n => n < 1 || n > MaxSeconds))
+        Left(s"Scout times must be between 1 and $MaxSeconds seconds.")
+      else if (
         ids.distinct.size != ids.size || ids
           .exists(id => !id.matches("[a-z][a-z0-9-]{0,62}") || id == "surroundings")
       )
@@ -172,7 +193,7 @@ object ExplorationBalance {
         definition.sites.toList
           .sortBy(_._1)
           .collectFirst {
-            case (id, site) if site.searchSeconds < 1 || site.searchSeconds > MaxSeconds =>
+            case (id, site) if site.searchSeconds.exists(n => n < 1 || n > MaxSeconds) =>
               s"$id: Search time must be between 1 and $MaxSeconds seconds."
             case (id, site) if site.knowledge < u || site.knowledge > MaxAmount =>
               s"$id: Knowledge must be between 1 and ${MaxAmount / u}."

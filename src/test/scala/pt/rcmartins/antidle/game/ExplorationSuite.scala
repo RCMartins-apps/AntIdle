@@ -20,6 +20,46 @@ class ExplorationSuite extends FunSuite {
     )
   }
 
+  test("scout defaults, site overrides and crew bounds share the preview calculation") {
+    import balance.ExplorationBalance
+    val current = ExplorationBalance.current
+    val rules = ExplorationBalance.Scouts(75, 120, 7, 2, 3)
+    val custom = current.copy(
+      scouts = rules,
+      sites = current.sites
+        .updated("woodland-edge", current.sites("woodland-edge").copy(searchSeconds = Some(90)))
+    )
+    assert(ExplorationBalance.checked(custom.toJson).isRight)
+    assertEquals(ExplorationMap.scoutCost(2, catalog = custom).sugar, 14L * u)
+    assertEquals(ExplorationMap.scoutDuration(2, true, catalog = custom), 188L)
+    assertEquals(ExplorationMap.scoutDuration(2, false, catalog = custom), 300L)
+    assertEquals(
+      ExplorationMap.scoutDuration(2, false, siteId = "woodland-edge", catalog = custom),
+      225L
+    )
+    assertEquals(
+      ExplorationMap.scoutDuration(
+        2,
+        false,
+        UpgradesData.initial.unlock(UpgradeType.ScoutWayfinding),
+        true,
+        "woodland-edge",
+        custom
+      ),
+      108L
+    )
+    for (
+      invalid <- List(
+        rules.copy(minCrew = 0),
+        rules.copy(maxCrew = 4),
+        rules.copy(maxCrew = 1),
+        rules.copy(revealSeconds = 0),
+        rules.copy(sugarPerScout = -1)
+      )
+    )
+      assert(ExplorationBalance.checked(custom.copy(scouts = invalid).toJson).isLeft)
+  }
+
   def finish(d: AllData): AllData = {
     val party = d.exploration.explorationParties.head
     ExplorationHelper.exploreBonus(
