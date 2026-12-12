@@ -408,7 +408,10 @@ private[main] object ExploreView {
           )
         }),
     )
-    def trailControls(route: ExplorationDestination, siteLabel: String): ReactiveHtmlElement[HTMLDivElement] =
+    def trailControls(
+        route: ExplorationDestination,
+        siteLabel: String
+    ): ReactiveHtmlElement[HTMLDivElement] =
       div(
         className := "collection-trail mt-2",
         dataAttr("route") := route.id,
@@ -635,7 +638,10 @@ private[main] object ExploreView {
         ),
       )
     }
-    def haul(route: ExplorationDestination, siteLabel: String): ReactiveHtmlElement[HTMLDivElement] = {
+    def haul(
+        route: ExplorationDestination,
+        siteLabel: String
+    ): ReactiveHtmlElement[HTMLDivElement] = {
       val resource = ExplorationHelper.resource(route)
       val resourceIcon = ResourceIcons.forLabel(resource)
       val noSpace =

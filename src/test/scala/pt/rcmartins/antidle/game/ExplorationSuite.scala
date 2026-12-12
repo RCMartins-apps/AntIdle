@@ -68,9 +68,9 @@ class ExplorationSuite extends FunSuite {
     val original = balance.ExplorationBalance.current
     val id = "woodland-edge"
     val moved = original.copy(layout = original.hexes.map {
-      case hex if hex.id == id => hex.copy(routes = hex.routes.filterNot(_ == id))
+      case hex if hex.id == id              => hex.copy(routes = hex.routes.filterNot(_ == id))
       case hex if hex.id == "aphid-thicket" => hex.copy(routes = hex.routes :+ id)
-      case hex => hex
+      case hex                              => hex
     })
     assertEquals(moved.siteForRoute(id).map(_.label), Some("(0, -2)"))
     assertEquals(moved.hexes.find(_.id == id).map(_.site.label), Some("(0, -1)"))
