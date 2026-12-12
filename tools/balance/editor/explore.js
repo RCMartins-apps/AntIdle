@@ -135,6 +135,28 @@ function routeEditor(catalog, hex, change, metadata) {
   return section;
 }
 
+const relocationFields = [
+  ['starter', 'Starter aphids', 10000], ['batch', 'Aphids per trip', 10000],
+  ['workers', 'Workers per trip', 50], ['scouts', 'Scouts per trip', 3],
+  ['seconds', 'Trip duration (s)', 86400], ['sugar', 'Sugar per trip', 10000, 0, 'sugar'],
+].map(([key, label, max, min = 1, icon]) => ({
+  id: 'relocation', record: 'Aphid relocation', key, label, max, min, icon, scale: 1,
+}));
+
+function previewHousing(catalog) {
+  const values = Array.from(document.querySelectorAll('#housing-sample input'), input => input.valueAsNumber);
+  const output = document.getElementById('housing-result');
+  if (!values.every(v => Number.isSafeInteger(v) && v >= 0)) {
+    output.textContent = '';
+    return;
+  }
+  const [places, residents, reserved] = values;
+  const free = Math.max(0, places - residents - reserved);
+  const missing = catalog.relocation.batch - free;
+  output.textContent = free + ' free · ' + (missing > 0
+    ? 'Need ' + missing + (missing === 1 ? ' more place' : ' more places') : 'Batch fits');
+}
+
 function trailDefaults() {
   return {minWorkers: 5, maxWorkers: 50, step: 5, workersPerGuide: 10, efficiency: 60, supplies: 100};
 }
@@ -203,6 +225,8 @@ const mapLayout = {
   extraFields(catalog, site, metadata, numericRow, record) {
     renderRings(catalog, metadata, record);
     renderTrails(catalog, metadata, numericRow);
+    document.getElementById('relocation-fields').replaceChildren(...relocationFields.map(numericRow));
+    document.getElementById('housing-sample').oninput = () => previewHousing(catalog);
     document.getElementById('scout-fields').replaceChildren(...scoutFields(metadata).map(numericRow));
     const result = document.getElementById('scout-result');
     const preview = document.getElementById('preview-scouts');
@@ -232,6 +256,7 @@ const mapLayout = {
     };
   },
   update(catalog, site) {
+    previewHousing(catalog);
     document.getElementById('trail-rates').replaceChildren();
     const min = document.getElementById('scouts-minCrew');
     const max = document.getElementById('scouts-maxCrew');
@@ -416,7 +441,7 @@ const mapLayout = {
         const site = catalog.layout.find(hex => hex.routes.includes(id)) ?? catalog.layout[0];
         return [{site: site.id, id, record: id, label: 'Route definition', key: 'route', before, after}];
       });
-    const scouts = [...trailFields, ...scoutFields(metadata)].flatMap(field => {
+    const scouts = [...relocationFields, ...trailFields, ...scoutFields(metadata)].flatMap(field => {
       const before = saved[field.id][field.key], after = catalog[field.id][field.key];
       return before === after ? [] : [{...field, before: String(before), after: String(after),
         icon: metadata.icons[field.icon], site: document.getElementById('explore-site').value}];
@@ -434,6 +459,7 @@ workshopRecordEditor({
   fieldsId: 'explore-fields',
   name: 'Explore',
   records: (data, catalog) => {
+    catalog.relocation ??= structuredClone(data.catalog.relocation);
     catalog.trails ??= trailDefaults();
     const routes = new Map(data.sites.flatMap(site => site.routes).map(route => [route.id, route]));
     return catalog.layout.map(hex => {

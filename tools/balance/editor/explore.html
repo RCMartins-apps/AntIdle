@@ -42,6 +42,16 @@
         <button type="button" id="trail-preview">Preview trail</button>
         <div id="trail-rates" aria-live="polite"></div>
       </details>
+      <details>
+        <summary>Aphid relocation</summary>
+        <div id="relocation-fields" class="chamber-bonus-list"></div>
+        <div id="housing-sample" class="fields">
+          <label>Places<input form="preview-only" type="number" min="0" value="20"></label>
+          <label>Residents<input form="preview-only" type="number" min="0" value="10"></label>
+          <label>Reserved<input form="preview-only" type="number" min="0" value="4"></label>
+        </div>
+        <output id="housing-result" aria-live="polite"></output>
+      </details>
     </form>
     <section class="comparison" aria-label="Balance comparison">
       <button type="button" id="compare" disabled>Compare draft</button>

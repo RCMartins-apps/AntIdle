@@ -15,7 +15,7 @@ object AphidHusbandry {
     BasePlacesPerLevel + ChamberPricing.slotsPerLevel(ChamberType.Aphid, "aphidShelters")
 
   def AphidsPerTender: Long = ColonyBase.current.jobs.aphidsPerTender
-  private val StarterAphids = 10L
+  private def StarterAphids = balance.ExplorationBalance.current.relocation.starter
   def housing(nest: NestAttributes): Long =
     ChamberBonuses.slots(nest, "aphid").toLong +
       (if (nest.aphidSheltersActive) ChamberBonuses.slots(nest, "aphidShelters") else 0L)

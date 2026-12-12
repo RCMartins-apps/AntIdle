@@ -132,6 +132,7 @@ class EditorServer(ThreadingHTTPServer):
             catalog = json.loads(source)
             catalog.setdefault('layout', metadata['layout'])
             catalog.setdefault('scouts', metadata['scouts'])
+            catalog.setdefault('relocation', dict(starter=10, batch=10, workers=5, scouts=1, sugar=10, seconds=30))
             catalog.setdefault('trails', dict(minWorkers=5, maxWorkers=50, step=5, workersPerGuide=10, efficiency=60, supplies=100))
             data = {**metadata, 'catalog': catalog}
         elif route == LINEAGE:

@@ -10,6 +10,32 @@ import zio.json._
 
 class AphidRelocationSuite extends FunSuite {
   import AphidRelocation._
+  test("a relocation keeps its original crew, cargo and deadline after tuning changes") {
+    import balance.ExplorationBalance
+    val original = colony
+    val rules = ExplorationBalance.Relocation(8, 6, 3, 1, 7, 12)
+    val sent = ExplorationBalance.withDraft(ExplorationBalance.current.copy(relocation = rules)) {
+      val empty = original.copy(nestAttributes = original.nestAttributes.copy(aphids = 0L))
+      val stocked = AphidHusbandry.reconcile(empty)
+      assertEquals(stocked.nestAttributes.aphids, 8L)
+      val dispatched = start(stocked)
+      assertEquals(
+        dispatched.basicResources.sugar.amount,
+        stocked.basicResources.sugar.amount - 7L * u
+      )
+      dispatched
+    }
+    val restored = load(sent)
+    val party = restored.exploration.explorationParties.head
+    assertEquals(party.aphids, 6L)
+    assertEquals(party.amountWorkers, 3L * u)
+    assertEquals(party.scouts, u)
+    assertEquals(party.targetTick - party.startingTick, 12L * TicksPerSecond)
+    assertEquals(reserved(restored.exploration), 6L)
+    assertEquals(ExplorationHelper.exploreBonus(restored, party).nestAttributes.aphids, 14L)
+    assert(!rules.copy(batch = 0).valid)
+  }
+
   def colony: AllData = {
     val d = AllData.initial
     DefaultWorkerAssignment.normalize(
