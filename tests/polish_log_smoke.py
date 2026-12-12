@@ -10,13 +10,13 @@ def check(page, width, url):
     page.clock.pause_at(now + timedelta(seconds=1))
     page.goto(url, wait_until='networkidle')
     game = progressed_game(save_game(page))
-    game['messages'] = [f'Nectar Meadow: collected {n} sugar.' for n in range(10, 0, -1)] + [
+    game['messages'] = [f'(1, -1): collected {n} sugar.' for n in range(10, 0, -1)] + [
         'Discovery: Wild Aphids!', 'Research completed: Brood Care.', 'An ant died of starvation.']
     game['events'] = [
         {
             'text': message,
             'category': {'Routine': {}},
-            'group': {'source': 'Nectar Meadow', 'resource': 'sugar', 'activity': 'haul'},
+            'group': {'source': '(1, -1)', 'resource': 'sugar', 'activity': 'haul'},
             'colonyTick': 7200 if n == 0 else 7150,
         }
         for n, message in enumerate(game['messages'][:10])

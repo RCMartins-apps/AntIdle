@@ -248,7 +248,8 @@ object ExplorationHelper {
         )
         .addEvent(
           EventLog.returned(
-            s"${destination.name}: collected ${UINumbersUtils.prettyNumberStr(retained)} $key.",
+            s"${ExplorationMap.siteForRoute(destination.id).fold("Expedition")(_.label)}: collected ${UINumbersUtils
+                .prettyNumberStr(retained)} $key.",
             destination.id,
             key,
             "haul"

@@ -64,6 +64,18 @@ class ExplorationSuite extends FunSuite {
     assertEquals(finish(loaded).exploration.revealedHexIds, Some(known + "rotten-log"))
   }
 
+  test("moving a route changes the haul location without renaming the original search site") {
+    val original = balance.ExplorationBalance.current
+    val id = "woodland-edge"
+    val moved = original.copy(layout = original.hexes.map {
+      case hex if hex.id == id              => hex.copy(routes = hex.routes.filterNot(_ == id))
+      case hex if hex.id == "aphid-thicket" => hex.copy(routes = hex.routes :+ id)
+      case hex                              => hex
+    })
+    assertEquals(moved.siteForRoute(id).map(_.label), Some("(0, -2)"))
+    assertEquals(moved.hexes.find(_.id == id).map(_.site.label), Some("(0, -1)"))
+  }
+
   test("a shared route gives each attached hex its own deposit and keeps stock IDs") {
     import balance.ExplorationBalance
     val original = ExplorationBalance.current
@@ -86,6 +98,8 @@ class ExplorationSuite extends FunSuite {
     val first = loaded.mapSites.head._2.routes.last
     val second = loaded.mapSites(1)._2.routes.last
     assertNotEquals(first, second)
+    assertEquals(loaded.siteForRoute(first).map(_.label), Some("(0, -1)"))
+    assertEquals(loaded.siteForRoute(second).map(_.label), Some("(1, -1)"))
     assertEquals(loaded.mapSites.head._2.routes.head, "woodland-edge")
     val depleted = ExplorationData(depleted = Map(first -> (50L * u)))
     assertEquals(ExplorationMap.remaining(depleted, first, loaded), 0L)
