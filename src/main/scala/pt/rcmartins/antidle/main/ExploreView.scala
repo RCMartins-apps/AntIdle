@@ -958,7 +958,7 @@ private[main] object ExploreView {
                   dataAttr("q") := site.q.toString,
                   dataAttr("r") := site.r.toString,
                   left.percent := 50.0 + .75 * mapHexWidth(expanded) * site.q,
-                  top.percent := mapCenterY(expanded) + mapHexHeight(
+                  top.percent := mapCenterY(expanded).toDouble + mapHexHeight(
                     expanded
                   ) * (site.r + site.q / 2.0),
                   disabled <-- explorationSignal
