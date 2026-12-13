@@ -34,6 +34,30 @@ class RepleteSuite extends FunSuite {
     )
   }
 
+  test("edited promotion prices and capacity apply once, including existing repletes") {
+    import balance.PopulationBalance._
+    import zio.json._
+    def config(p: Promotion) =
+      current.updated("replete", adult("replete").copy(promotion = Some(p))).toJson
+    assert(checked(config(Promotion(sugar = -1))).isLeft)
+    assert(checked(config(Promotion(water = 0))).isLeft)
+    assert(checked(config(Promotion(protein = Long.MaxValue))).isLeft)
+    val data = colony
+    withScenario(config(Promotion(20 * u, 2 * u, 80 * u))) {
+      val result = RepleteProgression.promote(data)
+      assertEquals(result.basicResources.sugar.amount, data.basicResources.sugar.amount - 20 * u)
+      assertEquals(result.basicResources.protein.amount, data.basicResources.protein.amount - 2 * u)
+      val ants = data.ants.copy(repletes = 3 * u)
+      assertEquals(RepleteProgression.storedWaterCapacity(ants), 240 * u)
+      assertEquals(
+        RepleteProgression.storedWaterCapacity(
+          ants.copy(lineage = ants.lineage.copy(drySeasonCompleted = true))
+        ),
+        315 * u
+      )
+    }
+  }
+
   test(
     "promotion converts a default-pool worker, conserves population, charges costs and grants a fresh long lifespan"
   ) {

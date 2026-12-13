@@ -315,7 +315,9 @@ class ExplorationSuite extends FunSuite {
   }
 
   test("identical simultaneous hauls each return exactly once without stranding workers") {
-    val first = ExplorationHelper.start(ready, 5 * u, WoodlandEdge)
+    val coordinated =
+      ready.copy(upgrades = ready.upgrades.unlock(UpgradeType.AdditionalExpeditionSlot))
+    val first = ExplorationHelper.start(coordinated, 5 * u, WoodlandEdge)
     val sent = ExplorationHelper.start(first, 5 * u, WoodlandEdge)
     assertEquals(sent.exploration.explorationParties.size, 2)
     assertEquals(sent.exploration.explorationParties.head, sent.exploration.explorationParties(1))

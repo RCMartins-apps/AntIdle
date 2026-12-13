@@ -6,19 +6,21 @@ import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.RepleteStorage
 
 object RepleteProgression {
-  val WaterPerReplete: Long = 100L * u
-  val cost: ActionCost = ActionCost(sugar = 100 * u, protein = 5 * u, idleWorkers = u)
+  import balance.PopulationBalance.promotion
+  def cost: ActionCost =
+    ActionCost(sugar = promotion.sugar, protein = promotion.protein, idleWorkers = u)
 
   def waterPerReplete(lineage: Lineage): Long =
-    WaterPerReplete + (if (lineage.drySeasonCompleted) DrySeasonChallenge.WaterBonus else 0L)
+    promotion.water + (if (lineage.drySeasonCompleted) DrySeasonChallenge.WaterBonus else 0L)
 
   def storedWaterCapacity(ants: AntsData): Long =
-    ants.repletes / u * waterPerReplete(ants.lineage)
+    (BigInt(ants.repletes / u) * waterPerReplete(ants.lineage)).min(BigInt(Long.MaxValue)).toLong
 
   def capacity(data: AllData): Long =
     ChamberBonuses.total(
       ChamberBonuses.total(
-        BasicResources.initial.water.maxAmount + storedWaterCapacity(data.ants),
+        ChamberBonuses
+          .total(BasicResources.initial.water.maxAmount, storedWaterCapacity(data.ants), 1),
         balance.UpgradeBalance.storageCapacity("water", data.upgrades),
         1
       ),

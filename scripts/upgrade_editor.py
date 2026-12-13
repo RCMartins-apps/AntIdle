@@ -73,8 +73,8 @@ class CatalogError(ValueError):
         self.response = response
 
 
-def read_catalog(bundle, source, command='--upgrade-catalog'):
-    result = subprocess.run(['node', str(bundle), command], input=source,
+def read_catalog(bundle, source, command='--upgrade-catalog', *args):
+    result = subprocess.run(['node', str(bundle), command, *args], input=source,
                             capture_output=True, text=True, encoding='utf-8', timeout=20)
     try:
         data = json.loads(result.stdout)
@@ -132,6 +132,15 @@ class EditorServer(ThreadingHTTPServer):
         elif route == EXPLORE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')
             catalog = json.loads(source)
+            catalog.setdefault('discoveries', metadata['gates'])
+            users = {}
+            for entry in json.loads(self.catalog_path(CATALOG).read_bytes()).values():
+                gate = entry.get('requirements', {}).get('discovery')
+                if gate:
+                    if gate not in metadata['discoveries']:
+                        raise ValueError(f"{gate} is required by {entry['title']}.")
+                    users.setdefault(gate, []).append(entry['title'])
+            metadata['researchUsers'] = users
             catalog.setdefault('layout', metadata['layout'])
             catalog.setdefault('scouts', metadata['scouts'])
             catalog.setdefault('trails', dict(minWorkers=5, maxWorkers=50, step=5, workersPerGuide=10, efficiency=60, supplies=100))
@@ -141,9 +150,12 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': json.loads(source)}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
-            data = {**metadata, 'catalog': json.loads(source)}
+            catalog = json.loads(source)
+            catalog['replete'].setdefault('promotion', metadata.pop('promotion'))
+            data = {**metadata, 'catalog': catalog}
         else:
-            data = read_catalog(self.bundle, source.decode('utf-8'))
+            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),
+                                str(self.catalog_path(CHAMBERS)), str(self.catalog_path(LINEAGE)))
         return self.response(data, source)
 
     def response(self, data, source):
