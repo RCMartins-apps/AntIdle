@@ -59,6 +59,8 @@ object PopulationBalance {
   @jsonNoExtraFields
   case class Caste(
       adultSugarPerSecond: Long,
+      eggSugar: Option[Long] = None,
+      eggProtein: Option[Long] = None,
       eggCare: Option[Long] = None,
       larvaCare: Option[Long] = None,
       pupaCare: Option[Long] = None,
@@ -105,8 +107,11 @@ object PopulationBalance {
             val care = List(caste.eggCare, caste.larvaCare, caste.pupaCare)
             val food = List(caste.larvalSugar, caste.larvalProtein)
             val develops = ids.take(3).contains(id)
+            val validPrice = caste.eggSugar.forall(v => develops && v > 0 && v <= 10000L * u) &&
+              caste.eggProtein.forall(v => id == "scout" && v >= 0 && v <= 10000L * u)
             val validDevelopment =
-              if (develops)
+              if (!validPrice) false
+              else if (develops)
                 care.forall(
                   _.exists(amount => amount >= u && amount <= 3600L * TicksPerSecond * u)
                 ) &&
@@ -143,6 +148,12 @@ object PopulationBalance {
   private var scenario: Option[Map[String, Caste]] = None
 
   def current: Map[String, Caste] = scenario.getOrElse(embedded)
+
+  def eggSugar(kind: String): Long = current(kind).eggSugar.getOrElse(kind match {
+    case "small"  => 5L * u
+    case "worker" => 10L * u
+    case "scout"  => 50L * u
+  })
 
   def development(kind: String): Development =
     if (kind == "emergency-small") recovery

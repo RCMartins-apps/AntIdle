@@ -7,6 +7,37 @@ import pt.rcmartins.antidle.model.{AllData, AntBrood}
 import zio.json._
 
 class PopulationBalanceSuite extends FunSuite {
+  test("egg payments follow the draft without changing larval feeding") {
+    val catalog = PopulationBalance.current
+    val edited = catalog
+      .updated("scout", catalog("scout").copy(eggProtein = Some(3L * u)))
+      .updated("small", catalog("small").copy(eggSugar = Some(7L * u)))
+    val original = PopulationBalance.development("scout")
+    assert(
+      PopulationBalance
+        .checked(catalog.updated("worker", catalog("worker").copy(eggSugar = Some(0L))).toJson)
+        .isLeft
+    )
+    PopulationBalance.withScenario(edited.toJson) {
+      val colony = AllData.initial.giveResources(sugar = 200L * u, protein = 10L * u)
+      assertEquals(BroodProgression.eggCost(colony.ants), 7L * u)
+      val paid = BroodProgression.lay(colony)
+      assertEquals(paid.basicResources.sugar.amount, colony.basicResources.sugar.amount - 7L * u)
+      val nest = colony.nestAttributes
+      val chamber = pt.rcmartins.antidle.model.Chamber.NurseryChamber(1)
+      val ready = colony.copy(
+        ants = colony.ants.copy(standardWorkersUnlocked = true),
+        nestAttributes = nest.copy(chambers = nest.chambers.copy(nurseryChamber = chamber))
+      )
+      val scout = ScoutProgression.lay(ready)
+      assertEquals(
+        scout.basicResources.protein.amount,
+        ready.basicResources.protein.amount - 3L * u
+      )
+      assertEquals(PopulationBalance.development("scout"), original)
+    }
+  }
+
   test("shipped care and upkeep match the existing caste defaults") {
     for (kind <- List("small", "worker", "scout"))
       assertEquals(PopulationBalance.development(kind), PopulationBalance.legacyDevelopment(kind))

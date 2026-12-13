@@ -547,6 +547,34 @@ def check_explore(browser, origin, catalog_path, output):
         page.close()
 
 
+def check_egg_price(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+        try:
+            page.goto(origin + '/population#site=scout&field=scout-eggProtein')
+            field = page.locator('#scout-eggProtein')
+            expect(field).to_be_focused()
+            field.fill('3')
+            page.get_by_role('button', name='Undo', exact=True).click()
+            expect(field).to_have_value('2')
+            page.get_by_role('button', name='Redo', exact=True).click()
+            field.evaluate("el => el.closest('details').open = true")
+            page.get_by_label('Sample eggs').fill('2')
+            preview = page.locator('#egg-bill')
+            expect(preview).to_contain_text('6', timeout=20000)
+            preview.scroll_into_view_if_needed()
+            assert page.evaluate('document.documentElement.scrollWidth') <= width
+            if output:
+                page.screenshot(path=str(output / f'egg_price-{width}.png'))
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved Population', timeout=20000)
+            page.reload()
+            expect(field).to_have_value('3')
+            field.fill('2')
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved Population', timeout=20000)
+        finally:
+            page.close()
 def check_custom_chamber(browser, origin, output):
     for width in (390, 1280):
         page = browser.new_page(viewport={'width': width, 'height': 840})
@@ -776,6 +804,7 @@ def main():
                         check_population(browser, server.origin, population, output)
                         check_promotion(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
+                        check_egg_price(browser, server.origin, output)
                         check_passive_understanding(browser, server.origin, output)
                         check_custom_chamber(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)

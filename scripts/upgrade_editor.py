@@ -156,6 +156,12 @@ class EditorServer(ThreadingHTTPServer):
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),
                                 str(self.catalog_path(CHAMBERS)), str(self.catalog_path(LINEAGE)))
+        if route == POPULATION:
+            for caste, sugar in [('small', 5), ('worker', 10), ('scout', 50)]:
+                data['catalog'][caste].setdefault('eggSugar', sugar * data['unit'])
+            data['catalog']['scout'].setdefault('eggProtein', 2 * data['unit'])
+            base = json.loads(self.catalog_paths[COLONY_BASE].read_text(encoding='utf-8'))
+            data['startingSugar'] = base['startingStock']['sugar']
         return self.response(data, source)
 
     def response(self, data, source):

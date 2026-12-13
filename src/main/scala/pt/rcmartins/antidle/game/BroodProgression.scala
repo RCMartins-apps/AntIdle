@@ -40,7 +40,7 @@ object BroodProgression {
     else data
 
   def eggCost(ants: AntsData): Long =
-    if (ants.standardWorkersUnlocked) LayEggSugarCost else LayEggSugarCost / 2L
+    PopulationBalance.eggSugar(if (ants.standardWorkersUnlocked) "worker" else "small")
 
   def interval(
       ants: AntsData,

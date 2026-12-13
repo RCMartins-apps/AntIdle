@@ -52,7 +52,7 @@ object Prestige {
     _.copy(satelliteNests = true),
   )
 
-  val ProvisionSugar: Long = 3L * BroodProgression.eggCost(AntsData.initial)
+  def ProvisionSugar: Long = 3L * BroodProgression.eggCost(AntsData.initial)
   val FoundingProvisions = Understanding(
     "founding-provisions",
     "Founding Provisions",
