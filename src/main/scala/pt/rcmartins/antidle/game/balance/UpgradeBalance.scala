@@ -14,6 +14,33 @@ object ChamberLevelRequirement {
   implicit val codec: JsonCodec[ChamberLevelRequirement] = DeriveJsonCodec.gen
 }
 
+@jsonNoExtraFields
+@jsonExplicitNull
+case class ResearchPath(
+    upgrades: List[String] = Nil,
+    discovery: Option[String] = None,
+    chamberLevels: List[ChamberLevelRequirement] = Nil,
+    understandings: List[String] = Nil
+) {
+  def isEmpty: Boolean =
+    upgrades.isEmpty && discovery.isEmpty && chamberLevels.isEmpty && understandings.isEmpty
+
+  def met(data: AllData): Boolean =
+    upgrades.forall(id =>
+      UpgradeType.fromCatalogId(id).exists(t => data.upgrades.upgrades.get(t).exists(_.unlocked))
+    ) &&
+      UpgradeRequirements(
+        discovery = discovery,
+        chamberLevels = chamberLevels,
+        understandings = understandings
+      ).met(data)
+
+}
+
+object ResearchPath {
+  implicit val codec: JsonCodec[ResearchPath] = DeriveJsonCodec.gen
+}
+
 @jsonExplicitNull
 case class UpgradeRequirements(
     upgrades: List[UpgradeType] = Nil,
@@ -31,12 +58,16 @@ case class UpgradeRequirements(
     territoryContests: Int = 0,
     chamberLevels: List[ChamberLevelRequirement] = Nil,
     understandings: List[String] = Nil,
+    alternativePaths: List[ResearchPath] = Nil,
 ) {
   def met(data: AllData): Boolean =
-    chamberLevels.forall { requirement =>
-      ChamberPricing
-        .requirementKind(requirement.chamber)
-        .exists(kind => Construction.level(data.nestAttributes.chambers, kind) >= requirement.level)
+    (alternativePaths.isEmpty || alternativePaths.exists(_.met(data))) && chamberLevels.forall {
+      requirement =>
+        ChamberPricing
+          .requirementKind(requirement.chamber)
+          .exists(kind =>
+            Construction.level(data.nestAttributes.chambers, kind) >= requirement.level
+          )
     } &&
       understandings.forall(id =>
         Prestige.understandings.exists(u => u.id == id && u.owned(data.ants.lineage))

@@ -5,6 +5,7 @@ const form = el('upgrade');
 const viewport = el('viewport');
 const board = el('board');
 const labels = {
+  alternativePaths: 'Alternative paths',
   chamberLevels: 'Chamber levels',
   understandings: 'Understandings',
   tunnelingSpace: 'Tunneling Space',
@@ -189,10 +190,94 @@ function requirementNames(key, values = []) {
     : understandings[value] ?? value);
 }
 
+function describePath(path) {
+  return [
+    ...path.upgrades.map(id => draft[id]?.title ?? id),
+    ...(path.discovery ? [discoveries[path.discovery] ?? path.discovery] : []),
+    ...requirementNames('chamberLevels', path.chamberLevels),
+    ...requirementNames('understandings', path.understandings),
+  ].join(' + ');
+}
+
+function renderAlternativePaths(row) {
+  const paths = row.requirements.alternativePaths ??= [];
+  const details = element('details', undefined, 'field wide');
+  details.open = paths.length > 0;
+  details.append(element('summary', 'Alternative paths'));
+  const add = element('button', '+ Add path');
+  add.type = 'button';
+  add.dataset.validationField = 'requirements.alternativePaths';
+  add.disabled = paths.length >= 8;
+  const menu = (choices, current, update) => {
+    const select = element('select');
+    select.append(option('', 'None', !current),
+      ...Object.entries(choices).map(([id, label]) => option(id, label, id === current)));
+    select.onchange = () => { update(select.value); touch(); };
+    return select;
+  };
+  paths.forEach((path, index) => {
+    const group = element('fieldset', undefined, 'field wide');
+    group.append(element('legend', 'Path ' + (index + 1)));
+    const editList = (name, choices, values, getId, fromId, appendExtra) => {
+      const taken = values.map(getId);
+      values.forEach((value, index) => {
+        const id = getId(value);
+        const options = Object.fromEntries(Object.entries(choices)
+          .filter(([key]) => key === id || !taken.includes(key)));
+        if (!options[id]) options[id] = id;
+        group.append(field(name + ' ' + (index + 1), menu(options, id, next => {
+          if (next) values[index] = fromId(next, value);
+          else values.splice(index, 1);
+          renderForm();
+        })));
+        appendExtra?.(value, index);
+      });
+      group.append(field('Add ' + name.toLowerCase(), menu(
+        Object.fromEntries(Object.entries(choices).filter(([key]) => !taken.includes(key))),
+        '', id => {
+          if (id) values.push(fromId(id));
+          renderForm();
+        }
+      )));
+    };
+    editList('Prerequisite upgrade', Object.fromEntries(ids.filter(id => id !== selected)
+      .map(id => [id, draft[id].title])), path.upgrades, id => id, id => id);
+    group.append(field('Discovery', menu(discoveries, path.discovery, id => { path.discovery = id || null; })));
+    editList('Chamber', chambers, path.chamberLevels, c => c.chamber,
+      (id, previous) => ({chamber: id, level: previous?.level ?? 1}), (chamber, index) => {
+        const level = input('number', chamber.level);
+        level.min = '1';
+        level.max = '2147483647';
+        level.step = '1';
+        level.required = true;
+        level.oninput = event => {
+          if (!level.validity.valid) return;
+          chamber.level = level.valueAsNumber;
+          touch(event);
+        };
+        group.append(field('Minimum level ' + (index + 1), level));
+      });
+    editList('Understanding', understandings, path.understandings, id => id, id => id);
+    const remove = element('button', 'Remove path ' + (index + 1));
+    remove.type = 'button';
+    remove.onclick = () => { paths.splice(index, 1); renderForm(); touch(); };
+    group.append(remove);
+    details.append(group);
+  });
+  add.onclick = () => {
+    paths.push({upgrades: [], discovery: null, chamberLevels: [], understandings: []});
+    renderForm();
+    touch();
+  };
+  details.append(add);
+  return details;
+}
+
 function shortGates(row) {
   return Object.entries(row.requirements).flatMap(([key, value]) => {
     if (key === 'upgrades' || !value) return [];
     if (key === 'chamberLevels' || key === 'understandings') return requirementNames(key, value);
+    if (key === 'alternativePaths') return value.length ? [value.map(describePath).join(' or ')] : [];
     if (key === 'discovery') return [discoveries[value]];
     return [typeof value === 'number' ? value + ' ' + labelFor(key).toLowerCase() : labelFor(key)];
   }).join(' · ');
@@ -477,8 +562,9 @@ function renderForm() {
       requirements.append(field(label, controls, true));
     });
   }
+  requirements.append(renderAlternativePaths(row));
   for (const [key, value] of Object.entries(row.requirements)) {
-    if (['upgrades', 'chamberLevels', 'understandings'].includes(key)) continue;
+    if (['upgrades', 'chamberLevels', 'understandings', 'alternativePaths'].includes(key)) continue;
     if (key === 'discovery') {
       const menu = element('select');
       menu.dataset.validationField = 'requirements.' + key;
@@ -697,7 +783,8 @@ function upgradeReviewChanges() {
     }
     for (const [key, value] of Object.entries(after.requirements)) {
       if (key === 'upgrades' || JSON.stringify(before.requirements[key]) === JSON.stringify(value)) continue;
-      const display = v => ['chamberLevels', 'understandings'].includes(key)
+      const display = v => key === 'alternativePaths' ? (v ?? []).map(describePath).join(' or ') || 'None'
+        : ['chamberLevels', 'understandings'].includes(key)
         ? requirementNames(key, v).join(', ') || 'None'
         : key === 'discovery' ? (discoveries[v] ?? 'None')
         : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
