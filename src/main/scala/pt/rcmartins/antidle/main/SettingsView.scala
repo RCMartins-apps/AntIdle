@@ -2,6 +2,8 @@ package pt.rcmartins.antidle.main
 
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
+import org.scalajs.dom.window
+import pt.rcmartins.antidle.game.saves.{PlaytestCheckpoints, SaveLoad}
 import org.scalajs.dom.{HTMLDivElement, HTMLElement, HTMLSpanElement}
 import pt.rcmartins.antidle.game.{BuildInfo, CarcassProgression, Constants}
 import pt.rcmartins.antidle.game.ResourceIcons
@@ -12,6 +14,94 @@ private[main] object SettingsView {
   val CopySaveLabel = "Copy save to clipboard"
 
   import MainForm.{detailsTag, rememberDetails, summaryTag}
+
+  private def playtestCheckpoints: ReactiveHtmlElement[HTMLElement] = {
+    val snapshots = Var(List.empty[(String, PlaytestCheckpoints.Snapshot)])
+    val statusText = Var("")
+    val name = Var("")
+    def refresh(): Unit =
+      PlaytestCheckpoints.list().fold(statusText.set, snapshots.set)
+    def open(snapshot: PlaytestCheckpoints.Snapshot): Unit =
+      SaveLoad.decode(snapshot.save) match {
+        case Left(error) => statusText.set(error.message)
+        case Right(data) =>
+          val occupied = SaveLoad.previewSavedSlot(playtest = true) != Left(SaveLoad.Missing)
+          if (!occupied || window.confirm("Replace this build’s current playtest colony?")) {
+            SaveLoad.withWriteLock(
+              SaveLoad.saveImportedColony(data, playtest = true) match {
+                case Left(error) => statusText.set(error.message)
+                case Right(_) =>
+                  if (SaveLoad.inPlaytest) SaveLoad.restore(SaveLoad.Loaded(data, recovered = false), manual = true)
+                  else window.location.assign(SaveLoad.slotUrl(playtest = true))
+              },
+              () => statusText.set(SaveLoad.Unwritable.message)
+            )
+          }
+      }
+
+    detailsTag(
+      className := "mt-3",
+      onMountCallback(_ => refresh()),
+      summaryTag(onClick --> (_ => refresh()), "Playtest checkpoints"),
+      label("Checkpoint name", input(
+        className := "form-control",
+        typ := "text",
+        maxLength := 80,
+        controlled(value <-- name.signal, onInput.mapToValue --> name.writer)
+      )),
+      button(
+        typ := "button",
+        className := "btn btn-secondary mt-2",
+        "Capture current colony",
+        disabled <-- name.signal.map(_.trim.isEmpty),
+        onClick --> { _ =>
+          actionUpdater.writer.onNext { data =>
+            PlaytestCheckpoints.capture(name.now(), data).fold(
+              statusText.set,
+              _ => {
+                name.set("")
+                statusText.set("Checkpoint captured.")
+                refresh()
+              }
+            )
+            data
+          }
+        }
+      ),
+      p(role := "status", child.text <-- statusText.signal),
+      children <-- snapshots.signal.map(_.map { case (key, snapshot) =>
+        div(
+          className := "border rounded p-2 mb-2",
+          div(strong(snapshot.name)),
+          small(className := "d-block", s"${snapshot.capturedAt.take(10)} · ${snapshot.build}"),
+          div(
+            className := "d-flex flex-wrap gap-2 mt-1",
+            button(
+              typ := "button",
+              className := "btn btn-secondary",
+              "Open in playtest",
+              onClick --> (_ => open(snapshot))
+            ),
+            button(
+              typ := "button",
+              className := "btn btn-secondary",
+              "Download backup",
+              onClick --> (_ => SettingsActions.downloadBackup(snapshot.save))
+            ),
+            button(
+              typ := "button",
+              className := "btn btn-outline-secondary",
+              "Delete",
+              onClick --> { _ =>
+                if (window.confirm(s"Delete checkpoint “${snapshot.name}”?"))
+                  PlaytestCheckpoints.remove(key).fold(statusText.set, _ => refresh())
+              }
+            )
+          )
+        )
+      })
+    )
+  }
 
   private def statisticsDiv: ReactiveHtmlElement[HTMLElement] =
     detailsTag(
@@ -256,7 +346,8 @@ private[main] object SettingsView {
             dataAttr("bs-toggle") := "modal",
             dataAttr("bs-target") := s"#${Constants.ImportModalId}"
           )
-        )
+        ),
+        playtestCheckpoints
       ),
       sectionTag(
         className := "border rounded p-3",
