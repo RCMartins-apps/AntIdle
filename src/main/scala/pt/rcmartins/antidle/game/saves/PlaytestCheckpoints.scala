@@ -22,7 +22,9 @@ object PlaytestCheckpoints {
       (0 until storage.length).iterator
         .flatMap(index => Option(storage.key(index)))
         .filter(_.startsWith(Prefix))
-        .flatMap(key => Option(storage.getItem(key)).flatMap(_.fromJson[Snapshot].toOption).map(key -> _))
+        .flatMap(key =>
+          Option(storage.getItem(key)).flatMap(_.fromJson[Snapshot].toOption).map(key -> _)
+        )
         .toList
         .sortBy { case (_, snapshot) => snapshot.capturedAt }
         .reverse
@@ -35,7 +37,8 @@ object PlaytestCheckpoints {
       Try {
         val date = new js.Date()
         val key = Prefix + date.toISOString() + ":" + js.Math.random().toString
-        val snapshot = Snapshot(trimmed, date.toISOString(), BuildInfo.label, SaveLoad.saveString(data))
+        val snapshot =
+          Snapshot(trimmed, date.toISOString(), BuildInfo.label, SaveLoad.saveString(data))
         window.localStorage.setItem(key, snapshot.toJson)
       }.toEither.left.map(_ => "Could not save the checkpoint. Local storage may be full.")
   }
@@ -45,4 +48,5 @@ object PlaytestCheckpoints {
       require(key.startsWith(Prefix))
       window.localStorage.removeItem(key)
     }.toEither.left.map(_ => "Could not delete the checkpoint.")
+
 }

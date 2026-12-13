@@ -31,7 +31,8 @@ private[main] object SettingsView {
               SaveLoad.saveImportedColony(data, playtest = true) match {
                 case Left(error) => statusText.set(error.message)
                 case Right(_) =>
-                  if (SaveLoad.inPlaytest) SaveLoad.restore(SaveLoad.Loaded(data, recovered = false), manual = true)
+                  if (SaveLoad.inPlaytest)
+                    SaveLoad.restore(SaveLoad.Loaded(data, recovered = false), manual = true)
                   else window.location.assign(SaveLoad.slotUrl(playtest = true))
               },
               () => statusText.set(SaveLoad.Unwritable.message)
@@ -43,12 +44,15 @@ private[main] object SettingsView {
       className := "mt-3",
       onMountCallback(_ => refresh()),
       summaryTag(onClick --> (_ => refresh()), "Playtest checkpoints"),
-      label("Checkpoint name", input(
-        className := "form-control",
-        typ := "text",
-        maxLength := 80,
-        controlled(value <-- name.signal, onInput.mapToValue --> name.writer)
-      )),
+      label(
+        "Checkpoint name",
+        input(
+          className := "form-control",
+          typ := "text",
+          maxLength := 80,
+          controlled(value <-- name.signal, onInput.mapToValue --> name.writer)
+        )
+      ),
       button(
         typ := "button",
         className := "btn btn-secondary mt-2",
@@ -56,14 +60,16 @@ private[main] object SettingsView {
         disabled <-- name.signal.map(_.trim.isEmpty),
         onClick --> { _ =>
           actionUpdater.writer.onNext { data =>
-            PlaytestCheckpoints.capture(name.now(), data).fold(
-              statusText.set,
-              _ => {
-                name.set("")
-                statusText.set("Checkpoint captured.")
-                refresh()
-              }
-            )
+            PlaytestCheckpoints
+              .capture(name.now(), data)
+              .fold(
+                statusText.set,
+                _ => {
+                  name.set("")
+                  statusText.set("Checkpoint captured.")
+                  refresh()
+                }
+              )
             data
           }
         }
