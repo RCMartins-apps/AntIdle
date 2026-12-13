@@ -30,6 +30,9 @@ object BalanceMain {
   private case class ColonyBaseEditorFields(
       unit: Long,
       icons: Map[String, UpgradeTuning.CostIcon],
+      ticksPerSecond: Int,
+      earlyLayingTicks: Long,
+      standardLayingTicks: Long,
       jobs: ColonyBase.Jobs,
       milestones: Map[String, List[ColonyBase.Tier]],
       metrics: List[List[String]]
@@ -296,6 +299,26 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--preview-laying"))) {
+      val inputs = fs.readFileSync(0, "utf8").asInstanceOf[String].fromJson[List[Long]].toOption.get
+      require(
+        inputs.size == 4 && inputs
+          .take(2)
+          .forall(v => v >= 1 && v <= 3600L * Constants.TicksPerSecond) && inputs(2) >= 0 && inputs(
+          2
+        ) <= 100000 && inputs(3) >= 0 && inputs(3) <= 99
+      )
+      println(
+        inputs
+          .take(2)
+          .map(t =>
+            pt.rcmartins.antidle.game.BroodProgression
+              .effectiveInterval(t, inputs(2), 100L - inputs(3))
+          )
+          .toJson
+      )
+      return
+    }
     if (args.sameElements(Array("--validate-colony-base"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ColonyBase.checked(candidate) match {
@@ -308,6 +331,9 @@ object BalanceMain {
             ColonyBaseEditorFields(
               Constants.u,
               icons,
+              Constants.TicksPerSecond,
+              definition.earlyLayingTicks,
+              definition.standardLayingTicks,
               definition.jobs,
               definition.milestones,
               definition.goals.map(g => List(g.id, g.title))

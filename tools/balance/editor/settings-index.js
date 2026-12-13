@@ -55,6 +55,10 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
   const places = ['broodPlaces', 'colonyPlaces'].map(key => ({
     title: label(key), url: link('/colony-base', {field: 'base-bonuses-' + key}),
   }));
+  for (const [key, phase] of [['earlyLayingTicks', 'before'], ['standardLayingTicks', 'after']]) {
+    places.push({title: 'Queen laying interval · ' + phase + ' Standard Worker Development',
+      url: link('/colony-base', {field: 'laying-' + key})});
+  }
   const chamberBonuses = Object.keys(chambers.catalog).flatMap(chamber =>
     chambers.bonusFields.map(spec => ({
       title: (chambers.catalog[chamber].title ?? label(chamber)) + ' · ' + spec.label,

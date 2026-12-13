@@ -274,6 +274,36 @@ def check(browser, origin, tuning, output):
     phone.close()
 
 
+def check_laying(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+        try:
+            page.goto(origin + '/colony-base#field=laying-standardLayingTicks')
+            field = page.locator('#laying-standardLayingTicks')
+            expect(field).to_be_focused()
+            field.fill('15')
+            page.get_by_role('button', name='Undo', exact=True).click()
+            expect(field).to_have_value('20')
+            page.get_by_role('button', name='Redo', exact=True).click()
+            field.evaluate("el => el.closest('details').open = true")
+            page.locator('#preview-laying').click()
+            preview = page.locator('#laying-result')
+            expect(preview).to_contain_text('12 s', timeout=20000)
+            preview.scroll_into_view_if_needed()
+            assert page.evaluate('document.documentElement.scrollWidth') <= width
+            if output:
+                page.screenshot(path=str(output / f'laying-{width}.png'))
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+            page.reload()
+            expect(field).to_have_value('15')
+            field.fill('20')
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+        finally:
+            page.close()
+
+
 def check_milestones(browser, origin, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -637,6 +667,7 @@ def main():
                         with EditorServer(0, balance_bundle(), colony_base=base) as isolated:
                             Thread(target=isolated.serve_forever, daemon=True).start()
                             try:
+                                check_laying(browser, isolated.origin, output)
                                 check_milestones(browser, isolated.origin, output)
                             finally:
                                 isolated.shutdown()

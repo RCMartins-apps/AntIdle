@@ -51,6 +51,8 @@ object ColonyBase {
       broodPlaces: Int,
       colonyPlaces: Int,
       jobs: Jobs = Jobs(),
+      earlyLayingTicks: Long = 5L * TicksPerSecond,
+      standardLayingTicks: Long = 20L * TicksPerSecond,
       milestones: Map[String, List[Tier]] = defaults
   ) {
     lazy val goals = pt.rcmartins.antidle.game.ColonyMilestones.configure(this)
@@ -83,6 +85,11 @@ object ColonyBase {
         jobs.aphidProteinPerSecond
       )
       if (
+        List(definition.earlyLayingTicks, definition.standardLayingTicks)
+          .exists(t => t < 1 || t > 3600L * TicksPerSecond)
+      )
+        Left("Laying intervals must be between one tick and one hour.")
+      else if (
         definition.milestones.keySet != defaults.keySet || definition.milestones.exists {
           case (id, tiers) =>
             !tiers.map(_.id).startsWith(defaults(id).map(_.id)) ||
@@ -122,6 +129,13 @@ object ColonyBase {
   private var scenario: Option[Definition] = None
 
   def current: Definition = scenario.getOrElse(embedded)
+
+  private[game] def withDraft[A](draft: Definition)(run: => A): A = {
+    val previous = scenario
+    scenario = Some(draft)
+    try run
+    finally scenario = previous
+  }
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "A colony base scenario catalog is already active")
