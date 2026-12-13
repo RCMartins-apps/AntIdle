@@ -163,6 +163,8 @@ object UpgradeTuning {
   case class Catalog(
       unit: Long,
       discoveries: Map[String, String],
+      chambers: Map[String, String],
+      understandings: Map[String, String],
       icons: Map[String, CostIcon],
       bonusKinds: List[BonusKind],
       upgrades: Seq[Entry]
@@ -175,12 +177,15 @@ object UpgradeTuning {
   def catalog(candidate: String): Either[String, Catalog] =
     checkedCatalog(candidate).left.map(_.error)
 
-  def checkedCatalog(candidate: String): Either[CatalogProblem, Catalog] = {
+  def checkedCatalog(candidate: String, chambers: Map[String, String] = ChamberPricing.requirementTitles,
+      understandings: Map[String, String] = understandingTitles): Either[CatalogProblem, Catalog] = {
     val defaults = UpgradeBalance.definitions
-    checked(candidate).map(effective =>
+    checked(candidate, chambers, understandings).map(effective =>
       Catalog(
         Constants.u,
         DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
+        chambers,
+        understandings,
         costIcons,
         bonusKinds,
         UpgradeType
@@ -193,12 +198,32 @@ object UpgradeTuning {
   def load(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
     checked(candidate).left.map(_.error)
 
+  private def understandingTitles: Map[String, String] =
+    pt.rcmartins.antidle.game.Prestige.understandings.map(u => u.id -> u.title).toMap
+
   private def checked(
-      candidate: String
+      candidate: String,
+      chambers: => Map[String, String] = ChamberPricing.requirementTitles,
+      understandings: => Map[String, String] = understandingTitles
   ): Either[CatalogProblem, Map[UpgradeType, UpgradeDefinition]] =
     decode(candidate).left
       .map(CatalogProblem(_))
-      .flatMap(definitions => checkCycles(definitions).map(_ => definitions))
+      .flatMap { definitions =>
+        val invalid = definitions.toList.sortBy(_._1.name).flatMap { case (id, d) =>
+          val r = d.requirements
+          List(
+            Option.when(r.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
+              r.chamberLevels.map(_.chamber).distinct.size != r.chamberLevels.size)(
+              CatalogLocation(id.name, "requirements.chamberLevels")),
+            Option.when(r.understandings.exists(u => !understandings.contains(u)) ||
+              r.understandings.distinct.size != r.understandings.size)(
+              CatalogLocation(id.name, "requirements.understandings"))
+          ).flatten
+        }
+        if (invalid.nonEmpty) Left(CatalogProblem(
+          "Select unique, known chambers and Understandings and enter positive whole levels.", invalid))
+        else checkCycles(definitions).map(_ => definitions)
+      }
 
   private def decode(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
     candidate.fromJson[Json].flatMap {
@@ -277,14 +302,6 @@ object UpgradeTuning {
       Left(s"$name: costs must be non-negative, safely representable fixed-point integers")
     else if (required.productIterator.collect { case n: Int => n }.exists(_ < 0))
       Left(s"$name: thresholds must be non-negative")
-    else if (
-      required.chamberLevels.exists(r => r.level <= 0 || !ChamberPricing.embeddedChamberIds(r.chamber)) ||
-      required.chamberLevels.map(_.chamber).distinct.size != required.chamberLevels.size
-    ) Left(s"$name: use unique chambers and positive whole levels")
-    else if (
-      required.understandings.distinct != required.understandings ||
-      required.understandings.exists(id => !LineageBalance.current.understandings.contains(id))
-    ) Left(s"$name: use unique, known Understandings")
     else if (required.upgrades.distinct != required.upgrades)
       Left(s"$name: repeated upgrade prerequisite")
     else if (required.discovery.exists(id => !DiscoveryProgression.all.exists(_.id == id)))

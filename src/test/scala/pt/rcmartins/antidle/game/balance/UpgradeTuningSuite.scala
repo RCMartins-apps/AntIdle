@@ -14,6 +14,28 @@ class UpgradeTuningSuite extends FunSuite {
   private def change(id: UpgradeType)(f: UpgradeDefinition => UpgradeDefinition) =
     UpgradeTuning.load(encode(catalog.updated(id, f(catalog(id)))))
 
+  test("completed chamber levels and owned Understandings are both required") {
+    import pt.rcmartins.antidle.model._
+    val initial = AllData.initial
+    val requirements = UpgradeRequirements(
+      chamberLevels = List(ChamberLevelRequirement("Nursery", 2)),
+      understandings = List("shared-paths")
+    )
+    for (level <- List(1, 2); shared <- List(false, true)) {
+      val colony = initial.copy(
+        nestAttributes = initial.nestAttributes.copy(chambers =
+          initial.nestAttributes.chambers.copy(nurseryChamber = Chamber.NurseryChamber(level))),
+        ants = initial.ants.copy(lineage = initial.ants.lineage.copy(sharedPaths = shared))
+      )
+      assertEquals(requirements.met(colony), level == 2 && shared)
+    }
+    assert(change(StandardWorkers)(_.copy(requirements = requirements)).isRight)
+    assert(change(StandardWorkers)(_.copy(requirements =
+      requirements.copy(chamberLevels = List(ChamberLevelRequirement("Nursery", 0))))).isLeft)
+    assert(change(StandardWorkers)(_.copy(requirements =
+      requirements.copy(understandings = List("missing")))).isLeft)
+  }
+
   test("the complete catalog round trips with all stable upgrade IDs") {
     assertEquals(UpgradeTuning.load(encode(catalog)), Right(catalog))
     assert(UpgradeTuning.load(encode(catalog - StandardWorkers)).isLeft)

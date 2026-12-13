@@ -152,7 +152,8 @@ class EditorServer(ThreadingHTTPServer):
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             data = {**metadata, 'catalog': json.loads(source)}
         else:
-            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)))
+            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),
+                                str(self.catalog_path(CHAMBERS)), str(self.catalog_path(LINEAGE)))
         return self.response(data, source)
 
     def response(self, data, source):
