@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raid balance prototype · AntIdle</title>
+<style>
+body{font:16px/1.45 system-ui;background:#131613;color:#eee;margin:6vh auto;padding:0 16px;max-width:430px}
+section{padding:16px;background:#1a201b;border:1px solid #444d41;border-radius:12px}
+h1{font-size:19px;margin:0} header,label,footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+small,footer,aside{color:#bdc5b9;font-size:14px} b{color:#f4c578} output{display:block;margin:10px 0}
+input,progress{width:100%;accent-color:#e8b358} button,select{font:inherit;border:1px solid #62695b;background:#242a24;color:inherit;padding:8px;border-radius:7px}
+button{cursor:pointer} section button{background:#f1bf6d;color:#181810;border:none;font-weight:600;width:100%}
+button:disabled{opacity:.55;cursor:default} details,footer,section{margin:16px 0} summary{cursor:pointer}
+svg{width:1em;height:1em;vertical-align:-.14em;stroke:currentColor;fill:none;stroke-width:1.8}
+#result{color:#b4db99} [hidden]{display:none}
+</style>
+<svg style="display:none" aria-hidden="true"><defs>
+<path id="protein" d="M8 4C3 5 2 10 4 15s7 7 12 4 7-9 3-13-7-4-11-2ZM14 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+<path id="sugar" d="M12 2 21 7v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/>
+</defs></svg>
+<small>AntIdle · Explore / Map · Balance prototype</small>
+<section>
+<header><h1>Ring 1 · (−1, 0)</h1><b id="state"></b></header>
+<output id="result" aria-live="polite"></output>
+<div id="rival">
+<label for="growth">Adult ants <span id="adults"></span></label>
+<progress id="growth" max="75"></progress>
+<p>Win 100 now and secure a lasting <svg viewBox="0 0 24 24"><use href="#protein"/></svg> protein supply.</p>
+<details id="review">
+<summary>Review raid</summary>
+<p><label for="crew">Workers <b id="sent"></b></label><input id="crew" type="range" min="15" value="25"></p>
+<output id="risk"></output>
+<p><svg viewBox="0 0 24 24"><use href="#sugar"/></svg> <span id="cost"></span> sugar · 1 scout · 2 min</p>
+<button id="launch">Send raid</button>
+</details></div>
+<div id="held" hidden>
+<label for="staff">Foragers <b id="assigned"></b></label>
+<input id="staff" type="range" min="0" max="5" value="0">
+<svg viewBox="0 0 24 24"><use href="#protein"/></svg> <span id="rate"></span> protein/s · Held until founding
+</div>
+</section>
+<aside id="stock"></aside>
+<footer><button id="restart">Reset trial</button><button id="grow">Raise 5 workers</button><button id="skip">+2 min</button></footer>
+<small>Trial controls simulate growth and time. One scout travels with the raid. Keep 15 workers at home. The trial uses a separate browser save.</small>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const key = 'antidle.raidTrial.v1';
+const initial = () => ({workers:64, sugar:3000, protein:0, staff:0, held:false, mission:null, message:''});
+let trial = JSON.parse(localStorage.getItem(key)) || initial();
+const income = () => trial.held ? 0.1 + trial.staff * 0.06 : 0;
+function forecast(n) {
+  return {chance:Math.min(95, 50 + 2 * (n - 15)), losses:Math.max(1, 6 - Math.floor((n - 15) / 5))};
+}
+function advance(now) {
+  const mission = trial.mission;
+  if (mission && now >= mission.end) {
+    trial.mission = null;
+    trial.workers -= mission.losses;
+    trial.held = mission.win;
+    if (mission.win) trial.protein += 100;
+    trial.message = (mission.win ? 'Victory · +100 to stores' : 'Defeat · Regroup and retry') +
+      ' · ' + mission.losses + ' lost';
+    trial.last = mission.end;
+  }
+  if (trial.held) {
+    trial.protein += Math.max(0, now - trial.last) / 1000 * income();
+    trial.last = now;
+  }
+}
+function draw() {
+  const now = Date.now();
+  advance(now);
+  const adults = trial.workers + 1;
+  el('state').textContent = trial.held ? 'Held territory' : trial.mission ? 'Raid underway' : 'Rival colony';
+  el('result').textContent = trial.mission ? Math.ceil((trial.mission.end - now)/1000) + 's until return' : trial.message;
+  el('held').hidden = !trial.held;
+  el('rival').hidden = trial.held || !!trial.mission;
+  el('adults').textContent = adults + ' / 75';
+  el('growth').value = adults;
+  el('crew').max = trial.workers - 15;
+  const n = Number(el('crew').value);
+  const f = forecast(n);
+  el('sent').textContent = n + ' / ' + el('crew').max;
+  el('risk').textContent = f.chance + '% victory · Lose ' + f.losses + ' on victory or ' + (f.losses+3) +
+    ' on defeat · ' + (trial.workers-n) + ' workers remain home';
+  el('cost').textContent = 30*n;
+  el('launch').disabled = adults < 75 || trial.sugar < n*30 || !!trial.mission || trial.held;
+  el('staff').value = trial.staff;
+  el('assigned').textContent = trial.staff + ' / 5';
+  el('rate').textContent = '+' + income().toFixed(2);
+  el('stock').innerHTML = '<svg viewBox="0 0 24 24"><use href="#sugar"/></svg> ' + trial.sugar +
+    ' sugar · <svg viewBox="0 0 24 24"><use href="#protein"/></svg> ' + Math.floor(trial.protein) + ' protein';
+  localStorage.setItem(key, JSON.stringify(trial));
+}
+el('crew').oninput = draw;
+el('launch').onclick = () => {
+  const n = Number(el('crew').value);
+  const f = forecast(n);
+  const win = Math.random() * 100 < f.chance;
+  trial.sugar -= n * 30;
+  trial.mission = {end:Date.now()+120000, win, losses:f.losses+(win ? 0 : 3)};
+  draw();
+};
+el('staff').oninput = () => {
+  advance(Date.now());
+  trial.staff = Number(el('staff').value);
+  draw();
+};
+el('grow').onclick = () => { trial.workers += 5; draw(); };
+el('skip').onclick = () => {
+  if (trial.mission) trial.mission.end -= 120000;
+  else if (trial.held) trial.last -= 120000;
+  trial.sugar += 600;
+  draw();
+};
+el('restart').onclick = () => { trial = initial(); el('review').open = false; draw(); };
+draw();
+setInterval(() => { if (trial.mission || trial.held) draw(); }, 1000);
+</script>
+</html>
