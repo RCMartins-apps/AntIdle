@@ -11,6 +11,7 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.{
 
 object Construction {
   def level(chambers: AllChamberData, kind: ChamberType): Int = kind match {
+    case ChamberType.Custom(id)   => chambers.customLevels.getOrElse(id, 0).max(0)
     case ChamberType.Nest         => chambers.nestChamber.level
     case ChamberType.Queen        => chambers.queenChamber.level
     case ChamberType.FoodStorage  => chambers.foodStorageChamber.level
@@ -31,7 +32,12 @@ object Construction {
       upgrades: UpgradesData,
       kind: ChamberType
   ): Option[String] = {
-    if (kind == ChamberType.RoyalNursery && nest.chambers.royalNurseryChamber.level > 0)
+    if (
+      kind match {
+        case c: ChamberType.Custom => !ChamberPricing.available(c, upgrades); case _ => false
+      }
+    ) Some("Chamber unavailable")
+    else if (kind == ChamberType.RoyalNursery && nest.chambers.royalNurseryChamber.level > 0)
       Some("Already built")
     else if (kind == ChamberType.RoyalNursery && nest.buildQueue.exists(_.chamberType == kind))
       Some("Already queued")
@@ -53,6 +59,7 @@ object Construction {
         case ((planned, queue), task) =>
           val count = planned.getOrElse(task.chamberType, 0)
           val allowed = task.chamberType match {
+            case c: ChamberType.Custom => ChamberPricing.available(c, data.upgrades)
             case ChamberType.RoyalNursery =>
               data.upgrades(RoyalNurseryPlanning).unlocked &&
                 nest.chambers.royalNurseryChamber.level == 0 && count == 0

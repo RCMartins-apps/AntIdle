@@ -9,15 +9,18 @@ object DiscoveryProgression {
       title: String,
       destination: String,
       trips: Int,
-      description: String
+      description: String,
+      effect: Option[String] = None
   ) {
     def progress(data: ExplorationData): Int =
       Math.max(0, Math.min(trips, data.surveys.getOrElse(destination, 0)))
 
-    def found(data: ExplorationData): Boolean = progress(data) >= trips
+    def found(data: ExplorationData): Boolean = earned(data)(id) || progress(data) >= trips ||
+      all.exists(d => d.effect.contains(id) && (earned(data)(d.id) || d.progress(data) >= d.trips))
+
   }
 
-  val WildAphids = Discovery(
+  private val defaultWildAphids = Discovery(
     "wild-aphids",
     "Wild Aphids",
     "woodland-edge",
@@ -25,13 +28,13 @@ object DiscoveryProgression {
     "Research Aphid Tending in Upgrades to unlock a new sugar-producing worker task."
   )
 
-  val SeedCache =
+  private val defaultSeedCache =
     Discovery("seed-cache", "Seed Cache", "nectar-meadow", 2, "Reveals Seed Gathering.")
 
-  val DryTrail =
+  private val defaultDryTrail =
     Discovery("dry-trail", "Dry Trail", "rotten-log", 2, "Reveals a route through the dry ground.")
 
-  val DewPlants = Discovery(
+  private val defaultDewPlants = Discovery(
     "dew-plants",
     "Dew-covered Plants",
     "dry-clearing",
@@ -39,7 +42,7 @@ object DiscoveryProgression {
     s"Unlocks water scavenging, Replete Storage research and establishing the ${OutpostProgression.name} in Nest."
   )
 
-  val ResinSeep = Discovery(
+  private val defaultResinSeep = Discovery(
     "resin-seep",
     "Resin Seep",
     "fallen-pine",
@@ -47,7 +50,7 @@ object DiscoveryProgression {
     "Unlocks resin collection and Royal Nursery Planning."
   )
 
-  val ContestedGround = Discovery(
+  private val defaultContestedGround = Discovery(
     "contested-ground",
     "Contested Foraging Ground",
     "rival-food-cache",
@@ -55,7 +58,7 @@ object DiscoveryProgression {
     "A rival colony contests a rich food source. Hold it from Territory for recurring protein and disclosed losses."
   )
 
-  val AphidShelters = Discovery(
+  private val defaultAphidShelters = Discovery(
     "aphid-shelters",
     "Aphid Shelters",
     "aphid-thicket",
@@ -63,7 +66,7 @@ object DiscoveryProgression {
     "Unlocks Aphid Shelters research."
   )
 
-  val TrailLogistics = Discovery(
+  private val defaultTrailLogistics = Discovery(
     "trail-logistics",
     "Trail Logistics",
     "fallen-oak",
@@ -71,7 +74,7 @@ object DiscoveryProgression {
     "Unlocks Trail Logistics research."
   )
 
-  val CoordinatedExpeditions = Discovery(
+  private val defaultCoordinatedExpeditions = Discovery(
     "coordinated-expeditions",
     "Coordinated Expeditions",
     "root-hollow",
@@ -79,36 +82,72 @@ object DiscoveryProgression {
     "Unlocks Coordinated Expeditions research."
   )
 
-  val all: List[Discovery] = List(
-    ContestedGround,
-    WildAphids,
-    SeedCache,
-    DryTrail,
-    DewPlants,
-    ResinSeep,
-    AphidShelters,
-    TrailLogistics,
-    CoordinatedExpeditions
+  val stock: List[Discovery] = List(
+    defaultContestedGround,
+    defaultWildAphids,
+    defaultSeedCache,
+    defaultDryTrail,
+    defaultDewPlants,
+    defaultResinSeep,
+    defaultAphidShelters,
+    defaultTrailLogistics,
+    defaultCoordinatedExpeditions
   )
 
+  import balance.ExplorationBalance
+  def all: List[Discovery] = ExplorationBalance.current.discoveriesResolved
+  private def earned(data: ExplorationData): Set[String] =
+    data.earnedDiscoveries.getOrElse(Set.empty)
+
+  def restore(data: ExplorationData): ExplorationData = {
+    if (
+      data.earnedDiscoveries.nonEmpty || ExplorationBalance.current.discoveries == ExplorationBalance.defaults
+    ) data
+    else
+      data.copy(earnedDiscoveries =
+        Some(stock.filter(d => d.progress(data) >= d.trips).map(_.id).toSet)
+      )
+  }
+
+  def remember(data: ExplorationData): ExplorationData = {
+    if (
+      data.surveys.isEmpty || (data.earnedDiscoveries.isEmpty && ExplorationBalance.current.discoveries == ExplorationBalance.defaults)
+    ) return data
+    val ids = earned(data) ++ all.filter(_.found(data)).map(_.id)
+    data.copy(earnedDiscoveries = Some(ids))
+  }
+
+  private def configured(default: Discovery): Discovery =
+    all.find(_.id == default.id).getOrElse(default)
+
+  def WildAphids: Discovery = configured(defaultWildAphids)
+  def SeedCache: Discovery = configured(defaultSeedCache)
+  def DryTrail: Discovery = configured(defaultDryTrail)
+  def DewPlants: Discovery = configured(defaultDewPlants)
+  def ResinSeep: Discovery = configured(defaultResinSeep)
+  def ContestedGround: Discovery = configured(defaultContestedGround)
+  def AphidShelters: Discovery = configured(defaultAphidShelters)
+  def TrailLogistics: Discovery = configured(defaultTrailLogistics)
+  def CoordinatedExpeditions: Discovery = configured(defaultCoordinatedExpeditions)
   def hasUnfound(data: ExplorationData, destination: ExplorationDestination): Boolean =
     all.exists(discovery => discovery.destination == destination.id && !discovery.found(data))
 
   def has(data: ExplorationData, id: String): Boolean = all.exists(d => d.id == id && d.found(data))
 
   def recordReturn(data: AllData, destination: ExplorationDestination): AllData =
-    all.filter(_.destination == destination.id).foldLeft(data) { (current, discovery) =>
-      if (discovery.found(current.exploration)) current
-      else {
-        val progress = discovery.progress(current.exploration) + 1
-        val updated =
-          current.modify(_.exploration.surveys).using(_.updated(destination.id, progress))
-        if (progress == discovery.trips)
-          updated.addEvent(
-            EventLog.important(s"Discovery: ${discovery.title}! ${discovery.description}")
-          )
-        else updated
-      }
+    all.filter(d => d.destination == destination.id && d.id == ContestedGround.id).foldLeft(data) {
+      (current, discovery) =>
+        if (discovery.found(current.exploration)) current
+        else {
+          val progress = discovery.progress(current.exploration) + 1
+          val updated =
+            current.modify(_.exploration.surveys).using(_.updated(destination.id, progress))
+          if (progress == discovery.trips)
+            updated.addEvent(
+              EventLog.important(s"Discovery: ${discovery.title}! ${discovery.description}")
+            )
+          else updated
+        }
     }
 
   def unlockTasks(initial: AllData): AllData = {

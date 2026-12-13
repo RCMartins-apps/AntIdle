@@ -51,10 +51,15 @@ object ColonyBase {
       broodPlaces: Int,
       colonyPlaces: Int,
       jobs: Jobs = Jobs(),
+      earlyLayingTicks: Long = 5L * TicksPerSecond,
+      standardLayingTicks: Long = 20L * TicksPerSecond,
       milestones: Map[String, List[Tier]] = defaults
   ) {
     lazy val goals = pt.rcmartins.antidle.game.ColonyMilestones.configure(this)
-    lazy val standardRewards = milestones.values.forall(_.forall(_.sugarPercent == 1))
+    lazy val standardRewards = milestones.forall { case (id, tiers) =>
+      tiers.size == defaults(id).size && tiers.forall(_.sugarPercent == 1)
+    }
+
     lazy val rewardRatios = milestones.map { case (id, tiers) =>
       id -> tiers.scanLeft(BigInt(1) -> BigInt(1)) { case ((n, d), t) =>
         (n * (100 + t.sugarPercent), d * 100)
@@ -80,17 +85,26 @@ object ColonyBase {
         jobs.aphidProteinPerSecond
       )
       if (
+        List(definition.earlyLayingTicks, definition.standardLayingTicks)
+          .exists(t => t < 1 || t > 3600L * TicksPerSecond)
+      )
+        Left("Laying intervals must be between one tick and one hour.")
+      else if (
         definition.milestones.keySet != defaults.keySet || definition.milestones.exists {
           case (id, tiers) =>
-            tiers.map(_.id) != defaults(id).map(_.id) || tiers
-              .map(_.target) != tiers.map(_.target).sorted.distinct ||
+            !tiers.map(_.id).startsWith(defaults(id).map(_.id)) ||
+              tiers.size > 32 || tiers.map(_.id).distinct.size != tiers.size ||
+              tiers
+                .drop(defaults(id).size)
+                .exists(t => !t.id.matches(s"$id-custom-[a-z0-9-]{1,48}")) || tiers
+                .map(_.target) != tiers.map(_.target).sorted.distinct ||
               tiers.exists(t =>
                 t.target < 1 || t.target > Int.MaxValue || t.sugarPercent < 0 || t.sugarPercent > 10
               )
         }
       )
         Left(
-          "Keep all milestone IDs, strictly increasing positive targets and sugar rewards from 0 to 10%."
+          "Keep shipped tiers, up to 32 unique tiers per metric, strictly increasing positive targets and sugar rewards from 0 to 10%."
         )
       else if (rates.exists(rate => rate < 0L || rate > 1000L * u))
         Left("Job rates must be between 0 and 1000 resources per second")
@@ -115,6 +129,13 @@ object ColonyBase {
   private var scenario: Option[Definition] = None
 
   def current: Definition = scenario.getOrElse(embedded)
+
+  private[game] def withDraft[A](draft: Definition)(run: => A): A = {
+    val previous = scenario
+    scenario = Some(draft)
+    try run
+    finally scenario = previous
+  }
 
   private[antidle] def useScenarioCatalog(json: String): Unit = {
     require(scenario.isEmpty, "A colony base scenario catalog is already active")

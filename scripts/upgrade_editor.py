@@ -73,8 +73,8 @@ class CatalogError(ValueError):
         self.response = response
 
 
-def read_catalog(bundle, source, command='--upgrade-catalog'):
-    result = subprocess.run(['node', str(bundle), command], input=source,
+def read_catalog(bundle, source, command='--upgrade-catalog', *args):
+    result = subprocess.run(['node', str(bundle), command, *args], input=source,
                             capture_output=True, text=True, encoding='utf-8', timeout=20)
     try:
         data = json.loads(result.stdout)
@@ -124,12 +124,23 @@ class EditorServer(ThreadingHTTPServer):
         elif route == COLONY_BASE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-colony-base')
             catalog = json.loads(source)
+            for field in ('earlyLayingTicks', 'standardLayingTicks'):
+                catalog[field] = metadata.pop(field)
             catalog['jobs'] = metadata.pop('jobs')
             catalog['milestones'] = metadata.pop('milestones')
             data = {**metadata, 'catalog': catalog}
         elif route == EXPLORE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-exploration')
             catalog = json.loads(source)
+            catalog.setdefault('discoveries', metadata['gates'])
+            users = {}
+            for entry in json.loads(self.catalog_path(CATALOG).read_bytes()).values():
+                gate = entry.get('requirements', {}).get('discovery')
+                if gate:
+                    if gate not in metadata['discoveries']:
+                        raise ValueError(f"{gate} is required by {entry['title']}.")
+                    users.setdefault(gate, []).append(entry['title'])
+            metadata['researchUsers'] = users
             catalog.setdefault('layout', metadata['layout'])
             catalog.setdefault('scouts', metadata['scouts'])
             catalog.setdefault('relocation', dict(starter=10, batch=10, workers=5, scouts=1, sugar=10, seconds=30))
@@ -140,9 +151,12 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': json.loads(source)}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
-            data = {**metadata, 'catalog': json.loads(source)}
+            catalog = json.loads(source)
+            catalog['replete'].setdefault('promotion', metadata.pop('promotion'))
+            data = {**metadata, 'catalog': catalog}
         else:
-            data = read_catalog(self.bundle, source.decode('utf-8'))
+            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),
+                                str(self.catalog_path(CHAMBERS)), str(self.catalog_path(LINEAGE)))
         return self.response(data, source)
 
     def response(self, data, source):
@@ -203,6 +217,16 @@ class EditorHandler(BaseHTTPRequestHandler):
                     return
                 data = read_catalog(self.server.bundle, source, '--validate-exploration')
                 self.send_json(HTTPStatus.OK, data['generated' if self.path.endswith('/rings') else 'scoutPreview'])
+            except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+                self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
+            return
+        if self.path == '/api/colony-base/laying':
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size <= 256:
+                    raise ValueError('Expected two intervals and two sample bonuses.')
+                source = self.rfile.read(size).decode()
+                self.send_json(HTTPStatus.OK, read_catalog(self.server.bundle, source, '--preview-laying'))
             except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
                 self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
             return

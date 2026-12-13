@@ -9,6 +9,26 @@ import pt.rcmartins.antidle.game.saves.AllDataForSave
 import zio.json._
 
 class ColonyMilestonesSuite extends FunSuite {
+  test("appended scout tiers use existing lifetime totals and reject duplicate IDs") {
+    import balance.ColonyBase
+    val base = ColonyBase.current
+    val extra = ColonyBase.Tier("scouts-custom-test", 50L, 1)
+    def draft(tiers: List[ColonyBase.Tier]) = ColonyBase.checked(
+      base
+        .copy(milestones = base.milestones.updated("scouts", base.milestones("scouts") ++ tiers))
+        .toJson
+    )
+    val d = draft(List(extra)).toOption.get
+    val goal = d.goals.find(_.id == "scouts").get
+    def totals(n: Int) = StatisticsData(scoutsMatured = StatInt(0, n))
+    assertEquals(goal.next(totals(49)), Some(50L))
+    assertEquals(goal.next(totals(50)), None)
+    val (a, b) = ColonyMilestones.ratio(totals(50), d)
+    assertEquals(a * BigInt(100).pow(5), b * BigInt(101).pow(5))
+    assert(draft(List(extra, extra.copy(target = 60L))).isLeft)
+    assert(draft(List(extra.copy(target = 25L))).isLeft)
+  }
+
   val stats = StatisticsData(
     sugarU = StatLong(1000 * u, 1000 * u),
     proteinU = StatLong(100 * u, 100 * u),

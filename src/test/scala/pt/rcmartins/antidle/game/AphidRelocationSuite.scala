@@ -49,7 +49,7 @@ class AphidRelocationSuite extends FunSuite {
         nestAttributes = d.nestAttributes
           .copy(chambers = d.nestAttributes.chambers.copy(aphidChamber = Chamber.AphidChamber(3))),
         exploration = MapFixture.explored,
-        upgrades = d.upgrades.unlock(AphidTending, DefaultWorkers),
+        upgrades = d.upgrades.unlock(AphidTending, DefaultWorkers, AdditionalExpeditionSlot),
         unlocks = d.unlocks.copy(tabs = d.unlocks.tabs.copy(exploreTabUnlocked = true)),
         basicResources = d.basicResources.copy(
           sugar = BasicResource(500 * u, 1000 * u),

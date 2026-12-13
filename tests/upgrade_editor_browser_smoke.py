@@ -23,6 +23,29 @@ def save_changes(page):
     review_save(page).get_by_role('button', name='Confirm save', exact=True).click()
 
 
+def check_unlock_cycle(browser, origin, tuning, output):
+    original = tuning.read_bytes()
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        page.goto(origin + '/#upgrade=UnlockExplorerTask&field=requirements.discovery')
+        discovery = page.get_by_label('Discovery', exact=True)
+        expect(discovery).to_be_focused()
+        discovery.select_option('resin-seep')
+        save_changes(page)
+        status = page.locator('#status')
+        expect(status).to_contain_text('Local Exploration → Resin Seep → Local Exploration')
+        assert tuning.read_bytes() == original
+        if output:
+            page.screenshot(path=str(output / f'unlock-cycle-{width}.png'))
+        status.get_by_role('button').click()
+        expect(discovery).to_be_focused()
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(discovery).to_have_value('')
+        page.reload()
+        expect(discovery).to_have_value('')
+        page.close()
+
+
 def check(browser, origin, tuning, output):
     context = browser.new_context(viewport={'width': 1440, 'height': 940})
     page = context.new_page()
@@ -274,6 +297,36 @@ def check(browser, origin, tuning, output):
     phone.close()
 
 
+def check_laying(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+        try:
+            page.goto(origin + '/colony-base#field=laying-standardLayingTicks')
+            field = page.locator('#laying-standardLayingTicks')
+            expect(field).to_be_focused()
+            field.fill('15')
+            page.get_by_role('button', name='Undo', exact=True).click()
+            expect(field).to_have_value('20')
+            page.get_by_role('button', name='Redo', exact=True).click()
+            field.evaluate("el => el.closest('details').open = true")
+            page.locator('#preview-laying').click()
+            preview = page.locator('#laying-result')
+            expect(preview).to_contain_text('12 s', timeout=20000)
+            preview.scroll_into_view_if_needed()
+            assert page.evaluate('document.documentElement.scrollWidth') <= width
+            if output:
+                page.screenshot(path=str(output / f'laying-{width}.png'))
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+            page.reload()
+            expect(field).to_have_value('15')
+            field.fill('20')
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved colony base', timeout=20000)
+        finally:
+            page.close()
+
+
 def check_milestones(browser, origin, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -284,6 +337,17 @@ def check_milestones(browser, origin, output):
         save_changes(page)
         expect(page.locator('#status')).to_contain_text('strictly increasing', timeout=20000)
         page.locator('#workers-1-target').fill('12')
+        page.locator('#metric').select_option('scouts')
+        page.get_by_text('+ Add tier', exact=True).click()
+        page.get_by_label('Tier 5 target').fill('50')
+        page.locator('#sample-total').fill('49')
+        expect(page.locator('#tier-preview')).to_contain_text('Next at 50')
+        page.locator('#sample-total').fill('50')
+        expect(page.locator('#tier-preview')).to_contain_text('5 earned')
+        if output:
+            page.locator('#tier-preview').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'added-tier.png'))
+        page.locator('#metric').select_option('workers')
         page.locator('#workers-1-sugarPercent').fill('5')
         page.locator('#sample-total').fill('12')
         expect(page.locator('#tier-preview')).to_contain_text('1 earned · Sugar ×1.05 · Next at 25')
@@ -296,6 +360,8 @@ def check_milestones(browser, origin, output):
         page.get_by_text('Milestones', exact=True).click()
         page.locator('#metric').select_option('workers')
         expect(page.locator('#workers-1-target')).to_have_value('12')
+        page.locator('#metric').select_option('scouts')
+        expect(page.get_by_label('Tier 5 target')).to_have_value('50')
         assert page.evaluate('document.documentElement.scrollWidth') == 390
     finally:
         page.close()
@@ -350,6 +416,30 @@ def check_explore(browser, origin, catalog_path, output):
         page.get_by_role('button', name='Undo', exact=True).click()
         expect(knowledge).to_have_value('800')
         expect(page.locator('#knowledge-warning')).to_be_hidden()
+        page.get_by_text('Discoveries', exact=True).click()
+        picker = page.get_by_label('Discovery record')
+        picker.select_option('wild-aphids')
+        page.get_by_label('Source site').select_option('rotten-log')
+        page.get_by_label('Completed searches').select_option('2')
+        page.get_by_role('button', name='Update discovery').click()
+        expect(page.locator('#discovery-editor')).to_contain_text('Aphid Tending')
+        if output:
+            page.locator('#discovery-editor').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'discovery-editor.png'))
+        picker.select_option('')
+        page.get_by_label('Discovery ID').fill('custom-pool')
+        page.get_by_label('Display label').fill('Hidden pool')
+        page.get_by_label('Unlock effect').select_option('dew-plants')
+        page.get_by_role('button', name='Add discovery').click()
+        expect(page.get_by_label('Discovery prerequisite').locator('option[value="custom-pool"]')).to_have_count(1)
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        page.reload()
+        page.get_by_text('Discoveries', exact=True).click()
+        picker.select_option('wild-aphids')
+        expect(page.get_by_label('Source site')).to_have_value('rotten-log')
+        expect(page.get_by_label('Completed searches')).to_have_value('2')
+        page.reload()
         page.get_by_label('Base search time (s)').fill('90')
         page.get_by_label('Collect Insects · Finite deposit').fill('240')
         page.get_by_label('Collect Insects · Base trip time (s)').fill('25')
@@ -484,6 +574,36 @@ def check_explore(browser, origin, catalog_path, output):
         page.close()
 
 
+def check_custom_chamber(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 840})
+        page.goto(origin + '/chambers')
+        key = 'custom-resin-vault-' + str(width)
+        page.locator('#create-chamber').click()
+        page.locator('#new-name').fill('Resin Vault')
+        page.locator('#new-id').fill(key)
+        page.get_by_role('button', name='Add to draft', exact=True).click()
+        page.locator('#chamber-order').fill('30')
+        page.locator('#chamber-gate').select_option(index=1)
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(page.locator('#chamber-gate')).to_have_value('')
+        page.get_by_role('button', name='Redo', exact=True).click()
+        required = page.locator('#chamber-gate').input_value()
+        assert required
+        page.screenshot(path=str(output / f'custom-chamber-{width}.png'))
+        page.locator('#price-preview summary').click()
+        page.locator('#preview-resource').select_option('sugar')
+        expect(page.locator('#price-preview-result tbody tr').first.locator('td').last).to_have_text('10', timeout=20000)
+        with page.expect_response(lambda r: r.request.method == 'PUT') as response:
+            save_changes(page)
+        assert response.value.ok, response.value.text()
+        page.reload()
+        page.locator('#chamber').select_option(key)
+        expect(page.locator('#chamber-gate')).to_have_value(required)
+        expect(page.locator('#chamber-order')).to_have_value('30')
+        page.close()
+
+
 def check_lineage(browser, origin, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -514,8 +634,48 @@ def check_lineage(browser, origin, output):
         picker.select_option('satellite-nests')
         expect(page.locator('#satellite-nests-requires')).to_have_value('shared-paths')
         expect(page.get_by_label('DNA per founding')).to_have_value('2')
+        page.locator('#new-understanding').click()
+        page.locator('#rule-name').fill('Packed provisions')
+        page.get_by_text('Add to draft', exact=True).click()
+        page.get_by_label('Starting Protein').fill('12')
+        if output:
+            page.locator('#custom-packed-provisions-amount').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'custom-understanding.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        picker.select_option('custom-packed-provisions')
+        expect(page.get_by_label('Starting Protein')).to_have_value('12')
         assert page.evaluate('document.documentElement.scrollWidth') == 390
     finally:
+        page.close()
+
+
+def check_promotion(browser, origin, catalog_path, output):
+    for width, amount in [(390, '80'), (1280, '90')]:
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        page.goto(origin + '/population')
+        page.locator('#population-caste').select_option('replete')
+        page.locator('summary', has_text='Promotion').click()
+        water = page.locator('#promotion-water')
+        previous = water.input_value()
+        water.fill(amount)
+        expect(page.locator('#promotion-preview')).to_contain_text(
+            f'Capacity {3 * int(amount)} · With Dry Season {3 * (int(amount) + 25)}')
+        page.locator('#undo').click()
+        expect(water).to_have_value(previous)
+        page.locator('#redo').click()
+        expect(water).to_have_value(amount)
+        water.evaluate("el => el.closest('details').open = true")
+        page.screenshot(path=str(output / f'promotion-{width}.png'))
+        with page.expect_response(lambda r: r.request.method == 'PUT') as response:
+            save_changes(page)
+        assert response.value.ok
+        settings = json.loads(catalog_path.read_text())['replete']['promotion']
+        assert set(settings) == {'sugar', 'protein', 'water'}
+        page.reload()
+        page.locator('#population-caste').select_option('replete')
+        expect(water).to_have_value(amount)
         page.close()
 
 
@@ -603,19 +763,23 @@ def main():
                     launch = {'executable_path': chromium} if chromium else {}
                     browser = playwright.chromium.launch(**launch)
                     try:
+                        check_unlock_cycle(browser, server.origin, tuning, output)
                         check(browser, server.origin, tuning, output)
                         base = Path(directory) / 'milestone-base.json'
                         shutil.copyfile(balance_dir / 'colony-base.json', base)
                         with EditorServer(0, balance_bundle(), colony_base=base) as isolated:
                             Thread(target=isolated.serve_forever, daemon=True).start()
                             try:
+                                check_laying(browser, isolated.origin, output)
                                 check_milestones(browser, isolated.origin, output)
                             finally:
                                 isolated.shutdown()
                         check_relocation(browser, server.origin, output)
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
+                        check_promotion(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
+                        check_custom_chamber(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
                         page.locator('#chamber').select_option('Nest')
