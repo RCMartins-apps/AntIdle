@@ -215,17 +215,20 @@ object UpgradeTuning {
         val invalid = definitions.toList.sortBy(_._1.name).flatMap { case (id, d) =>
           val r = d.requirements
           List(
-            Option.when(r.alternativePaths.size > 8 || r.alternativePaths.distinct != r.alternativePaths ||
-              r.alternativePaths.exists { path =>
-                path.isEmpty ||
-                  path.upgrades.distinct != path.upgrades ||
-                  path.upgrades.exists(id => !UpgradeType.fromCatalogId(id).exists(definitions.contains)) ||
-                  path.discovery.exists(id => !DiscoveryProgression.all.exists(_.id == id)) ||
-                  path.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
-                  path.chamberLevels.map(_.chamber).distinct.size != path.chamberLevels.size ||
-                  path.understandings.distinct != path.understandings ||
-                  path.understandings.exists(id => !understandings.contains(id))
-              })(CatalogLocation(id.name, "requirements.alternativePaths")),
+            Option.when(
+              r.alternativePaths.size > 8 || r.alternativePaths.distinct != r.alternativePaths ||
+                r.alternativePaths.exists { path =>
+                  path.isEmpty ||
+                    path.upgrades.distinct != path.upgrades ||
+                    path.upgrades
+                      .exists(id => !UpgradeType.fromCatalogId(id).exists(definitions.contains)) ||
+                    path.discovery.exists(id => !DiscoveryProgression.all.exists(_.id == id)) ||
+                    path.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
+                    path.chamberLevels.map(_.chamber).distinct.size != path.chamberLevels.size ||
+                    path.understandings.distinct != path.understandings ||
+                    path.understandings.exists(id => !understandings.contains(id))
+                }
+            )(CatalogLocation(id.name, "requirements.alternativePaths")),
             Option.when(
               r.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
                 r.chamberLevels.map(_.chamber).distinct.size != r.chamberLevels.size
@@ -381,27 +384,42 @@ object UpgradeTuning {
   ): Either[CatalogProblem, Unit] = {
     val explore = UpgradeType.UnlockExplorerTask
     def common(r: UpgradeRequirements): Set[UpgradeType] =
-      r.upgrades.toSet ++ Option.when(r.discovery.nonEmpty || r.minimumRevealedSites > 0 ||
-        r.completedMissions > 0 || r.territoryContests > 0 || r.outpost)(explore)
+      r.upgrades.toSet ++ Option.when(
+        r.discovery.nonEmpty || r.minimumRevealedSites > 0 ||
+          r.completedMissions > 0 || r.territoryContests > 0 || r.outpost
+      )(explore)
 
     @tailrec def reachable(found: Set[UpgradeType]): Set[UpgradeType] = {
-      val next = found ++ definitions.iterator.collect { case (id, d)
-          if common(d.requirements).subsetOf(found) &&
-            (d.requirements.alternativePaths.isEmpty || d.requirements.alternativePaths.exists(p =>
-              p.upgrades.forall(u => UpgradeType.fromCatalogId(u).exists(found)) &&
-                (p.discovery.isEmpty || found(explore)))) => id }.toSet
+      val next = found ++ definitions.iterator.collect {
+        case (id, d)
+            if common(d.requirements).subsetOf(found) &&
+              (d.requirements.alternativePaths.isEmpty || d.requirements.alternativePaths.exists(
+                p =>
+                  p.upgrades.forall(u => UpgradeType.fromCatalogId(u).exists(found)) &&
+                    (p.discovery.isEmpty || found(explore))
+              )) =>
+          id
+      }.toSet
       if (next == found) next else reachable(next)
     }
 
     val blocked = (definitions.keySet -- reachable(Set.empty)).toList.sortBy(_.name)
     if (blocked.isEmpty) Right(())
-    else Left(CatalogProblem(
-      s"Unlock cycle: no independent path to ${blocked.map(id => definitions(id).title).mkString(", ")}",
-      blocked.map(id => CatalogLocation(id.name,
-        if (definitions(id).requirements.alternativePaths.nonEmpty) "requirements.alternativePaths"
-        else if (definitions(id).requirements.discovery.nonEmpty) "requirements.discovery"
-        else "requirements.upgrades"))
-    ))
+    else
+      Left(
+        CatalogProblem(
+          s"Unlock cycle: no independent path to ${blocked.map(id => definitions(id).title).mkString(", ")}",
+          blocked.map(id =>
+            CatalogLocation(
+              id.name,
+              if (definitions(id).requirements.alternativePaths.nonEmpty)
+                "requirements.alternativePaths"
+              else if (definitions(id).requirements.discovery.nonEmpty) "requirements.discovery"
+              else "requirements.upgrades"
+            )
+          )
+        )
+      )
   }
 
   // Every search and mission needs Local Exploration. Never infer a search gate

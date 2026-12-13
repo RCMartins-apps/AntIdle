@@ -46,6 +46,39 @@ def check_unlock_cycle(browser, origin, tuning, output):
         page.close()
 
 
+def check_alternative_paths(browser, origin, output):
+    for width, level in [(390,'2'),(1280,'3')]:
+        page=browser.new_page(viewport={'width':width,'height':850})
+        page.goto(origin+'/#upgrade=StandardWorkers&field=requirements.alternativePaths')
+        disclosure=page.locator('details').filter(has=page.get_by_text('Alternative paths',exact=True)).last
+        if disclosure.get_attribute('open') is None:
+            disclosure.locator('summary').press('Enter')
+        if not disclosure.get_by_role('group',name='Path 1',exact=True).count():
+            disclosure.get_by_role('button',name='+ Add path').press('Enter')
+            first=disclosure.get_by_role('group',name='Path 1',exact=True)
+            first.get_by_label('Add chamber',exact=True).select_option('Nursery')
+            first.get_by_label('Add chamber',exact=True).select_option('Nest')
+            disclosure.get_by_role('button',name='+ Add path').press('Enter')
+            disclosure.get_by_role('group',name='Path 2',exact=True).get_by_label('Discovery').select_option('resin-seep')
+        first=disclosure.get_by_role('group',name='Path 1',exact=True)
+        field=first.get_by_label('Minimum level 1')
+        previous=field.input_value()
+        field.fill(level)
+        page.get_by_role('button',name='Undo',exact=True).press('Enter')
+        expect(field).to_have_value(previous)
+        page.get_by_role('button',name='Redo',exact=True).press('Enter')
+        expect(field).to_have_value(level)
+        field.scroll_into_view_if_needed()
+        if output:
+            first.screenshot(path=str(output / f'alternative-path-{width}.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved to')
+        page.reload()
+        expect(field).to_have_value(level)
+        expect(first.get_by_label('Chamber 2',exact=True)).to_have_value('Nest')
+        page.close()
+
+
 def check(browser, origin, tuning, output):
     context = browser.new_context(viewport={'width': 1440, 'height': 940})
     page = context.new_page()
@@ -763,6 +796,7 @@ def main():
                     try:
                         check_unlock_cycle(browser, server.origin, tuning, output)
                         check(browser, server.origin, tuning, output)
+                        check_alternative_paths(browser, server.origin, output)
                         base = Path(directory) / 'milestone-base.json'
                         shutil.copyfile(balance_dir / 'colony-base.json', base)
                         with EditorServer(0, balance_bundle(), colony_base=base) as isolated:

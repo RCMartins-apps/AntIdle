@@ -24,7 +24,8 @@ class UpgradeTuningSuite extends FunSuite {
         ResearchPath(upgrades = List(UnlockFoodStorageChamber.name))
       )
     )
-    def met(ids: UpgradeType*) = common.met(initial.copy(upgrades = initial.upgrades.unlock(ids: _*)))
+    def met(ids: UpgradeType*) =
+      common.met(initial.copy(upgrades = initial.upgrades.unlock(ids: _*)))
     assert(!met(UnlockExplorerTask, StandardWorkers))
     assert(!met(UnlockFoodStorageChamber))
     assert(met(UnlockExplorerTask, StandardWorkers, UnlockQueensChamber))
@@ -35,10 +36,13 @@ class UpgradeTuningSuite extends FunSuite {
     val discovery = ResearchPath(discovery = Some("resin-seep"))
     val chamber = ResearchPath(chamberLevels = List(ChamberLevelRequirement("Nursery", 2)))
     def catalogWith(paths: List[ResearchPath]) =
-      change(UnlockExplorerTask)(d => d.copy(requirements =
-        d.requirements.copy(alternativePaths = paths)))
+      change(UnlockExplorerTask)(d =>
+        d.copy(requirements = d.requirements.copy(alternativePaths = paths))
+      )
     assert(catalogWith(List(discovery, chamber)).isRight)
-    assert(catalogWith(List(discovery, ResearchPath(upgrades = List(UnlockExplorerTask.name)))).isLeft)
+    assert(
+      catalogWith(List(discovery, ResearchPath(upgrades = List(UnlockExplorerTask.name)))).isLeft
+    )
   }
 
   test("completed chamber levels and owned Understandings are both required") {

@@ -201,7 +201,7 @@ function describePath(path) {
 
 function renderAlternativePaths(row) {
   const paths = row.requirements.alternativePaths ??= [];
-  const details = element('details');
+  const details = element('details', undefined, 'field wide');
   details.open = paths.length > 0;
   details.append(element('summary', 'Alternative paths'));
   const add = element('button', '+ Add path');
@@ -218,31 +218,46 @@ function renderAlternativePaths(row) {
   paths.forEach((path, index) => {
     const group = element('fieldset', undefined, 'field wide');
     group.append(element('legend', 'Path ' + (index + 1)));
-    const chamber = path.chamberLevels[0];
-    const level = input('number', chamber?.level ?? 1);
-    level.min = '1';
-    level.max = '2147483647';
-    level.step = '1';
-    level.disabled = !chamber;
-    level.required = true;
-    level.oninput = event => {
-      if (!level.validity.valid) return;
-      path.chamberLevels[0].level = level.valueAsNumber;
-      touch(event);
+    const editList = (name, choices, values, getId, fromId, appendExtra) => {
+      const taken = values.map(getId);
+      values.forEach((value, index) => {
+        const id = getId(value);
+        const options = Object.fromEntries(Object.entries(choices)
+          .filter(([key]) => key === id || !taken.includes(key)));
+        if (!options[id]) options[id] = id;
+        group.append(field(name + ' ' + (index + 1), menu(options, id, next => {
+          if (next) values[index] = fromId(next, value);
+          else values.splice(index, 1);
+          renderForm();
+        })));
+        appendExtra?.(value, index);
+      });
+      group.append(field('Add ' + name.toLowerCase(), menu(
+        Object.fromEntries(Object.entries(choices).filter(([key]) => !taken.includes(key))),
+        '', id => {
+          if (id) values.push(fromId(id));
+          renderForm();
+        }
+      )));
     };
-    group.append(
-      field('Prerequisite upgrade', menu(Object.fromEntries(ids.filter(id => id !== selected)
-        .map(id => [id, draft[id].title])), path.upgrades[0], id => { path.upgrades = id ? [id] : []; })),
-      field('Discovery', menu(discoveries, path.discovery, id => { path.discovery = id || null; })),
-      field('Chamber', menu(chambers, chamber?.chamber, id => {
-        path.chamberLevels = id ? [{chamber: id, level: chamber?.level ?? 1}] : [];
-        renderForm();
-      })),
-      field('Minimum level', level),
-      field('Understanding', menu(understandings, path.understandings[0], id => {
-        path.understandings = id ? [id] : [];
-      }))
-    );
+    editList('Prerequisite upgrade', Object.fromEntries(ids.filter(id => id !== selected)
+      .map(id => [id, draft[id].title])), path.upgrades, id => id, id => id);
+    group.append(field('Discovery', menu(discoveries, path.discovery, id => { path.discovery = id || null; })));
+    editList('Chamber', chambers, path.chamberLevels, c => c.chamber,
+      (id, previous) => ({chamber: id, level: previous?.level ?? 1}), (chamber, index) => {
+        const level = input('number', chamber.level);
+        level.min = '1';
+        level.max = '2147483647';
+        level.step = '1';
+        level.required = true;
+        level.oninput = event => {
+          if (!level.validity.valid) return;
+          chamber.level = level.valueAsNumber;
+          touch(event);
+        };
+        group.append(field('Minimum level ' + (index + 1), level));
+      });
+    editList('Understanding', understandings, path.understandings, id => id, id => id);
     const remove = element('button', 'Remove path ' + (index + 1));
     remove.type = 'button';
     remove.onclick = () => { paths.splice(index, 1); renderForm(); touch(); };
