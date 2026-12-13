@@ -577,6 +577,34 @@ def check_lineage(browser, origin, output):
         page.close()
 
 
+def check_promotion(browser, origin, catalog_path, output):
+    for width, amount in [(390, '80'), (1280, '90')]:
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        page.goto(origin + '/population')
+        page.locator('#population-caste').select_option('replete')
+        page.locator('summary', has_text='Promotion').click()
+        water = page.locator('#promotion-water')
+        previous = water.input_value()
+        water.fill(amount)
+        expect(page.locator('#promotion-preview')).to_contain_text(
+            f'Capacity {3 * int(amount)} · With Dry Season {3 * (int(amount) + 25)}')
+        page.locator('#undo').click()
+        expect(water).to_have_value(previous)
+        page.locator('#redo').click()
+        expect(water).to_have_value(amount)
+        water.evaluate("el => el.closest('details').open = true")
+        page.screenshot(path=str(output / f'promotion-{width}.png'))
+        with page.expect_response(lambda r: r.request.method == 'PUT') as response:
+            save_changes(page)
+        assert response.value.ok
+        settings = json.loads(catalog_path.read_text())['replete']['promotion']
+        assert set(settings) == {'sugar', 'protein', 'water'}
+        page.reload()
+        page.locator('#population-caste').select_option('replete')
+        expect(water).to_have_value(amount)
+        page.close()
+
+
 def check_population(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -673,6 +701,7 @@ def main():
                                 isolated.shutdown()
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
+                        check_promotion(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
                         check_custom_chamber(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)

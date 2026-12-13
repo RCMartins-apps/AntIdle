@@ -42,6 +42,8 @@ object BalanceMain {
     DeriveJsonEncoder.gen[ColonyBaseEditorFields]
 
   private case class PopulationEditorFields(
+      promotion: PopulationBalance.Promotion,
+      drySeasonBonus: Long,
       unit: Long,
       ticksPerSecond: Long,
       icons: Map[String, UpgradeTuning.CostIcon]
@@ -191,6 +193,8 @@ object BalanceMain {
         case Right(_) =>
           println(
             PopulationEditorFields(
+              PopulationBalance.Promotion(),
+              pt.rcmartins.antidle.game.DrySeasonChallenge.WaterBonus,
               Constants.u,
               Constants.TicksPerSecond,
               UpgradeTuning.costIcons
