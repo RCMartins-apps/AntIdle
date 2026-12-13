@@ -2,6 +2,7 @@
 
 const element = id => document.getElementById(id);
 const resourceNames = {sugar: 'Sugar', protein: 'Protein', water: 'Water', resin: 'Resin', knowledge: 'Knowledge', tunnelingSpace: 'Tunneling space'};
+const effects = {stock: 'Starting resource', broodNurseCare: 'Brood Nurse care', scoutDurationReduction: 'Shorter scouting missions'};
 function titles(catalog, metadata) {
   return Object.fromEntries(Object.entries(catalog.understandings).map(([id, r]) => [id, r.title ?? metadata.titles[id]]));
 }
@@ -54,7 +55,7 @@ const lineageEditor = {
     };
     const panel = element('custom-understanding');
     panel.replaceChildren();
-    if (rule.resource) {
+    if (id.startsWith('custom-')) {
       const title = document.createElement('input');
       title.value = rule.title;
       title.required = true;
@@ -64,9 +65,36 @@ const lineageEditor = {
       const resource = document.createElement('select');
       resource.id = id + '-resource';
       for (const [key, text] of Object.entries(resourceNames)) resource.append(new Option(text, key));
-      resource.value = rule.resource;
+      resource.value = rule.resource ?? 'protein';
+      const effect = document.createElement('select');
+      effect.id = id + '-effect';
+      for (const [type, text] of Object.entries(effects)) effect.append(new Option(text, type));
+      effect.value = rule.passive?.type ?? 'stock';
+      effect.onchange = () => change(() => {
+        if (effect.value === 'stock') {
+          delete rule.passive;
+          rule.resource = 'protein';
+          rule.amount = 10;
+        } else {
+          const percent = rule.passive?.percent ?? 10;
+          delete rule.resource;
+          delete rule.amount;
+          rule.passive = {type: effect.value, percent};
+        }
+      });
+      const percent = document.createElement('input');
+      percent.id = id + '-effect-percent';
+      percent.type = 'number';
+      percent.min = 1;
+      percent.max = 50;
+      percent.step = 1;
+      percent.required = true;
+      percent.value = rule.passive?.percent ?? 10;
+      percent.onchange = () => {
+        if (percent.validity.valid) change(() => { rule.passive.percent = percent.valueAsNumber; });
+      };
       resource.onchange = () => change(() => { rule.resource = resource.value; });
-      for (const [text, input] of [['Name', title], ['Starting resource', resource]]) {
+      for (const [text, input] of [['Name', title], ['Effect', effect], ...(rule.passive ? [['Effect (%)', percent]] : [['Starting resource', resource]])]) {
         const label = document.createElement('label');
         label.append(text, input);
         panel.append(label);
@@ -105,11 +133,11 @@ const lineageEditor = {
     return Object.entries(catalog.understandings).flatMap(([id, rule]) => {
       const names = titles(catalog, metadata);
       const previous = saved.understandings[id];
-      return ['title', 'resource', 'requires'].flatMap(key => {
+      return ['title', 'resource', 'requires', 'passive'].flatMap(key => {
         const old = previous?.[key];
-        const format = v => names[v] ?? resourceNames[v] ?? v ?? 'None';
-        return old === rule[key] ? [] : [{id, site: id, record: names[id], key,
-          label: {title: 'Name', resource: 'Resource', requires: 'Prerequisite'}[key],
+        const format = v => key === 'passive' && v ? effects[v.type] + ' · ' + v.percent + '%' : names[v] ?? resourceNames[v] ?? v ?? 'None';
+        return JSON.stringify(old) === JSON.stringify(rule[key]) ? [] : [{id, site: id, record: names[id], key,
+          label: {title: 'Name', resource: 'Resource', requires: 'Prerequisite', passive: 'Passive effect'}[key],
           before: format(old), after: format(rule[key])}];
       });
     });

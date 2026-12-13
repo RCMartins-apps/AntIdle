@@ -68,11 +68,14 @@ object Prestige {
     id, {
       val rule = balance.LineageBalance.current.understandings(id)
       val label =
-        if (rule.resource.contains("tunnelingSpace")) "tunneling space" else rule.resource.get
+        if (rule.resource.contains("tunnelingSpace")) "tunneling space"
+        else rule.resource.getOrElse("")
       Understanding(
         id,
         rule.title.get,
-        s"+${rule.amount.get} starting $label each founding (up to capacity).",
+        rule.passive.fold(
+          s"+${rule.amount.getOrElse(0L)} starting $label each founding (up to capacity)."
+        )(_.description),
         _.learnedIds.contains(id),
         l => l.copy(learnedIds = l.learnedIds + id)
       )
