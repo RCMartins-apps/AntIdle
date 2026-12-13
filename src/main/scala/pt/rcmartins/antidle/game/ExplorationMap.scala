@@ -148,9 +148,16 @@ object ExplorationMap {
       upgrades: UpgradesData = UpgradesData.initial,
       supported: Boolean = false,
       siteId: String = "surroundings",
-      catalog: ExplorationBalance.Definition = ExplorationBalance.current
+      catalog: ExplorationBalance.Definition = ExplorationBalance.current,
+      lineage: Lineage = Lineage()
   ): Long = {
-    val percent = UpgradeBalance.scoutDurationPercent(upgrades)
+    val lineageReduction = balance.LineageBalance
+      .passiveBonuses(lineage)
+      .collect { case balance.UpgradeBonus.ScoutDurationReduction(n) =>
+        n.toLong
+      }
+      .sum
+    val percent = (UpgradeBalance.scoutDurationPercent(upgrades) - lineageReduction).max(10L)
     val stationPercent = if (supported && !reveal) 60L else 100L
     val denominator = Math.max(1, count).toLong * 10000L
     val seconds =
@@ -190,7 +197,14 @@ object ExplorationMap {
       val party = ExplorationParty(
         0L,
         data.currentTick,
-        data.currentTick + scoutDuration(count, reveal, data.upgrades, supported, id),
+        data.currentTick + scoutDuration(
+          count,
+          reveal,
+          data.upgrades,
+          supported,
+          id,
+          lineage = data.ants.lineage
+        ),
         scouts = count.toLong * u,
         destination = id,
         ages = ages,
