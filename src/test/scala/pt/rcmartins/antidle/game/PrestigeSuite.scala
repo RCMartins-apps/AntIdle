@@ -32,8 +32,13 @@ class PrestigeSuite extends FunSuite {
       val purchased = Prestige.plan(colony, List("custom-care")).get
       val restored = purchased.toJson.fromJson[Lineage].toOption.get
       assert(restored.learnedIds("custom-care"))
-      assert(Prestige.plan(colony.copy(ants = colony.ants.copy(lineage = restored)), List("custom-care")).isEmpty)
-      val owned = restored.copy(learnedIds = restored.learnedIds ++ Set("custom-search", "custom-search-two"))
+      assert(
+        Prestige
+          .plan(colony.copy(ants = colony.ants.copy(lineage = restored)), List("custom-care"))
+          .isEmpty
+      )
+      val owned =
+        restored.copy(learnedIds = restored.learnedIds ++ Set("custom-search", "custom-search-two"))
       val upgrades = initial.upgrades
       val normalCare = BroodProgression.nurseContribution(10000L, upgrades, small = false)
       assertEquals(
