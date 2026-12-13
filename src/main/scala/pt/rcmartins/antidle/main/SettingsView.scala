@@ -3,7 +3,7 @@ package pt.rcmartins.antidle.main
 import com.raquo.laminar.api.L.{u => _, _}
 import com.raquo.laminar.nodes.ReactiveHtmlElement
 import org.scalajs.dom.window
-import pt.rcmartins.antidle.game.saves.{PlaytestCheckpoints, SaveLoad}
+import pt.rcmartins.antidle.game.saves.{BrowserStorage, PlaytestCheckpoints, SaveLoad}
 import org.scalajs.dom.{HTMLDivElement, HTMLElement, HTMLSpanElement}
 import pt.rcmartins.antidle.game.{BuildInfo, CarcassProgression, Constants}
 import pt.rcmartins.antidle.game.ResourceIcons
@@ -353,7 +353,7 @@ private[main] object SettingsView {
             dataAttr("bs-target") := s"#${Constants.ImportModalId}"
           )
         ),
-        playtestCheckpoints
+        Option.when(BrowserStorage.isPreview(window.location.pathname))(playtestCheckpoints)
       ),
       sectionTag(
         className := "border rounded p-3",

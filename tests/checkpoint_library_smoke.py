@@ -20,6 +20,20 @@ def check(browser, url, width):
     main_save = page.evaluate("localStorage.getItem('save')")
     assert main_save
     section = page.locator('details').filter(has=page.get_by_text('Playtest checkpoints', exact=True))
+    expect(section).to_have_count(0)
+    page.goto(url + 'pr-preview/pr-101/')
+    select_tab(page, 'Settings')
+    page.get_by_role('button', name='Import backup', exact=True).click()
+    page.get_by_label('Import file', exact=True).set_input_files(
+        {'name': 'main.save.txt', 'mimeType': 'text/plain', 'buffer': main_save.encode()}
+    )
+    page.get_by_role('button', name='Preview playtest import', exact=True).click()
+    with context.expect_page() as opened:
+        page.get_by_role('button', name='Import and open playtest tab', exact=True).click()
+    page = opened.value
+    expect(page.get_by_text('Playtest colony', exact=True)).to_be_visible()
+    select_tab(page, 'Settings')
+    section = page.locator('details').filter(has=page.get_by_text('Playtest checkpoints', exact=True))
     section.locator('summary').click()
     section.get_by_label('Checkpoint name').fill('First scout ready')
     section.get_by_role('button', name='Capture current colony').click()
@@ -32,6 +46,8 @@ def check(browser, url, width):
             section.locator('summary').click()
         expect(section.get_by_text('First scout ready', exact=True)).to_be_visible()
         page.screenshot(path=f'/tmp/checkpoint-library-{width}.png')
+        if number == 101:
+            page.once('dialog', lambda dialog: dialog.accept())
         section.get_by_role('button', name='Open in playtest').click()
         expect(page.get_by_text('Playtest colony', exact=True)).to_be_visible()
         assert page.evaluate("(n) => localStorage.getItem('save:playtest:pr-preview:' + n)", number)
