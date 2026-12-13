@@ -55,7 +55,10 @@ class ExpeditionStaffingSuite extends FunSuite {
   }
 
   test("scout reservations include the route minimum plus extras and prevent overbooking") {
-    val boosted = ExplorationHelper.start(colony, 5 * u, WoodlandEdge, 3)
+    val coordinated = colony.copy(upgrades =
+      colony.upgrades.unlock(UpgradesData.UpgradeType.AdditionalExpeditionSlot)
+    )
+    val boosted = ExplorationHelper.start(coordinated, 5 * u, WoodlandEdge, 3)
     assertEquals(ScoutProgression.available(boosted.ants, boosted.exploration), 2L * u)
     assert(!ExplorationHelper.canStart(boosted, 5 * u, WoodlandEdge, 3))
     assert(ExplorationHelper.canStart(boosted, 5 * u, WoodlandEdge, 0))
