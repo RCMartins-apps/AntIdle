@@ -192,7 +192,8 @@ class SecondPrestigeSuite extends FunSuite {
   test("Coordinated Expeditions permits one more real departure without relaxing crew costs") {
     def launch(d: AllData): AllData =
       ExplorationHelper.start(d, 5 * u, ExplorationDestination.NectarMeadow)
-    val oldFull = launch(launch(colony))
+    val coordinated = colony.copy(upgrades = colony.upgrades.unlock(AdditionalExpeditionSlot))
+    val oldFull = launch(launch(coordinated))
     assertEquals(launch(oldFull), oldFull)
     val expanded = oldFull.copy(upgrades = oldFull.upgrades.unlock(CoordinatedExpeditions))
     val sent = launch(expanded)

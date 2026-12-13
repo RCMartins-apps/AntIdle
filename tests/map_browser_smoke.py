@@ -227,6 +227,8 @@ def staffing_counts(page, width, saved):
 
 
 def check_mission_roster(page, width, ring, artifacts):
+    ring = copy.deepcopy(ring)
+    next(u for u in ring['upgrades']['upgrades'] if u['name'] == 'AdditionalExpeditionSlot')['unlocked'] = True
     load_game(page, ring)
     select_tab(page, 'Explore')
     page.locator('.map-hex[data-site="woodland-edge"]').click()

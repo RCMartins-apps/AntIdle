@@ -68,7 +68,7 @@ object LineageBalance {
     require(scenario.isEmpty); scenario = Some(read(json))
   }
 
-  private[game] def withDraft[A](json: String)(run: => A): A = {
+  private[antidle] def withDraft[A](json: String)(run: => A): A = {
     useScenarioCatalog(json);
     try run
     finally scenario = None

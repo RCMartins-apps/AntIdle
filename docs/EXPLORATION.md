@@ -69,8 +69,10 @@ once; no worker is stranded and no cargo can be replayed for another reward.
 
 A depleted hex remains recognizable and selectable, with no remaining mission.
 Its discoveries, purchased research and jobs remain learned. Scouts studying sites
-and workers collecting them share expedition slots. The fourth reveal opens a
-second slot; Expedition Coordination adds a third when purchased.
+and workers collecting them share expedition slots. Colonies start with one slot.
+Expedition Coordination I becomes available after two reveals and Local Exploration.
+Tier II requires four reveals and tier I. Each purchase adds one slot. Existing
+missions finish even when a loaded colony is above its current limit.
 
 Sugar collectors, scraps gatherers, aphids and outpost workers remain renewable
 colony jobs. Three studies at (0, 1) open **Dew Gatherers**: up to five standard

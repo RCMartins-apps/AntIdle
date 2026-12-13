@@ -47,6 +47,16 @@ object PopulationBalance {
   def royal: Royal = adult("daughter-queen").royal.getOrElse(Royal())
 
   @jsonNoExtraFields
+  case class Promotion(sugar: Long = 100L * u, protein: Long = 5L * u, water: Long = 100L * u) {
+    def valid: Boolean =
+      water > 0 && List(sugar, protein, water).forall(v => v >= 0 && v <= 10000L * u)
+
+  }
+
+  object Promotion { implicit val codec: JsonCodec[Promotion] = DeriveJsonCodec.gen[Promotion] }
+  def promotion: Promotion = adult("replete").promotion.getOrElse(Promotion())
+
+  @jsonNoExtraFields
   case class Caste(
       adultSugarPerSecond: Long,
       eggSugar: Option[Long] = None,
@@ -58,7 +68,8 @@ object PopulationBalance {
       larvalProtein: Option[Long] = None,
       minLifeMinutes: Option[Int] = None,
       maxLifeMinutes: Option[Int] = None,
-      royal: Option[Royal] = None
+      royal: Option[Royal] = None,
+      promotion: Option[Promotion] = None
   ) {
     def development: Development =
       Development(eggCare.get, larvaCare.get, pupaCare.get, larvalSugar.get, larvalProtein.get)
@@ -113,14 +124,17 @@ object PopulationBalance {
               case (None, None) => id == "daughter-queen"
               case _            => false
             }
-            Option.when(
-              caste.royal.exists(r =>
-                id != "daughter-queen" || !r.valid
-              ) || !validDevelopment || !validLife || caste.adultSugarPerSecond < 0L ||
-                caste.adultSugarPerSecond > 100L * u || caste.adultSugarPerSecond % TicksPerSecond != 0L
-            )(
-              s"$id: Invalid care, feeding, upkeep or lifespan settings."
-            )
+            if (caste.promotion.exists(r => id != "replete" || !r.valid))
+              Some(s"$id: Invalid promotion costs or water capacity.")
+            else
+              Option.when(
+                caste.royal.exists(r =>
+                  id != "daughter-queen" || !r.valid
+                ) || !validDevelopment || !validLife || caste.adultSugarPerSecond < 0L ||
+                  caste.adultSugarPerSecond > 100L * u || caste.adultSugarPerSecond % TicksPerSecond != 0L
+              )(
+                s"$id: Invalid care, feeding, upkeep or lifespan settings."
+              )
           }
           .nextOption()
           .toLeft(catalog)

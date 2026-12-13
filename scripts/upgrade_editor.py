@@ -150,9 +150,12 @@ class EditorServer(ThreadingHTTPServer):
             data = {**metadata, 'catalog': json.loads(source)}
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
-            data = {**metadata, 'catalog': json.loads(source)}
+            catalog = json.loads(source)
+            catalog['replete'].setdefault('promotion', metadata.pop('promotion'))
+            data = {**metadata, 'catalog': catalog}
         else:
-            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)))
+            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),
+                                str(self.catalog_path(CHAMBERS)), str(self.catalog_path(LINEAGE)))
         if route == POPULATION:
             for caste, sugar in [('small', 5), ('worker', 10), ('scout', 50)]:
                 data['catalog'][caste].setdefault('eggSugar', sugar * data['unit'])
