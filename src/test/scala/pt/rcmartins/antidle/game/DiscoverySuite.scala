@@ -178,4 +178,30 @@ class DiscoverySuite extends FunSuite {
       }
   }
 
+  test("moved discoveries use authored search counts and preserve saved grants") {
+    import balance.ExplorationBalance
+    val base = ExplorationBalance.current
+    val rules = base.discoveries.map(g =>
+      if (g.id == "wild-aphids") g.copy(destination = "rotten-log", trips = 2) else g
+    )
+    val edited = base.copy(discoveries = rules)
+    val gate = ExplorationBalance
+      .checked(edited.toJson)
+      .toOption
+      .get
+      .discoveriesResolved
+      .find(_.id == "wild-aphids")
+      .get
+    assert(!gate.found(ExplorationData(surveys = Map("rotten-log" -> 1))))
+    assert(gate.found(ExplorationData(surveys = Map("rotten-log" -> 2))))
+    val saved = ExplorationData(earnedDiscoveries = Some(Set(gate.id)))
+    assert(gate.found(saved.toJson.fromJson[ExplorationData].toOption.get))
+    assert(
+      ExplorationBalance
+        .checked(edited.copy(discoveries = rules.map(_.copy(destination = "missing"))).toJson)
+        .isLeft
+    )
+    assert(ExplorationBalance.checked(edited.copy(discoveries = rules.tail).toJson).isLeft)
+  }
+
 }
