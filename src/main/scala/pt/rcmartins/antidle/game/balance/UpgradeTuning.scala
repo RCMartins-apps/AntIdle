@@ -277,6 +277,14 @@ object UpgradeTuning {
       Left(s"$name: costs must be non-negative, safely representable fixed-point integers")
     else if (required.productIterator.collect { case n: Int => n }.exists(_ < 0))
       Left(s"$name: thresholds must be non-negative")
+    else if (
+      required.chamberLevels.exists(r => r.level <= 0 || !ChamberPricing.embeddedChamberIds(r.chamber)) ||
+      required.chamberLevels.map(_.chamber).distinct.size != required.chamberLevels.size
+    ) Left(s"$name: use unique chambers and positive whole levels")
+    else if (
+      required.understandings.distinct != required.understandings ||
+      required.understandings.exists(id => !LineageBalance.current.understandings.contains(id))
+    ) Left(s"$name: use unique, known Understandings")
     else if (required.upgrades.distinct != required.upgrades)
       Left(s"$name: repeated upgrade prerequisite")
     else if (required.discovery.exists(id => !DiscoveryProgression.all.exists(_.id == id)))

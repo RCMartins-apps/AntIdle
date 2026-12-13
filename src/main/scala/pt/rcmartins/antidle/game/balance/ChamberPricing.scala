@@ -39,6 +39,19 @@ object ChamberPricing {
   private val chambers =
     Set("Nest", "Queen", "FoodStorage", "Nursery", "Aphid", "Replete", "RoyalNursery", "Waste")
 
+  private val builtInKinds = List(
+    ChamberType.Nest, ChamberType.Queen, ChamberType.FoodStorage, ChamberType.Nursery,
+    ChamberType.Aphid, ChamberType.Replete, ChamberType.RoyalNursery, ChamberType.Waste
+  )
+
+  def requirementKind(id: String): Option[ChamberType] =
+    builtInKinds.find(_.toString == id).orElse(customKinds.find(_.id == id))
+
+  // Read identities without loading chamber gates, which themselves resolve upgrade IDs.
+  private[balance] lazy val embeddedChamberIds: Set[String] =
+    UpgradeOverrides.chambersJson.fromJson[Map[String, Definition]].toOption
+      .fold(chambers)(_.keySet)
+
   private val resources = Set("sugar", "protein", "water", "tunnelingSpace", "knowledge", "resin")
   private val MaxBase = 9007199254740991L
   private val MaxSlots = 1000
