@@ -1,4 +1,6 @@
 {
+  "earlyLayingTicks": 25,
+  "standardLayingTicks": 100,
   "startingStock": {
     "sugar": 100000,
     "tunnelingSpace": 0,

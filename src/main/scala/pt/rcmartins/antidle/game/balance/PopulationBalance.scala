@@ -47,6 +47,16 @@ object PopulationBalance {
   def royal: Royal = adult("daughter-queen").royal.getOrElse(Royal())
 
   @jsonNoExtraFields
+  case class Promotion(sugar: Long = 100L * u, protein: Long = 5L * u, water: Long = 100L * u) {
+    def valid: Boolean =
+      water > 0 && List(sugar, protein, water).forall(v => v >= 0 && v <= 10000L * u)
+
+  }
+
+  object Promotion { implicit val codec: JsonCodec[Promotion] = DeriveJsonCodec.gen[Promotion] }
+  def promotion: Promotion = adult("replete").promotion.getOrElse(Promotion())
+
+  @jsonNoExtraFields
   case class Caste(
       adultSugarPerSecond: Long,
       eggCare: Option[Long] = None,
@@ -58,7 +68,8 @@ object PopulationBalance {
       maxLifeMinutes: Option[Int] = None,
       royal: Option[Royal] = None,
       recoverySugar: Option[Long] = None,
-      recoverySeconds: Option[Long] = None
+      recoverySeconds: Option[Long] = None,
+      promotion: Option[Promotion] = None
   ) {
     def development: Development =
       Development(eggCare.get, larvaCare.get, pupaCare.get, larvalSugar.get, larvalProtein.get)
@@ -119,6 +130,8 @@ object PopulationBalance {
               Some(
                 s"$id: Recovery requires 1–10000 sugar and 1–3600 seconds on small workers only."
               )
+            else if (caste.promotion.exists(r => id != "replete" || !r.valid))
+              Some(s"$id: Invalid promotion costs or water capacity.")
             else
               Option.when(
                 caste.royal.exists(r =>

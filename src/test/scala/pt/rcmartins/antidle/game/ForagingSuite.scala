@@ -145,44 +145,36 @@ class ForagingSuite extends FunSuite {
     )
   }
 
-  test("paid mission slot requires two revealed sites and stacks with the fourth-reveal slot") {
-    val initial = AllData.initial.copy(
-      upgrades = plain.unlock(UnlockExplorerTask),
-      unlocks = AllData.initial.unlocks
-        .copy(tabs = AllData.initial.unlocks.tabs.copy(exploreTabUnlocked = true))
+  private val secondTier = Custom("custom-expedition-coordination-ii")
+
+  test("reveals gate research but only purchased tiers grant slots and persist") {
+    def at(count: Int, upgrades: UpgradesData) = AllData.initial.copy(
+      upgrades = upgrades,
+      exploration = ExplorationData(revealedSites = count)
     )
-    assert(
-      !AdditionalExpeditionSlot.shouldShow(
-        initial.copy(exploration = MapFixture.explored.copy(revealedSites = 1))
+    val explorer = plain.unlock(UnlockExplorerTask)
+    val first = explorer.unlock(AdditionalExpeditionSlot)
+    val both = first.unlock(secondTier)
+    assert(!AdditionalExpeditionSlot.shouldShow(at(1, explorer)))
+    assert(AdditionalExpeditionSlot.shouldShow(at(2, explorer)))
+    assert(!secondTier.shouldShow(at(4, explorer)))
+    assert(!secondTier.shouldShow(at(3, first)))
+    assert(secondTier.shouldShow(at(4, first)))
+    for ((owned, expected) <- List(explorer -> 1, first -> 2, both -> 3)) {
+      val colony = at(4, owned)
+      assertEquals(ExplorationProgression.maxParties(colony.exploration, owned), expected)
+      val restored = AllDataForSave.fromAllData(colony).toAllData
+      assertEquals(
+        ExplorationProgression.maxParties(restored.exploration, restored.upgrades),
+        expected
       )
-    )
-    assert(
-      AdditionalExpeditionSlot.shouldShow(
-        initial.copy(exploration = MapFixture.explored.copy(revealedSites = 6))
-      )
-    )
-    val purchased = plain.unlock(AdditionalExpeditionSlot)
-    assertEquals(ExplorationProgression.maxParties(ExplorationData(revealedSites = 2), plain), 1)
-    assertEquals(
-      ExplorationProgression.maxParties(ExplorationData(revealedSites = 2), purchased),
-      2
-    )
-    assertEquals(
-      ExplorationProgression.maxParties(ExplorationData(revealedSites = 4), purchased),
-      3
-    )
-    val saved = AllDataForSave.fromAllData(initial.copy(upgrades = purchased))
-    assertEquals(
-      ExplorationProgression
-        .maxParties(ExplorationData(revealedSites = 4), saved.toAllData.upgrades),
-      3
-    )
+    }
   }
 
   test("the engine enforces the purchased slot limit and releases slots on return") {
     val initial = AllData.initial.copy(
       ants = AntsData(workers = 20 * u, tasks = Seq(AntTask.Explorer -> 0L)),
-      upgrades = plain.unlock(UnlockExplorerTask, AdditionalExpeditionSlot),
+      upgrades = plain.unlock(UnlockExplorerTask, AdditionalExpeditionSlot, secondTier),
       exploration = MapFixture.explored.copy(revealedSites = 6),
       basicResources =
         AllData.initial.basicResources.copy(sugar = BasicResource(1000 * u, 1000 * u)),
@@ -194,8 +186,16 @@ class ForagingSuite extends FunSuite {
     )
     assertEquals(three.exploration.explorationParties.size, 3)
     assertEquals(ExplorationHelper.start(three, 5 * u, ExplorationDestination.WoodlandEdge), three)
+    // Older colonies could have three missions before buying tier II.
+    val legacy = AllDataForSave
+      .fromAllData(
+        three.copy(upgrades = plain.unlock(UnlockExplorerTask, AdditionalExpeditionSlot))
+      )
+      .toAllData
+    assertEquals(legacy.exploration.explorationParties.size, 3)
+    assert(!ExplorationHelper.canStart(legacy, 5 * u, ExplorationDestination.WoodlandEdge))
     val returned = TickUpdater.updateAllData(
-      three.copy(world =
+      legacy.copy(world =
         three.world.copy(currentTick = ExplorationDestination.WoodlandEdge.duration - 1L)
       )
     )

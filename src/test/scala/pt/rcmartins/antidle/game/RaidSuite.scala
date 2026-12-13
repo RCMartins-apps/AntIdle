@@ -27,7 +27,10 @@ class RaidSuite extends FunSuite {
       nestAttributes = d.nestAttributes.copy(chambers =
         d.nestAttributes.chambers.copy(nurseryChamber = Chamber.NurseryChamber(1))
       ),
-      upgrades = d.upgrades.unlock(UpgradesData.UpgradeType.DefaultWorkers),
+      upgrades = d.upgrades.unlock(
+        UpgradesData.UpgradeType.DefaultWorkers,
+        UpgradesData.UpgradeType.AdditionalExpeditionSlot
+      ),
       exploration = MapFixture.explored.copy(revealedSites = 6),
       basicResources = d.basicResources
         .copy(sugar = BasicResource(20000 * u, 30000 * u), protein = BasicResource(0L, 2000 * u)),

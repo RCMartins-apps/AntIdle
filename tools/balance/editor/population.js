@@ -34,6 +34,12 @@ function populationFields(caste, metadata) {
     result.push(field('recoverySugar', 'Recovery egg · Sugar', 1, 10000, 1, 'sugar'));
     result.push(field('recoverySeconds', 'Protected foraging (s)', 1, 3600));
   }
+  if (caste.id === 'replete') {
+    for (const [key, label] of [['sugar', 'Sugar cost'], ['protein', 'Protein cost'], ['water', 'Water per replete']]) {
+      result.push({...field(key, label, key === 'water' ? 1 / metadata.unit : 0, 10000, metadata.unit, key),
+        group: caste.id, id: 'promotion'});
+    }
+  }
   return result;
 }
 
@@ -63,6 +69,7 @@ const royalEditor = {
   },
   changes() { return []; },
   extraFields(catalog, site, metadata) {
+    this.showPromotion = null;
     if (site.id === 'small') {
       const panel = document.getElementById('population-fields');
       const details = document.createElement('details');
@@ -76,6 +83,32 @@ const royalEditor = {
       panel.append(details);
       return;
     }
+    if (site.id === 'replete') {
+      const panel = document.getElementById('population-fields');
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = 'Promotion';
+      const count = document.createElement('select');
+      for (let i = 0; i <= 100; i++) count.add(new Option(String(i), i));
+      count.value = '3';
+      const label = document.createElement('label');
+      label.append('Repletes ', count);
+      const capacity = document.createElement('output');
+      capacity.id = 'promotion-preview';
+      const show = () => {
+        const base = catalog.replete.promotion.water;
+        const amount = value => Number(count.value) * value / metadata.unit;
+        capacity.replaceChildren(workshopResourceIcon(metadata.icons.water),
+          ' Capacity ' + amount(base) + ' · With Dry Season ' + amount(base + metadata.drySeasonBonus));
+      };
+      count.onchange = show;
+      this.showPromotion = show;
+      details.append(summary, ...Array.from(panel.children).slice(-3), label, capacity);
+      panel.append(details);
+      show();
+      return;
+    }
+    this.showPromotion = null;
     if (site.id !== 'daughter-queen' || !catalog[site.id].royal) return;
     const panel = document.getElementById('population-fields');
     const details = document.createElement('details');
@@ -101,6 +134,7 @@ const royalEditor = {
         : 'No workers or brood · Queen forages for ' + recoverySeconds + ' s';
       return;
     }
+    this.showPromotion?.();
     const preview = document.getElementById('royal-preview');
     if (!preview) return;
     const r = catalog['daughter-queen'].royal;

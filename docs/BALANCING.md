@@ -222,7 +222,7 @@ Paths below start at `src/main/scala/pt/rcmartins/antidle/`.
 | Collection discovery, duration, crew, costs or rewards | `game/ExplorationDestination.scala`, the destination's named arguments |
 | Scout studies needed to find a discovery | `game/DiscoveryProgression.scala`, the discovery's `trips` |
 | Expedition Supplies tiers/prices/reveal requirements | Offline upgrade editor, `ExpeditionSupplies1`–`3` |
-| Natural second expedition slot | `ExplorationProgression.maxParties` (four revealed sites) |
+| Expedition slots beyond the first | Workshop → Upgrades → Expedition Coordination I and II → Revealed sites and expedition slot bonus |
 | Linear haul scaling, 5–50-worker bounds and step | `game/ExplorationProgression.scala` |
 | Automatic trail efficiency and guide ratio | `game/PheromoneTrails.scala`; see [rate analysis](EXPLORATION.md#shared-paths-collection-automation) |
 | Supplies/scout multipliers | `game/ExplorationProgression.scala` |

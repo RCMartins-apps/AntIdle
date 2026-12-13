@@ -5,6 +5,8 @@ const form = el('upgrade');
 const viewport = el('viewport');
 const board = el('board');
 const labels = {
+  chamberLevels: 'Chamber levels',
+  understandings: 'Understandings',
   tunnelingSpace: 'Tunneling Space',
   idleWorkers: 'Available workers',
   minimumRevealedSites: 'Revealed sites',
@@ -26,7 +28,7 @@ const nodeHeight = 101;
 const columnGap = 23;
 const sidePadding = 28;
 const columns = el('tree-columns');
-let unit, discoveries, icons, bonusKinds, savedRevision, ids, defaults, saved, draft, selected;
+let unit, discoveries, chambers, understandings, icons, bonusKinds, savedRevision, ids, defaults, saved, draft, selected;
 let scale = 1;
 let layout, drafts, staleDraft, recoveryFailed, saving = false;
 const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
@@ -181,9 +183,16 @@ function resizeBoard() {
   el('sheet').style.height = layout.height * scale + 'px';
 }
 
+function requirementNames(key, values = []) {
+  return values.map(value => key === 'chamberLevels'
+    ? (chambers[value.chamber] ?? value.chamber) + ' ≥ ' + value.level
+    : understandings[value] ?? value);
+}
+
 function shortGates(row) {
   return Object.entries(row.requirements).flatMap(([key, value]) => {
     if (key === 'upgrades' || !value) return [];
+    if (key === 'chamberLevels' || key === 'understandings') return requirementNames(key, value);
     if (key === 'discovery') return [discoveries[value]];
     return [typeof value === 'number' ? value + ' ' + labelFor(key).toLowerCase() : labelFor(key)];
   }).join(' · ');
@@ -418,8 +427,58 @@ function renderForm() {
   add.dataset.validationField = 'requirements.upgrades';
   requirements.append(field('Add prerequisite upgrade', add, true), tags);
 
+  for (const [key, choices, title] of [
+    ['chamberLevels', chambers, 'Chamber level'],
+    ['understandings', understandings, 'Understanding'],
+  ]) {
+    const values = row.requirements[key];
+    const chamber = key === 'chamberLevels';
+    const addCondition = element('select');
+    addCondition.dataset.validationField = 'requirements.' + key;
+    addCondition.append(option('', 'Choose condition'));
+    const selectedIds = values.map(value => chamber ? value.chamber : value);
+    for (const [id, label] of Object.entries(choices)) {
+      if (!selectedIds.includes(id)) addCondition.append(option(id, label));
+    }
+    addCondition.onchange = () => {
+      if (!addCondition.value || !form.reportValidity()) return;
+      values.push(chamber ? {chamber: addCondition.value, level: 1} : addCondition.value);
+      renderForm();
+      touch();
+    };
+    requirements.append(field('Add ' + title, addCondition, true));
+    values.forEach((value, index) => {
+      const id = chamber ? value.chamber : value;
+      const label = choices[id] ?? id;
+      const controls = element('div');
+      if (chamber) {
+        const level = input('number', value.level);
+        level.min = '1';
+        level.max = '2147483647';
+        level.step = '1';
+        level.required = true;
+        level.setAttribute('aria-label', label + ' minimum level');
+        level.addEventListener('input', event => {
+          if (!level.validity.valid) return;
+          value.level = level.valueAsNumber;
+          touch(event);
+        });
+        controls.append(level);
+      }
+      const remove = element('button', '×');
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Remove ' + label);
+      remove.onclick = () => {
+        values.splice(index, 1);
+        renderForm();
+        touch();
+      };
+      controls.append(remove);
+      requirements.append(field(label, controls, true));
+    });
+  }
   for (const [key, value] of Object.entries(row.requirements)) {
-    if (key === 'upgrades') continue;
+    if (['upgrades', 'chamberLevels', 'understandings'].includes(key)) continue;
     if (key === 'discovery') {
       const menu = element('select');
       menu.dataset.validationField = 'requirements.' + key;
@@ -560,6 +619,8 @@ function loadCatalog(catalog, recover = false) {
   }
   unit = catalog.unit;
   discoveries = catalog.discoveries;
+  chambers = catalog.chambers;
+  understandings = catalog.understandings;
   icons = catalog.icons;
   bonusKinds = catalog.bonusKinds;
   savedRevision = catalog.revision;
@@ -635,8 +696,10 @@ function upgradeReviewChanges() {
       }
     }
     for (const [key, value] of Object.entries(after.requirements)) {
-      if (key === 'upgrades' || before.requirements[key] === value) continue;
-      const display = v => key === 'discovery' ? (discoveries[v] ?? 'None')
+      if (key === 'upgrades' || JSON.stringify(before.requirements[key]) === JSON.stringify(value)) continue;
+      const display = v => ['chamberLevels', 'understandings'].includes(key)
+        ? requirementNames(key, v).join(', ') || 'None'
+        : key === 'discovery' ? (discoveries[v] ?? 'None')
         : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
       add('requirements.' + key, labelFor(key), display(before.requirements[key]), display(value));
     }

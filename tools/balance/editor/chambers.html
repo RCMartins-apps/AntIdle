@@ -23,6 +23,12 @@
   <main class="chamber-workspace">
     <form id="chamber-editor" class="inspector chamber-editor" hidden>
       <label>Chamber <select id="chamber"></select></label>
+      <button type="button" id="create-chamber">+ New chamber</button>
+      <div id="custom-fields" hidden>
+        <label>Name <input id="chamber-name" maxlength="64" required></label>
+        <label>Order <input id="chamber-order" type="number" min="0" max="2147483647" required></label>
+        <label>Requires <select id="chamber-gate"></select></label>
+      </div>
       <div id="capacity"></div>
       <div id="prices"></div>
     </form>
@@ -58,6 +64,15 @@
       <button type="button" class="stale-review-cancel" autofocus>Cancel</button>
       <button type="button" class="primary stale-review-apply">Reapply selected edits</button>
     </div>
+  </dialog>
+  <dialog id="new-chamber" class="draft-review" aria-labelledby="new-title">
+    <form>
+      <h2 id="new-title">New chamber</h2>
+      <label>Name <input id="new-name" required maxlength="64"></label>
+      <label>ID <input id="new-id" required maxlength="72" pattern="custom-[a-z0-9]+(-[a-z0-9]+)*"></label>
+      <button type="button" id="cancel-new">Cancel</button>
+      <button>Add to draft</button>
+    </form>
   </dialog>
 </body>
 </html>

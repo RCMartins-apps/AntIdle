@@ -9,7 +9,37 @@ const resources = {
   sugar: 'Sugar', protein: 'Protein', water: 'Water', resin: 'Resin',
   tunnelingSpace: 'Tunneling space', knowledge: 'Knowledge',
 };
-let metricTitles;
+let metricTitles, ticksPerSecond;
+const result = document.getElementById('laying-result');
+let previewVersion = 0;
+function clearPreview() {
+  previewVersion++;
+  result.textContent = '';
+}
+document.getElementById('laying-panel').oninput = clearPreview;
+document.getElementById('preview-laying').onclick = async () => {
+  const version = ++previewVersion;
+  const samples = ['sample-speed', 'sample-research'].map(id => document.getElementById(id));
+  if (![...samples, ...document.querySelectorAll('#laying input')].every(input => input.reportValidity())) return;
+  result.textContent = 'Calculating…';
+  try {
+    const response = await fetch('/api/colony-base/laying', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify([catalog.earlyLayingTicks, catalog.standardLayingTicks, ...samples.map(input => input.valueAsNumber)]),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    if (version === previewVersion) result.textContent = 'Before ' + data[0] / ticksPerSecond + ' s · After ' + data[1] / ticksPerSecond + ' s';
+  } catch (error) {
+    if (version === previewVersion) result.textContent = error.message;
+  }
+};
+
+function focusSetting(input) {
+  const panel = input?.closest('details');
+  if (panel) panel.open = true;
+  input?.focus();
+}
 let catalog, saved, unit, icons, revision, drafts;
 let stale = false, saving = false, dirty = false, recoveryFailed = false;
 const draftHistory = workshopDraftHistory(form, snapshot => {
@@ -63,7 +93,11 @@ function fields() {
     {record: 'Aphid Tender', group: 'aphid-tender', object: 'jobs', key: 'aphidsPerTender',
       label: 'Aphids per worker', scale: 1, min: 1},
   ];
-  return [...stock, ...storage, ...jobs,
+  const intervals = [['earlyLayingTicks', 'Before'], ['standardLayingTicks', 'After']].map(([key, phase]) => ({
+    record: 'Queen laying interval', group: 'laying', key, label: phase + ' Standard Worker Development (s)',
+    scale: ticksPerSecond, min: 1 / ticksPerSecond, max: 3600,
+  }));
+  return [...stock, ...storage, ...jobs, ...intervals,
     {record: 'Base bonuses', group: 'base-bonuses', key: 'broodPlaces', label: 'Brood places', scale: 1},
     {record: 'Base bonuses', group: 'base-bonuses', key: 'colonyPlaces', label: 'Colony places', scale: 1},
   ];
@@ -78,6 +112,7 @@ function valueOf(data, field) {
 }
 
 function render() {
+  clearPreview();
   renderTiers();
   const entries = fields();
   for (const id of new Set(entries.map(field => field.group))) document.getElementById(id).replaceChildren();
@@ -148,7 +183,7 @@ async function saveBase() {
 }
 
 request().then(data => {
-  ({catalog, unit, icons, revision} = data);
+  ({catalog, unit, icons, revision, ticksPerSecond} = data);
   metricTitles = Object.fromEntries(data.metrics);
   const picker = document.getElementById('metric');
   for (const [id, label] of data.metrics) picker.append(new Option(label, id));
@@ -157,7 +192,7 @@ request().then(data => {
   drafts = workshopDrafts(data.workspace, endpoint);
   const recovered = drafts.recover();
   stale = Boolean(recovered && recovered.revision !== revision);
-  if (recovered && !stale) catalog = {milestones: structuredClone(saved.milestones), ...recovered.catalog, jobs: recovered.catalog.jobs ?? structuredClone(saved.jobs)};
+  if (recovered && !stale) catalog = {...structuredClone(saved), ...recovered.catalog, jobs: recovered.catalog.jobs ?? structuredClone(saved.jobs)};
   draftHistory.reset(catalog);
   render();
   refresh(false);
@@ -168,7 +203,7 @@ request().then(data => {
     document.getElementById('milestones').open = true;
     renderTiers();
   }
-  if (!stale) form.querySelector('#' + CSS.escape(link.get('field') ?? 'missing'))?.focus();
+  if (!stale) focusSetting(form.querySelector('#' + CSS.escape(link.get('field') ?? 'missing')));
   workshopStaleDraft({
     entry: () => stale ? drafts.recover() : null,
     latest: () => saved,
@@ -178,7 +213,7 @@ request().then(data => {
       return typeof value === 'number' && field ? reviewAmount(value, field.scale) : JSON.stringify(value);
     },
     apply(merged) {
-      catalog = {milestones: structuredClone(saved.milestones), ...merged, jobs: merged.jobs ?? structuredClone(saved.jobs)};
+      catalog = {...structuredClone(saved), ...merged, jobs: merged.jobs ?? structuredClone(saved.jobs)};
       stale = false;
       draftHistory.reset(catalog);
       render();
@@ -191,7 +226,7 @@ request().then(data => {
       picker.value = field.metric;
       renderTiers();
     }
-    document.getElementById(fieldId(field)).focus();
+    focusSetting(document.getElementById(fieldId(field)));
   }, saveBase);
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -219,7 +254,7 @@ request().then(data => {
 function tierChanges() {
   return Object.entries(catalog.milestones).flatMap(([metric, tiers]) => tiers.flatMap((tier, i) =>
     ['target', 'sugarPercent'].flatMap(key => {
-      const old = saved.milestones[metric][i][key];
+      const old = saved.milestones[metric][i]?.[key] ?? 'New tier';
       return old === tier[key] ? [] : [{record: metricTitles[metric], metric, group: tier.id, key,
         label: 'Tier ' + (i + 1) + (key === 'target' ? ' target' : ' sugar %'),
         before: String(old), after: String(tier[key]), icon: key === 'target' ? null : icons.sugar}];
@@ -264,6 +299,30 @@ function renderTiers() {
       panel.append(row);
     }
   });
+  function commitTiers() {
+    draftHistory.record(catalog);
+    renderTiers();
+    refresh();
+  }
+  if (tiers.length > saved.milestones[metric].length) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '× Remove last draft tier';
+    remove.onclick = () => { tiers.pop(); commitTiers(); };
+    panel.append(remove);
+  }
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.textContent = '+ Add tier';
+  add.disabled = tiers.length >= 32 || tiers.at(-1).target >= 2147483647;
+  add.onclick = () => {
+    const target = Math.min(2147483647, tiers.at(-1).target * 2);
+    const id = metric + '-custom-' + crypto.randomUUID();
+    tiers.push({id, target, sugarPercent: 1});
+    commitTiers();
+    document.getElementById(id + '-target').focus();
+  };
+  panel.append(add);
   sample.oninput = preview;
   preview();
 }

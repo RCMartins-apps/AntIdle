@@ -163,6 +163,8 @@ object UpgradeTuning {
   case class Catalog(
       unit: Long,
       discoveries: Map[String, String],
+      chambers: Map[String, String],
+      understandings: Map[String, String],
       icons: Map[String, CostIcon],
       bonusKinds: List[BonusKind],
       upgrades: Seq[Entry]
@@ -175,12 +177,18 @@ object UpgradeTuning {
   def catalog(candidate: String): Either[String, Catalog] =
     checkedCatalog(candidate).left.map(_.error)
 
-  def checkedCatalog(candidate: String): Either[CatalogProblem, Catalog] = {
+  def checkedCatalog(
+      candidate: String,
+      chambers: Map[String, String] = ChamberPricing.requirementTitles,
+      understandings: Map[String, String] = understandingTitles
+  ): Either[CatalogProblem, Catalog] = {
     val defaults = UpgradeBalance.definitions
-    checked(candidate).map(effective =>
+    checked(candidate, chambers, understandings).map(effective =>
       Catalog(
         Constants.u,
         DiscoveryProgression.all.map(d => d.id -> d.title).toMap,
+        chambers,
+        understandings,
         costIcons,
         bonusKinds,
         UpgradeType
@@ -193,12 +201,39 @@ object UpgradeTuning {
   def load(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
     checked(candidate).left.map(_.error)
 
+  private def understandingTitles: Map[String, String] =
+    pt.rcmartins.antidle.game.Prestige.understandings.map(u => u.id -> u.title).toMap
+
   private def checked(
-      candidate: String
+      candidate: String,
+      chambers: => Map[String, String] = ChamberPricing.requirementTitles,
+      understandings: => Map[String, String] = understandingTitles
   ): Either[CatalogProblem, Map[UpgradeType, UpgradeDefinition]] =
     decode(candidate).left
       .map(CatalogProblem(_))
-      .flatMap(definitions => checkCycles(definitions).map(_ => definitions))
+      .flatMap { definitions =>
+        val invalid = definitions.toList.sortBy(_._1.name).flatMap { case (id, d) =>
+          val r = d.requirements
+          List(
+            Option.when(
+              r.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
+                r.chamberLevels.map(_.chamber).distinct.size != r.chamberLevels.size
+            )(CatalogLocation(id.name, "requirements.chamberLevels")),
+            Option.when(
+              r.understandings.exists(u => !understandings.contains(u)) ||
+                r.understandings.distinct.size != r.understandings.size
+            )(CatalogLocation(id.name, "requirements.understandings"))
+          ).flatten
+        }
+        if (invalid.nonEmpty)
+          Left(
+            CatalogProblem(
+              "Select unique, known chambers and Understandings and enter positive whole levels.",
+              invalid
+            )
+          )
+        else checkCycles(definitions).map(_ => definitions)
+      }
 
   private def decode(candidate: String): Either[String, Map[UpgradeType, UpgradeDefinition]] =
     candidate.fromJson[Json].flatMap {
@@ -245,7 +280,10 @@ object UpgradeTuning {
         val known = required.toMap
         unique(actual, path).flatMap { _ =>
           val requiredKeys = known.filterNot { case (key, value) =>
-            key == "bonuses" && value == Json.Arr()
+            (key == "bonuses" || (path.endsWith(".requirements") && Set(
+              "chamberLevels",
+              "understandings"
+            )(key))) && value == Json.Arr()
           }.keySet
           val actualKeys = actual.map(_._1).toSet
           if (!requiredKeys.subsetOf(actualKeys) || !actualKeys.subsetOf(known.keySet))
@@ -320,7 +358,51 @@ object UpgradeTuning {
           )
         } else dropReady(blocked)
       }
-    dropReady(dependencies.keySet)
+    dropReady(dependencies.keySet).flatMap(_ => checkExplorationGate(definitions))
+  }
+
+  // Every search and mission needs Local Exploration. Never infer a search gate
+  // from a collection route, which can have independent alternatives.
+  private def checkExplorationGate(
+      definitions: Map[UpgradeType, UpgradeDefinition]
+  ): Either[CatalogProblem, Unit] = {
+    val root = UpgradeType.UnlockExplorerTask
+    def gate(r: UpgradeRequirements): Option[(String, String)] =
+      r.discovery
+        .map(id => "discovery" -> DiscoveryProgression.all.find(_.id == id).fold(id)(_.title))
+        .orElse(Option.when(r.minimumRevealedSites > 0)("minimumRevealedSites" -> "Revealed sites"))
+        .orElse(Option.when(r.completedMissions > 0)("completedMissions" -> "Completed missions"))
+        .orElse(Option.when(r.territoryContests > 0)("territoryContests" -> "Territory contests"))
+        .orElse(Option.when(r.outpost)("outpost" -> "Satellite Outpost"))
+
+    @tailrec def visit(
+        paths: List[List[UpgradeType]],
+        seen: Set[UpgradeType]
+    ): Either[CatalogProblem, Unit] =
+      paths match {
+        case Nil => Right(())
+        case path :: rest =>
+          val id = path.head
+          if (seen(id)) visit(rest, seen)
+          else {
+            val r = definitions(id).requirements
+            gate(r) match {
+              case Some((key, target)) =>
+                val steps = path.reverse.map(i => definitions(i).title) ++ List(
+                  target,
+                  definitions(root).title
+                )
+                Left(
+                  CatalogProblem(
+                    "Unlock cycle: " + steps.mkString(" → "),
+                    List(CatalogLocation(id.name, "requirements." + key))
+                  )
+                )
+              case None => visit(rest ::: r.upgrades.map(_ :: path), seen + id)
+            }
+          }
+      }
+    visit(List(List(root)), Set.empty)
   }
 
 }

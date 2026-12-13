@@ -9,6 +9,29 @@ import pt.rcmartins.antidle.game.saves.AllDataForSave
 import zio.json._
 
 class BroodPipelineSuite extends FunSuite {
+  test("laying duration rounds up once after stacking research and chamber speed") {
+    assertEquals(BroodProgression.effectiveInterval(100L, 25L, 100L), 80L)
+    assertEquals(BroodProgression.effectiveInterval(26L, 25L, 90L), 19L)
+    assertEquals(BroodProgression.effectiveInterval(1L, 100L, 1L), 1L)
+    val base = balance.ColonyBase.current
+    assert(balance.ColonyBase.checked(base.copy(earlyLayingTicks = 0L).toJson).isLeft)
+  }
+
+  test("draft intervals apply to new workers and scouts without restarting a saved cooldown") {
+    val draft = balance.ColonyBase.current.copy(earlyLayingTicks = 13L, standardLayingTicks = 37L)
+    val nest = normal.nestAttributes
+    val ready = normal.copy(nestAttributes =
+      nest.copy(chambers = nest.chambers.copy(nurseryChamber = Chamber.NurseryChamber(1)))
+    )
+    val laid = balance.ColonyBase.withDraft(draft) {
+      assertEquals(BroodProgression.lay(fresh).ants.layingCooldown, 13L)
+      assertEquals(BroodProgression.lay(ready).ants.layingCooldown, 37L)
+      ScoutProgression.lay(ready)
+    }
+    assertEquals(laid.ants.layingCooldown, 37L)
+    assertEquals(load(laid).ants.layingCooldown, 37L)
+  }
+
   def fresh: AllData = AllData.initial
     .copy(world = AllData.initial.world.copy(saveSeed = 123L, currentTick = 0L, targetTick = 0L))
     .giveResources(sugar = 1000 * u)

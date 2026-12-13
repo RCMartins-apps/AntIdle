@@ -256,7 +256,7 @@
     "description": "Idle workers join a chosen default task and remain available for colony actions."
   },
   "AdditionalExpeditionSlot": {
-    "title": "Expedition Coordination",
+    "title": "Expedition Coordination I",
     "cost": {
       "sugar": 10000000,
       "protein": 0,
@@ -271,6 +271,43 @@
         "UnlockExplorerTask"
       ],
       "minimumRevealedSites": 2,
+      "discovery": null,
+      "nursery": false,
+      "outpost": false,
+      "aging": false,
+      "proteinDiscovered": false,
+      "minimumSmallWorkers": 0,
+      "earlyResearch": false,
+      "beyondWoodland": false,
+      "completedMissions": 0,
+      "matureWorkers": 0,
+      "territoryContests": 0
+    },
+    "description": "",
+    "bonuses": [
+      {
+        "type": "slotCapacity",
+        "slot": "expedition",
+        "count": 1
+      }
+    ]
+  },
+  "custom-expedition-coordination-ii": {
+    "title": "Expedition Coordination II",
+    "cost": {
+      "sugar": 10000000,
+      "protein": 0,
+      "water": 0,
+      "tunnelingSpace": 0,
+      "knowledge": 1000000,
+      "idleWorkers": 0,
+      "resin": 0
+    },
+    "requirements": {
+      "upgrades": [
+        "AdditionalExpeditionSlot"
+      ],
+      "minimumRevealedSites": 4,
       "discovery": null,
       "nursery": false,
       "outpost": false,
