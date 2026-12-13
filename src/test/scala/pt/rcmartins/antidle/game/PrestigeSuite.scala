@@ -8,6 +8,46 @@ import pt.rcmartins.antidle.game.saves.AllDataForSave
 import zio.json._
 
 class PrestigeSuite extends FunSuite {
+  test("passive Understandings are owned by stable ID and share the scout reduction cap") {
+    import balance.{LineageBalance, UpgradeBonus}
+    import zio.json._
+    val base = LineageBalance.current
+    val nurse = LineageBalance.Rule(
+      1,
+      1,
+      title = Some("Care"),
+      passive = Some(UpgradeBonus.BroodNurseCare(25))
+    )
+    val scout =
+      nurse.copy(title = Some("Search"), passive = Some(UpgradeBonus.ScoutDurationReduction(50)))
+    val draft = base.copy(understandings =
+      base.understandings ++ Map(
+        "custom-care" -> nurse,
+        "custom-search" -> scout,
+        "custom-search-two" -> scout
+      )
+    )
+    LineageBalance.withDraft(draft.toJson) {
+      val initial = pt.rcmartins.antidle.model.AllData.initial
+      val owned = initial.ants.lineage
+        .copy(learnedIds = Set("custom-care", "custom-search", "custom-search-two"))
+      val upgrades = initial.upgrades
+      val normalCare = BroodProgression.nurseContribution(10000L, upgrades, small = false)
+      assertEquals(
+        BroodProgression.nurseContribution(10000L, upgrades, small = false, lineage = owned),
+        normalCare * 5 / 4
+      )
+      assertEquals(
+        ExplorationMap.scoutDuration(1, true, upgrades, lineage = owned),
+        (ExplorationMap.scoutDuration(1, true, upgrades) + 9) / 10
+      )
+      assertEquals(
+        Prestige.startingResources(owned),
+        Prestige.startingResources(initial.ants.lineage)
+      )
+    }
+  }
+
   test("custom founding stock is capped, permanent, and owned by ID") {
     import balance.LineageBalance
     val current = LineageBalance.current

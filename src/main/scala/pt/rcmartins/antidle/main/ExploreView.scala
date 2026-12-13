@@ -293,13 +293,21 @@ private[main] object ExploreView {
           scoutPicker,
           span(
             className := "explore-duration",
-            child.text <-- scoutCrew.signal.combineWith(upgradesSignal, supported).map {
-              case (count, upgrades, stationSupport) =>
+            child.text <-- scoutCrew.signal
+              .combineWith(upgradesSignal, supported, antsSignal.map(_.lineage).distinct)
+              .map { case (count, upgrades, stationSupport, lineage) =>
                 prettyTimeFromTicks(
                   ExplorationMap
-                    .scoutDuration(count, id == "surroundings", upgrades, stationSupport, id)
+                    .scoutDuration(
+                      count,
+                      id == "surroundings",
+                      upgrades,
+                      stationSupport,
+                      id,
+                      lineage = lineage
+                    )
                 )
-            }
+              }
           )
         ),
         actionButton(
