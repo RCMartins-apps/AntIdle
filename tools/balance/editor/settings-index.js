@@ -93,6 +93,7 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
     sites.push({title: 'Scout missions · ' + title, url: link('/explore', {field: 'scouts-' + field})});
   }
   const populationFields = {
+    recoverySugar: 'Emergency recovery sugar', recoverySeconds: 'Emergency recovery foraging seconds',
     adultSugarPerSecond: 'Adult sugar upkeep', eggCare: 'Egg care time',
     larvaCare: 'Larval care time', pupaCare: 'Pupal care time', larvalSugar: 'Sugar per larva',
     larvalProtein: 'Protein per larva', minLifeMinutes: 'Minimum adult lifespan',

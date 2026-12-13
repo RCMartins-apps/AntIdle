@@ -6,8 +6,9 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.QueensRoutine
 
 /** A single queen-tended recovery brood; never a source of ordinary income. */
 object EmergencyRecovery {
-  val EggCost: Long = 5L * u
-  val ForagingTicks: Long = 25L * TicksPerSecond
+  private def settings = balance.PopulationBalance.adult("small")
+  def EggCost: Long = settings.recoverySugar.getOrElse(5L) * u
+  def ForagingTicks: Long = settings.recoverySeconds.getOrElse(25L) * TicksPerSecond
   val Kind: String = "emergency-small"
 
   def broodCount(ants: AntsData): Int = ants.eggsAndLarvae.count {

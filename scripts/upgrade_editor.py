@@ -151,6 +151,8 @@ class EditorServer(ThreadingHTTPServer):
         elif route == POPULATION:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             catalog = json.loads(source)
+            catalog['small'].setdefault('recoverySugar', 5)
+            catalog['small'].setdefault('recoverySeconds', 25)
             catalog['replete'].setdefault('promotion', metadata.pop('promotion'))
             data = {**metadata, 'catalog': catalog}
         else:

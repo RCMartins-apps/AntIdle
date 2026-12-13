@@ -30,6 +30,10 @@ function populationFields(caste, metadata) {
     result.push(field('minLifeMinutes', 'Minimum adult lifespan (min)', 1, 600));
     result.push(field('maxLifeMinutes', 'Maximum adult lifespan (min)', 1, 600));
   }
+  if (caste.id === 'small') {
+    result.push(field('recoverySugar', 'Recovery egg · Sugar', 1, 10000, 1, 'sugar'));
+    result.push(field('recoverySeconds', 'Protected foraging (s)', 1, 3600));
+  }
   if (caste.id === 'replete') {
     for (const [key, label] of [['sugar', 'Sugar cost'], ['protein', 'Protein cost'], ['water', 'Water per replete']]) {
       result.push({...field(key, label, key === 'water' ? 1 / metadata.unit : 0, 10000, metadata.unit, key),
@@ -60,8 +64,25 @@ function royalFields(metadata) {
 
 const royalEditor = {
   render() {},
+  normalize(catalog, metadata) {
+    return {...catalog, small: {...metadata.catalog.small, ...catalog.small}};
+  },
   changes() { return []; },
   extraFields(catalog, site, metadata) {
+    this.showPromotion = null;
+    if (site.id === 'small') {
+      const panel = document.getElementById('population-fields');
+      const details = document.createElement('details');
+      details.innerHTML = `<summary>Emergency recovery</summary>
+        <div class="chamber-bonus-list"></div>
+        <label id="sample-label">Manual · Sugar available <input form="preview-only" type="number" value="4" min="0" id="sample-stock"></label>
+        <output id="recovery-preview" aria-live="polite"></output>`;
+      details.querySelector('#sample-label').prepend(workshopResourceIcon(metadata.icons.sugar));
+      details.querySelector('div').append(...Array.from(panel.children).slice(-2));
+      details.querySelector('input#sample-stock').oninput = () => this.update(catalog);
+      panel.append(details);
+      return;
+    }
     if (site.id === 'replete') {
       const panel = document.getElementById('population-fields');
       const details = document.createElement('details');
@@ -104,6 +125,15 @@ const royalEditor = {
     this.metadata = metadata;
   },
   update(catalog) {
+    const recovery = document.getElementById('recovery-preview');
+    if (recovery) {
+      const stock = document.getElementById('sample-stock').valueAsNumber;
+      const {recoverySugar, recoverySeconds} = catalog.small;
+      recovery.textContent = !(stock >= 0) ? '' : stock >= recoverySugar
+        ? 'No workers or brood · Can pay for one egg when laying is ready'
+        : 'No workers or brood · Queen forages for ' + recoverySeconds + ' s';
+      return;
+    }
     this.showPromotion?.();
     const preview = document.getElementById('royal-preview');
     if (!preview) return;

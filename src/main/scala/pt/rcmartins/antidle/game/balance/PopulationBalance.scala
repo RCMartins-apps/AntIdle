@@ -67,6 +67,8 @@ object PopulationBalance {
       minLifeMinutes: Option[Int] = None,
       maxLifeMinutes: Option[Int] = None,
       royal: Option[Royal] = None,
+      recoverySugar: Option[Long] = None,
+      recoverySeconds: Option[Long] = None,
       promotion: Option[Promotion] = None
   ) {
     def development: Development =
@@ -119,7 +121,16 @@ object PopulationBalance {
               case (None, None) => id == "daughter-queen"
               case _            => false
             }
-            if (caste.promotion.exists(r => id != "replete" || !r.valid))
+            val recoveryValues = List(caste.recoverySugar, caste.recoverySeconds)
+            if (
+              (id != "small" && recoveryValues.exists(_.nonEmpty)) ||
+                caste.recoverySugar.exists(v => v < 1 || v > 10000) ||
+                caste.recoverySeconds.exists(v => v < 1 || v > 3600)
+            )
+              Some(
+                s"$id: Recovery requires 1–10000 sugar and 1–3600 seconds on small workers only."
+              )
+            else if (caste.promotion.exists(r => id != "replete" || !r.valid))
               Some(s"$id: Invalid promotion costs or water capacity.")
             else
               Option.when(
