@@ -29,8 +29,11 @@ class PrestigeSuite extends FunSuite {
     )
     LineageBalance.withDraft(draft.toJson) {
       val initial = pt.rcmartins.antidle.model.AllData.initial
-      val owned = initial.ants.lineage
-        .copy(learnedIds = Set("custom-care", "custom-search", "custom-search-two"))
+      val purchased = Prestige.plan(colony, List("custom-care")).get
+      val restored = purchased.toJson.fromJson[Lineage].toOption.get
+      assert(restored.learnedIds("custom-care"))
+      assert(Prestige.plan(colony.copy(ants = colony.ants.copy(lineage = restored)), List("custom-care")).isEmpty)
+      val owned = restored.copy(learnedIds = restored.learnedIds ++ Set("custom-search", "custom-search-two"))
       val upgrades = initial.upgrades
       val normalCare = BroodProgression.nurseContribution(10000L, upgrades, small = false)
       assertEquals(
