@@ -21,6 +21,23 @@ object ExplorationBalance {
     DiscoveryProgression.stock.map(d => Gate(d.id, d.title, d.destination, d.trips))
 
   @jsonNoExtraFields
+  case class Relocation(
+      starter: Long = 10,
+      batch: Long = 10,
+      workers: Long = 5,
+      scouts: Long = 1,
+      sugar: Long = 10,
+      seconds: Long = 30
+  ) {
+    def valid: Boolean = List(starter, batch).forall(v => v >= 1 && v <= 10000) &&
+      workers >= 1 && workers <= 50 && scouts >= 1 && scouts <= 3 &&
+      sugar >= 0 && sugar <= 10000 && seconds >= 1 && seconds <= 86400
+
+  }
+
+  object Relocation { implicit val codec: JsonCodec[Relocation] = DeriveJsonCodec.gen[Relocation] }
+
+  @jsonNoExtraFields
   case class Trails(
       minWorkers: Int = 5,
       maxWorkers: Int = 50,
@@ -118,6 +135,7 @@ object ExplorationBalance {
       routes: Map[String, Route],
       layout: List[Hex] = Nil,
       trails: Trails = Trails(),
+      relocation: Relocation = Relocation(),
       scouts: Scouts = Scouts(),
       discoveries: List[Gate] = defaults,
       generation: Option[OuterRings.Settings] = None
@@ -196,6 +214,8 @@ object ExplorationBalance {
         Left("Only custom discoveries can grant an additional shipped unlock.")
       else if (rules.minCrew < 1 || rules.maxCrew > 3 || rules.minCrew > rules.maxCrew)
         Left("Scout crew must be between 1 and 3, with minimum no greater than maximum.")
+      else if (!definition.relocation.valid)
+        Left("Invalid aphid relocation count, crew, sugar or duration.")
       else if (
         trail.minWorkers < 1 || trail.maxWorkers > 50 || trail.minWorkers > trail.maxWorkers || trail.step < 1 || trail.step > 50 || (trail.maxWorkers - trail.minWorkers) % trail.step != 0
       )

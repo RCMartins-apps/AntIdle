@@ -6,11 +6,12 @@ import pt.rcmartins.antidle.model.UpgradesData.UpgradeType.AphidTending
 
 /** Living aphids occupy chamber places; relocation gives no Knowledge or resource haul. */
 object AphidRelocation {
-  val Batch: Long = 10L
-  val Workers: Long = 5L * u
-  val Scouts: Long = u
-  val Duration: Long = 30L * TicksPerSecond
-  val Cost: ActionCost = ActionCost(sugar = 10L * u, idleWorkers = Workers)
+  private def rules = balance.ExplorationBalance.current.relocation
+  def Batch: Long = rules.batch
+  def Workers: Long = rules.workers * u
+  def Scouts: Long = rules.scouts * u
+  def Duration: Long = rules.seconds * TicksPerSecond
+  def Cost: ActionCost = ActionCost(sugar = rules.sugar * u, idleWorkers = Workers)
 
   def visible(data: AllData): Boolean = data.unlocks.tabs.exploreTabUnlocked &&
     data.upgrades(AphidTending).unlocked && DiscoveryProgression.WildAphids.found(data.exploration)
