@@ -23,6 +23,29 @@ def save_changes(page):
     review_save(page).get_by_role('button', name='Confirm save', exact=True).click()
 
 
+def check_unlock_cycle(browser, origin, tuning, output):
+    original = tuning.read_bytes()
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        page.goto(origin + '/#upgrade=UnlockExplorerTask&field=requirements.discovery')
+        discovery = page.get_by_label('Discovery', exact=True)
+        expect(discovery).to_be_focused()
+        discovery.select_option('resin-seep')
+        save_changes(page)
+        status = page.locator('#status')
+        expect(status).to_contain_text('Local Exploration → Resin Seep → Local Exploration')
+        assert tuning.read_bytes() == original
+        if output:
+            page.screenshot(path=str(output / f'unlock-cycle-{width}.png'))
+        status.get_by_role('button').click()
+        expect(discovery).to_be_focused()
+        page.get_by_role('button', name='Undo', exact=True).click()
+        expect(discovery).to_have_value('')
+        page.reload()
+        expect(discovery).to_have_value('')
+        page.close()
+
+
 def check(browser, origin, tuning, output):
     context = browser.new_context(viewport={'width': 1440, 'height': 940})
     page = context.new_page()
@@ -661,6 +684,7 @@ def main():
                     launch = {'executable_path': chromium} if chromium else {}
                     browser = playwright.chromium.launch(**launch)
                     try:
+                        check_unlock_cycle(browser, server.origin, tuning, output)
                         check(browser, server.origin, tuning, output)
                         base = Path(directory) / 'milestone-base.json'
                         shutil.copyfile(balance_dir / 'colony-base.json', base)

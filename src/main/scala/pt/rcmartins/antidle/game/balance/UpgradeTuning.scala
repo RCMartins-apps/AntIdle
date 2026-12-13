@@ -320,7 +320,50 @@ object UpgradeTuning {
           )
         } else dropReady(blocked)
       }
-    dropReady(dependencies.keySet)
+    dropReady(dependencies.keySet).flatMap(_ => checkExplorationGate(definitions))
+  }
+
+  // Every search and mission needs Local Exploration. Never infer a search gate
+  // from a collection route, which can have independent alternatives.
+  private def checkExplorationGate(
+      definitions: Map[UpgradeType, UpgradeDefinition]
+  ): Either[CatalogProblem, Unit] = {
+    val root = UpgradeType.UnlockExplorerTask
+    def gate(r: UpgradeRequirements): Option[(String, String)] =
+      r.discovery
+        .map(id => "discovery" -> DiscoveryProgression.all.find(_.id == id).fold(id)(_.title))
+        .orElse(Option.when(r.completedMissions > 0)("completedMissions" -> "Completed missions"))
+        .orElse(Option.when(r.territoryContests > 0)("territoryContests" -> "Territory contests"))
+        .orElse(Option.when(r.outpost)("outpost" -> "Satellite Outpost"))
+
+    @tailrec def visit(
+        paths: List[List[UpgradeType]],
+        seen: Set[UpgradeType]
+    ): Either[CatalogProblem, Unit] =
+      paths match {
+        case Nil => Right(())
+        case path :: rest =>
+          val id = path.head
+          if (seen(id)) visit(rest, seen)
+          else {
+            val r = definitions(id).requirements
+            gate(r) match {
+              case Some((key, target)) =>
+                val steps = path.reverse.map(i => definitions(i).title) ++ List(
+                  target,
+                  definitions(root).title
+                )
+                Left(
+                  CatalogProblem(
+                    "Unlock cycle: " + steps.mkString(" → "),
+                    List(CatalogLocation(id.name, "requirements." + key))
+                  )
+                )
+              case None => visit(rest ::: r.upgrades.map(_ :: path), seen + id)
+            }
+          }
+      }
+    visit(List(List(root)), Set.empty)
   }
 
 }

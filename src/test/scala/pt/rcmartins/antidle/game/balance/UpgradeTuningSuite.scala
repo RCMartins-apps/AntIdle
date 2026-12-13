@@ -231,6 +231,22 @@ class UpgradeTuningSuite extends FunSuite {
     )
   }
 
+  test("search access cannot depend on a discovery, even through another upgrade") {
+    val gate = UnlockFoodStorageChamber
+    val food = catalog(gate)
+    val draft = catalog.updated(
+      gate,
+      food.copy(requirements = food.requirements.copy(discovery = Some("resin-seep")))
+    )
+    val problem = UpgradeTuning.checkedCatalog(encode(draft)).left.toOption.get
+    assert(problem.error.contains("Resin Seep → Local Exploration"))
+    assertEquals(problem.locations, List(CatalogLocation(gate.name, "requirements.discovery")))
+    val explore = draft(UnlockExplorerTask)
+    val independent =
+      explore.copy(requirements = UpgradeRequirements(), cost = ActionCost(sugar = 100000000L))
+    assert(UpgradeTuning.load(encode(draft.updated(UnlockExplorerTask, independent))).isRight)
+  }
+
   test("purchase dependency cycles are rejected") {
     val result = change(UnlockQueensChamber)(d =>
       d.copy(
