@@ -305,7 +305,7 @@ def check_relocation(browser, origin, output):
     for width in (390, 1280):
         page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
         try:
-            page.goto(origin + '/explore?field=relocation-batch')
+            page.goto(origin + '/explore#field=relocation-batch')
             field = page.locator('#relocation-batch')
             expect(field).to_have_value('10')
             field.fill('6')
