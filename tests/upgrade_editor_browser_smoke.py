@@ -496,7 +496,7 @@ def check_recovery(browser, origin, output):
     for width in (390, 1280):
         page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
         try:
-            page.goto(origin + '/population?field=small-recoverySugar')
+            page.goto(origin + '/population#site=small&field=small-recoverySugar')
             field = page.locator('#small-recoverySugar')
             expect(field).to_have_value('5')
             field.fill('7')
