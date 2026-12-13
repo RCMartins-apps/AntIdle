@@ -26,8 +26,7 @@ object ExplorationProgression {
     )
 
   def maxParties(data: ExplorationData, upgrades: UpgradesData): Int =
-    (if (data.revealedSites >= 4) 2 else 1) +
-      balance.UpgradeBalance.addedSlots("expedition", upgrades)
+    1 + balance.UpgradeBalance.addedSlots("expedition", upgrades)
 
   def suppliesPercent(rank: Int): Long = 100L + 20L * Math.max(0, Math.min(MaxSuppliesLevel, rank))
   // Preserve the former 5-worker yield (2x base), now linear at every crew size.
