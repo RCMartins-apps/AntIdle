@@ -372,10 +372,20 @@ object BalanceMain {
       return
     }
     if (args.headOption.contains("--upgrade-catalog")) {
-      if (args.length == 2)
+      if (args.length >= 2)
         ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(1), "utf8").asInstanceOf[String])
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
-      UpgradeTuning.checkedCatalog(candidate) match {
+      val result = if (args.length == 4) {
+        val chambers =
+          ChamberPricing.catalogTitles(fs.readFileSync(args(2), "utf8").asInstanceOf[String])
+        pt.rcmartins.antidle.game.balance.LineageBalance
+          .withDraft(fs.readFileSync(args(3), "utf8").asInstanceOf[String]) {
+            val understandings =
+              pt.rcmartins.antidle.game.Prestige.understandings.map(u => u.id -> u.title).toMap
+            UpgradeTuning.checkedCatalog(candidate, chambers, understandings)
+          }
+      } else UpgradeTuning.checkedCatalog(candidate)
+      result match {
         case Right(catalog) => println(catalog.toJson)
         case Left(error) =>
           println(error.toJson)

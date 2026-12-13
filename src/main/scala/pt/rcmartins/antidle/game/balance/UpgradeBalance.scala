@@ -1,6 +1,6 @@
 package pt.rcmartins.antidle.game.balance
 
-import pt.rcmartins.antidle.game.{DiscoveryProgression, MilestoneResearch}
+import pt.rcmartins.antidle.game.{Construction, DiscoveryProgression, MilestoneResearch, Prestige}
 import pt.rcmartins.antidle.game.Constants.u
 import pt.rcmartins.antidle.model._
 import pt.rcmartins.antidle.model.UpgradesData.UpgradeType
@@ -9,6 +9,11 @@ import zio.json._
 /** Conditions for earning visibility. Once earned, visibility normally persists. These are
   * progression prerequisites, not affordability checks.
   */
+case class ChamberLevelRequirement(chamber: String, level: Int)
+object ChamberLevelRequirement {
+  implicit val codec: JsonCodec[ChamberLevelRequirement] = DeriveJsonCodec.gen
+}
+
 @jsonExplicitNull
 case class UpgradeRequirements(
     upgrades: List[UpgradeType] = Nil,
@@ -24,9 +29,19 @@ case class UpgradeRequirements(
     completedMissions: Int = 0,
     matureWorkers: Int = 0,
     territoryContests: Int = 0,
+    chamberLevels: List[ChamberLevelRequirement] = Nil,
+    understandings: List[String] = Nil,
 ) {
   def met(data: AllData): Boolean =
-    data.statistics.explorationsCompleted.thisRun >= completedMissions &&
+    chamberLevels.forall { requirement =>
+      ChamberPricing
+        .requirementKind(requirement.chamber)
+        .exists(kind => Construction.level(data.nestAttributes.chambers, kind) >= requirement.level)
+    } &&
+      understandings.forall(id =>
+        Prestige.understandings.exists(u => u.id == id && u.owned(data.ants.lineage))
+      ) &&
+      data.statistics.explorationsCompleted.thisRun >= completedMissions &&
       data.statistics.territoryContests.thisRun >= territoryContests &&
       MilestoneResearch.standardWorkers(data.statistics) >= matureWorkers &&
       (!beyondWoodland || data.ants.lineage.beyondWoodland) && upgrades.forall(

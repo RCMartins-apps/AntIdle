@@ -154,7 +154,8 @@ class EditorServer(ThreadingHTTPServer):
             catalog['replete'].setdefault('promotion', metadata.pop('promotion'))
             data = {**metadata, 'catalog': catalog}
         else:
-            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)))
+            data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),
+                                str(self.catalog_path(CHAMBERS)), str(self.catalog_path(LINEAGE)))
         return self.response(data, source)
 
     def response(self, data, source):
