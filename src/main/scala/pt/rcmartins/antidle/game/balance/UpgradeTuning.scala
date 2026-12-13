@@ -332,6 +332,7 @@ object UpgradeTuning {
     def gate(r: UpgradeRequirements): Option[(String, String)] =
       r.discovery
         .map(id => "discovery" -> DiscoveryProgression.all.find(_.id == id).fold(id)(_.title))
+        .orElse(Option.when(r.minimumRevealedSites > 0)("minimumRevealedSites" -> "Revealed sites"))
         .orElse(Option.when(r.completedMissions > 0)("completedMissions" -> "Completed missions"))
         .orElse(Option.when(r.territoryContests > 0)("territoryContests" -> "Territory contests"))
         .orElse(Option.when(r.outpost)("outpost" -> "Satellite Outpost"))

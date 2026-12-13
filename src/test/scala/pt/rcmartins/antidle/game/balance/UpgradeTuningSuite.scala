@@ -247,6 +247,32 @@ class UpgradeTuningSuite extends FunSuite {
     assert(UpgradeTuning.load(encode(draft.updated(UnlockExplorerTask, independent))).isRight)
   }
 
+  test(
+    "alternate discovery sources still need search access, independent searches do not need collection"
+  ) {
+    val base = ExplorationBalance.current
+    val extra =
+      ExplorationBalance.Gate("custom-resin", "Second seep", "woodland-edge", 1, Some("resin-seep"))
+    val routes = base.routes.updated(
+      "woodland-edge",
+      base.routes("woodland-edge").copy(requiredDiscovery = Some(extra.id))
+    )
+    ExplorationBalance.withDraft(
+      base.copy(discoveries = base.discoveries :+ extra, routes = routes)
+    ) {
+      def needs(id: UpgradeType, discovery: String) =
+        change(id)(d => d.copy(requirements = d.requirements.copy(discovery = Some(discovery))))
+      assert(needs(UnlockExplorerTask, extra.id).left.toOption.exists(_.contains("Second seep")))
+      assert(needs(UnlockExplorerTask, "resin-seep").isLeft)
+      assert(needs(ScoutWayfinding, extra.id).isRight)
+    }
+    assert(
+      change(UnlockExplorerTask)(d =>
+        d.copy(requirements = UpgradeRequirements(minimumRevealedSites = 1))
+      ).isLeft
+    )
+  }
+
   test("purchase dependency cycles are rejected") {
     val result = change(UnlockQueensChamber)(d =>
       d.copy(
