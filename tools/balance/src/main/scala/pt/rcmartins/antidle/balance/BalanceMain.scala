@@ -367,6 +367,81 @@ object BalanceMain {
       }
       return
     }
+    if (args.headOption.contains("--validate-all")) {
+      var valid = true
+      val errors = List.newBuilder[String]
+
+      // Validate upgrades
+      fs.readFileSync(0, "utf8").asInstanceOf[String] match {
+        case candidate =>
+          UpgradeTuning.checkedCatalog(candidate) match {
+            case Right(catalog) =>
+            // Upgrades validation passed
+            case Left(error) =>
+              valid = false
+              errors += error.toJson.toString
+          }
+      }
+
+      // Validate chambers
+      fs.readFileSync(0, "utf8").asInstanceOf[String] match {
+        case candidate =>
+          ChamberPricing.checked(candidate) match {
+            case Right(_) =>
+            // Chambers validation passed
+            case Left(error) =>
+              valid = false
+              errors += error.toJson.toString
+          }
+      }
+
+      // Validate colony base
+      fs.readFileSync(0, "utf8").asInstanceOf[String] match {
+        case candidate =>
+          ColonyBase.checked(candidate) match {
+            case Right(_) =>
+            // Colony Base validation passed
+            case Left(error) =>
+              valid = false
+              errors += error.toJson.toString
+          }
+      }
+
+      // Validate exploration
+      fs.readFileSync(0, "utf8").asInstanceOf[String] match {
+        case candidate =>
+          ExplorationBalance.checked(candidate) match {
+            case Right(_) =>
+            // Exploration validation passed
+            case Left(error) =>
+              valid = false
+              errors += error.toJson.toString
+          }
+      }
+
+      // Validate population
+      fs.readFileSync(0, "utf8").asInstanceOf[String] match {
+        case candidate =>
+          PopulationBalance.checked(candidate) match {
+            case Right(_) =>
+            // Population validation passed
+            case Left(error) =>
+              valid = false
+              errors += error.toJson.toString
+          }
+      }
+
+      if (valid && errors.result.isEmpty) {
+        println("All catalogs are valid")
+      } else {
+        if (!valid) {
+          println("Validation failed:")
+          errors.result.foreach(e => println(s"  - $e"))
+        }
+        js.Dynamic.global.process.exitCode = 1
+      }
+      return
+    }
     if (args.headOption.contains("--upgrade-catalog")) {
       if (args.length == 2)
         ExplorationBalance.useScenarioCatalog(fs.readFileSync(args(1), "utf8").asInstanceOf[String])
