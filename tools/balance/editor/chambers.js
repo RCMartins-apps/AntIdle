@@ -16,8 +16,7 @@ let dirty = false;
 let saving = false;
 const draftHistory = workshopDraftHistory(form, (snapshot, record) => {
   catalog = snapshot;
-  chamber.value = record ?? selected;
-  render();
+  render(record ?? selected);
   refreshDraft();
 });
 
@@ -126,8 +125,65 @@ function renderBonuses() {
   return picker;
 }
 
-function render() {
+const dialog = document.querySelector('#new-chamber');
+const newName = document.querySelector('#new-name');
+const newId = document.querySelector('#new-id');
+const titleInput = document.querySelector('#chamber-name');
+const order = document.querySelector('#chamber-order');
+const gate = document.querySelector('#chamber-gate');
+document.querySelector('#create-chamber').onclick = () => {
+  if (!form.reportValidity()) return;
+  dialog.querySelector('form').reset();
+  newId.setCustomValidity('');
+  dialog.showModal();
+};
+document.querySelector('#cancel-new').onclick = () => dialog.close();
+newName.oninput = () => {
+  newId.value = 'custom-' + newName.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  newId.setCustomValidity('');
+};
+newId.oninput = () => newId.setCustomValidity('');
+dialog.querySelector('form').onsubmit = event => {
+  event.preventDefault();
+  const id = newId.value;
+  if (Object.hasOwn(catalog, id) || !newName.value.trim()) {
+    newId.setCustomValidity('Use a unique ID and a non-empty name.');
+    newId.reportValidity();
+    return;
+  }
+  catalog[id] = {
+    title: newName.value.trim(), order: 0,
+    costs: {sugar: {base: 10 * unit, multiplier: 1.5}},
+    bonuses: [{type: 'storageCapacity', resource: 'resin', amount: 100 * unit}],
+  };
+  dialog.close();
+  render(id);
+  recordEdit();
+};
+titleInput.oninput = () => {
+  catalog[selected].title = titleInput.value;
+  chamber.selectedOptions[0].textContent = titleInput.value;
+};
+order.oninput = () => {
+  if (order.validity.valid) catalog[selected].order = order.valueAsNumber;
+};
+gate.onchange = () => {
+  if (gate.value) catalog[selected].requires = gate.value;
+  else delete catalog[selected].requires;
+  recordEdit();
+};
+
+function render(preferred = chamber.value) {
+  chamber.replaceChildren(...Object.entries(catalog).map(([id, item]) =>
+    new Option(item.title ?? id.replace(/([a-z])([A-Z])/g, '$1 $2'), id)));
+  if (Object.hasOwn(catalog, preferred)) chamber.value = preferred;
   selected = chamber.value;
+  const custom = selected.startsWith('custom-');
+  document.querySelector('#custom-fields').hidden = !custom;
+  titleInput.disabled = order.disabled = gate.disabled = !custom;
+  titleInput.value = catalog[selected].title ?? '';
+  order.value = catalog[selected].order ?? 0;
+  gate.value = catalog[selected].requires ?? '';
   const definition = catalog[selected];
   renderBonuses();
   prices.replaceChildren(...Object.entries(resources).map(([key, name]) => {
@@ -176,11 +232,14 @@ function bonusPath(spec) {
 function chamberReviewChanges() {
   const changes = [];
   for (const [id, after] of Object.entries(catalog)) {
-    const before = saved[id];
+    const before = saved[id] ?? {costs: {}};
     const record = chamber.querySelector('option[value="' + CSS.escape(id) + '"]').text;
     const add = (field, label, oldValue, newValue, icon) => {
       changes.push({id, record, field, label, before: oldValue, after: newValue, icon});
     };
+    for (const [key, label] of [['title', 'Name'], ['order', 'Order'], ['requires', 'Requires']]) {
+      if (before[key] !== after[key]) add(key, label, String(before[key] ?? 'None'), String(after[key] ?? 'None'));
+    }
     for (const [key, resource] of Object.entries(resources)) {
       for (const [name, label, fallback] of [
         ['base', 'Base', 0], ['multiplier', 'Multiplier', 1], ['perLevel', 'Flat increase per level', 0],
@@ -322,10 +381,8 @@ request().then(data => {
   if (recovered && !staleDraft) catalog = recovered.catalog;
   form.inert = staleDraft;
   draftHistory.reset(catalog);
-  for (const id of Object.keys(catalog)) {
-    const label = id.replace(/([a-z])([A-Z])/g, '$1 $2');
-    chamber.add(new Option(label, id));
-  }
+  gate.add(new Option('None', ''));
+  for (const [id, title] of Object.entries(data.gates)) gate.add(new Option(title, id));
   render();
   form.hidden = false;
   const link = new URLSearchParams(location.hash.slice(1));

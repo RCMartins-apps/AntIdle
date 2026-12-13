@@ -134,7 +134,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   function reviewChanges() {
     const numeric = entries.flatMap(entry => fields(entry, metadata)).flatMap(field => {
       const oldValue = read(saved, field);
-      const display = value => value == null ? (field.inherit ? 'Default' : 'New hex') : reviewAmount(value, scale(field));
+      const display = value => value == null ? (field.inherit ? 'Default' : name === 'Lineage' ? 'New Understanding' : 'New hex') : reviewAmount(value, scale(field));
       const before = display(oldValue);
       const after = display(read(catalog, field));
       return before === after ? [] : [{...field, before, after, icon: metadata.icons[field.icon]}];

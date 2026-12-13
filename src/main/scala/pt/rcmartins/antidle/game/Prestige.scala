@@ -61,8 +61,23 @@ object Prestige {
     _.copy(foundingProvisions = true),
   )
 
-  private val byId =
+  private val shipped =
     List(SharedPaths, BeyondWoodland, SatelliteNests, FoundingProvisions).map(u => u.id -> u).toMap
+
+  private def byId(id: String): Understanding = shipped.getOrElse(
+    id, {
+      val rule = balance.LineageBalance.current.understandings(id)
+      val label =
+        if (rule.resource.contains("tunnelingSpace")) "tunneling space" else rule.resource.get
+      Understanding(
+        id,
+        rule.title.get,
+        s"+${rule.amount.get} starting $label each founding (up to capacity).",
+        _.learnedIds.contains(id),
+        l => l.copy(learnedIds = l.learnedIds + id)
+      )
+    }
+  )
 
   def understandings: List[Understanding] = balance.LineageBalance.current.order.map(byId)
 
@@ -70,7 +85,7 @@ object Prestige {
     val initial = BasicResources.initial
     val bonus = if (lineage.foundingProvisions) ProvisionSugar else 0L
     val stock = pt.rcmartins.antidle.game.balance.ColonyBase.current.startingStock
-    initial.copy(
+    val base = initial.copy(
       sugar = (initial.sugar + stock.sugar) + bonus,
       tunnelingSpace = initial.tunnelingSpace + stock.tunnelingSpace,
       protein = initial.protein + stock.protein,
@@ -78,6 +93,19 @@ object Prestige {
       knowledge = initial.knowledge + stock.knowledge.getOrElse(0L),
       resin = initial.resin + stock.resin
     )
+    lineage.learnedIds.foldLeft(base) { (r, id) =>
+      balance.LineageBalance.current.understandings
+        .get(id)
+        .flatMap(rule => rule.resource.zip(rule.amount)) match {
+        case Some(("protein", n))        => r.copy(protein = r.protein + n * u)
+        case Some(("sugar", n))          => r.copy(sugar = r.sugar + n * u)
+        case Some(("resin", n))          => r.copy(resin = r.resin + n * u)
+        case Some(("water", n))          => r.copy(water = r.water + n * u)
+        case Some(("knowledge", n))      => r.copy(knowledge = r.knowledge + n * u)
+        case Some(("tunnelingSpace", n)) => r.copy(tunnelingSpace = r.tunnelingSpace + n * u)
+        case _                           => r
+      }
+    }
   }
 
   def projectedPrerequisites(lineage: Lineage, selected: Set[String]): Lineage =

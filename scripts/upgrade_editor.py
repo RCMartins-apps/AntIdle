@@ -124,6 +124,8 @@ class EditorServer(ThreadingHTTPServer):
         elif route == COLONY_BASE:
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-colony-base')
             catalog = json.loads(source)
+            for field in ('earlyLayingTicks', 'standardLayingTicks'):
+                catalog[field] = metadata.pop(field)
             catalog['jobs'] = metadata.pop('jobs')
             catalog['milestones'] = metadata.pop('milestones')
             data = {**metadata, 'catalog': catalog}
@@ -208,6 +210,16 @@ class EditorHandler(BaseHTTPRequestHandler):
                     return
                 data = read_catalog(self.server.bundle, source, '--validate-exploration')
                 self.send_json(HTTPStatus.OK, data['generated' if self.path.endswith('/rings') else 'scoutPreview'])
+            except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+                self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
+            return
+        if self.path == '/api/colony-base/laying':
+            try:
+                size = int(self.headers.get('Content-Length', '0'))
+                if not 0 < size <= 256:
+                    raise ValueError('Expected two intervals and two sample bonuses.')
+                source = self.rfile.read(size).decode()
+                self.send_json(HTTPStatus.OK, read_catalog(self.server.bundle, source, '--preview-laying'))
             except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
                 self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {'error': str(error)})
             return

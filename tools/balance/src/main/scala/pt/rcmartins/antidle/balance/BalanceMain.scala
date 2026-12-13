@@ -20,6 +20,7 @@ object BalanceMain {
   private case class ChamberEditorFields(
       unit: Long,
       bonusFields: List[ChamberPricing.BonusField],
+      gates: Map[String, String],
       icons: Map[String, UpgradeTuning.CostIcon]
   )
 
@@ -29,6 +30,9 @@ object BalanceMain {
   private case class ColonyBaseEditorFields(
       unit: Long,
       icons: Map[String, UpgradeTuning.CostIcon],
+      ticksPerSecond: Int,
+      earlyLayingTicks: Long,
+      standardLayingTicks: Long,
       jobs: ColonyBase.Jobs,
       milestones: Map[String, List[ColonyBase.Tier]],
       metrics: List[List[String]]
@@ -107,7 +111,7 @@ object BalanceMain {
       )
       saved <- ChamberPricing.checked(request.saved)
       draft <- ChamberPricing.checked(request.draft)
-      before <- saved.get(request.chamber).toRight(CatalogProblem("Choose a known chamber."))
+      before = saved.getOrElse(request.chamber, ChamberPricing.Definition(Map.empty))
       after <- draft.get(request.chamber).toRight(CatalogProblem("Choose a known chamber."))
     } yield {
       def amount(definition: ChamberPricing.Definition, level: Int): String = {
@@ -163,15 +167,18 @@ object BalanceMain {
         .checked(fs.readFileSync(0, "utf8").asInstanceOf[String]) match {
         case Left(error) =>
           println(CatalogProblem(error).toJson); js.Dynamic.global.process.exitCode = 1
-        case Right(_) =>
+        case Right(draft) =>
           val icon = ResourceIcons.Dna
           println(
             js.JSON.stringify(
               js.Dynamic.literal(
-                icons =
-                  js.JSON.parse(Map("dna" -> UpgradeTuning.CostIcon(icon.id, icon.path)).toJson),
-                titles =
-                  js.JSON.parse(Prestige.understandings.map(u => u.id -> u.title).toMap.toJson)
+                icons = js.JSON.parse(
+                  (UpgradeTuning.costIcons + ("dna" -> UpgradeTuning
+                    .CostIcon(icon.id, icon.path))).toJson
+                ),
+                titles = js.JSON.parse(draft.understandings.map { case (id, rule) =>
+                  id -> rule.title.getOrElse(Prestige.understandings.find(_.id == id).get.title)
+                }.toJson)
               )
             )
           )
@@ -292,6 +299,26 @@ object BalanceMain {
       }
       return
     }
+    if (args.sameElements(Array("--preview-laying"))) {
+      val inputs = fs.readFileSync(0, "utf8").asInstanceOf[String].fromJson[List[Long]].toOption.get
+      require(
+        inputs.size == 4 && inputs
+          .take(2)
+          .forall(v => v >= 1 && v <= 3600L * Constants.TicksPerSecond) && inputs(2) >= 0 && inputs(
+          2
+        ) <= 100000 && inputs(3) >= 0 && inputs(3) <= 99
+      )
+      println(
+        inputs
+          .take(2)
+          .map(t =>
+            pt.rcmartins.antidle.game.BroodProgression
+              .effectiveInterval(t, inputs(2), 100L - inputs(3))
+          )
+          .toJson
+      )
+      return
+    }
     if (args.sameElements(Array("--validate-colony-base"))) {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ColonyBase.checked(candidate) match {
@@ -304,6 +331,9 @@ object BalanceMain {
             ColonyBaseEditorFields(
               Constants.u,
               icons,
+              Constants.TicksPerSecond,
+              definition.earlyLayingTicks,
+              definition.standardLayingTicks,
               definition.jobs,
               definition.milestones,
               definition.goals.map(g => List(g.id, g.title))
@@ -323,6 +353,9 @@ object BalanceMain {
             ChamberEditorFields(
               Constants.u,
               ChamberPricing.bonusFields,
+              pt.rcmartins.antidle.game.balance.UpgradeBalance.orderedIds
+                .map(t => t.name -> t.title)
+                .toMap,
               UpgradeTuning.costIcons
             ).toJson
           )
