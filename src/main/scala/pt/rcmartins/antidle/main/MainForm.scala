@@ -3032,9 +3032,9 @@ object MainForm {
     span(
       className := "brood-care-badge",
       child.maybe <-- workers
-        .combineWith(upgradesSignal)
-        .map { case (count, upgrades) =>
-          BroodProgression.nurseContribution(count, upgrades, small)
+        .combineWith(upgradesSignal, antsSignal.map(_.lineage).distinct)
+        .map { case (count, upgrades, lineage) =>
+          BroodProgression.nurseContribution(count, upgrades, small, lineage)
         }
         .distinct
         .map(care =>

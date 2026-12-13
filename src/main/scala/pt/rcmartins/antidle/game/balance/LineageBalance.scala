@@ -12,8 +12,25 @@ object LineageBalance {
       requires: Option[String] = None,
       title: Option[String] = None,
       resource: Option[String] = None,
-      amount: Option[Long] = None
+      amount: Option[Long] = None,
+      passive: Option[UpgradeBonus] = None
   )
+
+  private def validEffect(rule: Rule): Boolean = rule.passive match {
+    case Some(UpgradeBonus.BroodNurseCare(n)) =>
+      rule.resource.isEmpty && rule.amount.isEmpty && n >= 1 && n <= 50
+    case Some(UpgradeBonus.ScoutDurationReduction(n)) =>
+      rule.resource.isEmpty && rule.amount.isEmpty && n >= 1 && n <= 50
+    case Some(_) => false
+    case None =>
+      rule.resource.exists(
+        Set("sugar", "protein", "water", "resin", "knowledge", "tunnelingSpace")
+      ) &&
+        rule.amount.exists(n => n > 0 && n <= 1000000)
+  }
+
+  def passiveBonuses(lineage: pt.rcmartins.antidle.model.Lineage): List[UpgradeBonus] =
+    lineage.learnedIds.toList.flatMap(id => current.understandings.get(id).flatMap(_.passive))
 
   object Rule { implicit val codec: JsonCodec[Rule] = DeriveJsonCodec.gen[Rule] }
   @jsonNoExtraFields case class Definition(founding: Founding, understandings: Map[String, Rule]) {
@@ -37,17 +54,16 @@ object LineageBalance {
     ) Left("Keep all four Understandings and choose an existing prerequisite.")
     else if (
       d.understandings.exists { case (id, r) =>
-        if (ids.contains(id)) r.title.nonEmpty || r.resource.nonEmpty || r.amount.nonEmpty
+        if (ids.contains(id))
+          r.title.nonEmpty || r.resource.nonEmpty || r.amount.nonEmpty || r.passive.nonEmpty
         else
           !id.matches("custom-[a-z0-9]+(-[a-z0-9]+)*") || id.length > 72 ||
             !r.title.exists(t => t.trim.nonEmpty && t.length <= 64) ||
-            !r.resource
-              .exists(Set("sugar", "protein", "water", "resin", "knowledge", "tunnelingSpace")) ||
-            !r.amount.exists(n => n > 0 && n <= 1000000)
+            !validEffect(r)
       }
     )
       Left(
-        "Custom Understandings need a unique custom ID, name, starting resource and 1–1000000 units."
+        "Custom Understandings need a unique custom ID, name, and a starting stock or supported passive effect (1–50%)."
       )
     else if (d.order.size != d.ids.size) Left("Circular Understanding prerequisite.")
     else if (
