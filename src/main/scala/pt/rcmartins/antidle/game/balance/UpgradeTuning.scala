@@ -280,7 +280,7 @@ object UpgradeTuning {
         val known = required.toMap
         unique(actual, path).flatMap { _ =>
           val requiredKeys = known.filterNot { case (key, value) =>
-            key == "bonuses" && value == Json.Arr()
+            (key == "bonuses" || (path.endsWith(".requirements") && Set("chamberLevels", "understandings")(key))) && value == Json.Arr()
           }.keySet
           val actualKeys = actual.map(_._1).toSet
           if (!requiredKeys.subsetOf(actualKeys) || !actualKeys.subsetOf(known.keySet))
