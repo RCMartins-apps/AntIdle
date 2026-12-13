@@ -651,6 +651,31 @@ def check_lineage(browser, origin, output):
         page.close()
 
 
+def check_passive_understanding(browser, origin, output):
+    for width, effect in [(390, 'broodNurseCare'), (1280, 'scoutDurationReduction')]:
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        page.goto(origin + '/lineage')
+        page.locator('#new-understanding').click()
+        name = f'Passive {width}'
+        key = f'custom-passive-{width}'
+        page.locator('#rule-name').fill(name)
+        page.get_by_text('Add to draft', exact=True).click()
+        page.locator(f'#{key}-effect').select_option(effect)
+        amount = page.locator(f'#{key}-effect-percent')
+        amount.fill('25')
+        amount.press('Tab')
+        if output:
+            amount.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / f'passive-understanding-{width}.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        page.locator('#lineage-understanding').select_option(key)
+        expect(page.locator(f'#{key}-effect')).to_have_value(effect)
+        expect(amount).to_have_value('25')
+        page.close()
+
+
 def check_promotion(browser, origin, catalog_path, output):
     for width, amount in [(390, '80'), (1280, '90')]:
         page = browser.new_page(viewport={'width': width, 'height': 850})
@@ -779,6 +804,7 @@ def main():
                         check_population(browser, server.origin, population, output)
                         check_promotion(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
+                        check_passive_understanding(browser, server.origin, output)
                         check_custom_chamber(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')
