@@ -34,13 +34,13 @@ case class UpgradeRequirements(
 ) {
   def met(data: AllData): Boolean =
     chamberLevels.forall { requirement =>
-      ChamberPricing.requirementKind(requirement.chamber).exists(kind =>
-        Construction.level(data.nestAttributes.chambers, kind) >= requirement.level
-      )
+      ChamberPricing
+        .requirementKind(requirement.chamber)
+        .exists(kind => Construction.level(data.nestAttributes.chambers, kind) >= requirement.level)
     } &&
-      understandings.forall(id => Prestige.understandings.exists(u =>
-        u.id == id && u.owned(data.ants.lineage)
-      )) &&
+      understandings.forall(id =>
+        Prestige.understandings.exists(u => u.id == id && u.owned(data.ants.lineage))
+      ) &&
       data.statistics.explorationsCompleted.thisRun >= completedMissions &&
       data.statistics.territoryContests.thisRun >= territoryContests &&
       MilestoneResearch.standardWorkers(data.statistics) >= matureWorkers &&

@@ -21,19 +21,31 @@ class UpgradeTuningSuite extends FunSuite {
       chamberLevels = List(ChamberLevelRequirement("Nursery", 2)),
       understandings = List("shared-paths")
     )
-    for (level <- List(1, 2); shared <- List(false, true)) {
+    for {
+      level <- List(1, 2)
+      shared <- List(false, true)
+    } {
       val colony = initial.copy(
         nestAttributes = initial.nestAttributes.copy(chambers =
-          initial.nestAttributes.chambers.copy(nurseryChamber = Chamber.NurseryChamber(level))),
+          initial.nestAttributes.chambers.copy(nurseryChamber = Chamber.NurseryChamber(level))
+        ),
         ants = initial.ants.copy(lineage = initial.ants.lineage.copy(sharedPaths = shared))
       )
       assertEquals(requirements.met(colony), level == 2 && shared)
     }
     assert(change(StandardWorkers)(_.copy(requirements = requirements)).isRight)
-    assert(change(StandardWorkers)(_.copy(requirements =
-      requirements.copy(chamberLevels = List(ChamberLevelRequirement("Nursery", 0))))).isLeft)
-    assert(change(StandardWorkers)(_.copy(requirements =
-      requirements.copy(understandings = List("missing")))).isLeft)
+    assert(
+      change(StandardWorkers)(
+        _.copy(requirements =
+          requirements.copy(chamberLevels = List(ChamberLevelRequirement("Nursery", 0)))
+        )
+      ).isLeft
+    )
+    assert(
+      change(StandardWorkers)(
+        _.copy(requirements = requirements.copy(understandings = List("missing")))
+      ).isLeft
+    )
   }
 
   test("the complete catalog round trips with all stable upgrade IDs") {

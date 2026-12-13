@@ -177,8 +177,11 @@ object UpgradeTuning {
   def catalog(candidate: String): Either[String, Catalog] =
     checkedCatalog(candidate).left.map(_.error)
 
-  def checkedCatalog(candidate: String, chambers: Map[String, String] = ChamberPricing.requirementTitles,
-      understandings: Map[String, String] = understandingTitles): Either[CatalogProblem, Catalog] = {
+  def checkedCatalog(
+      candidate: String,
+      chambers: Map[String, String] = ChamberPricing.requirementTitles,
+      understandings: Map[String, String] = understandingTitles
+  ): Either[CatalogProblem, Catalog] = {
     val defaults = UpgradeBalance.definitions
     checked(candidate, chambers, understandings).map(effective =>
       Catalog(
@@ -212,16 +215,23 @@ object UpgradeTuning {
         val invalid = definitions.toList.sortBy(_._1.name).flatMap { case (id, d) =>
           val r = d.requirements
           List(
-            Option.when(r.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
-              r.chamberLevels.map(_.chamber).distinct.size != r.chamberLevels.size)(
-              CatalogLocation(id.name, "requirements.chamberLevels")),
-            Option.when(r.understandings.exists(u => !understandings.contains(u)) ||
-              r.understandings.distinct.size != r.understandings.size)(
-              CatalogLocation(id.name, "requirements.understandings"))
+            Option.when(
+              r.chamberLevels.exists(c => c.level <= 0 || !chambers.contains(c.chamber)) ||
+                r.chamberLevels.map(_.chamber).distinct.size != r.chamberLevels.size
+            )(CatalogLocation(id.name, "requirements.chamberLevels")),
+            Option.when(
+              r.understandings.exists(u => !understandings.contains(u)) ||
+                r.understandings.distinct.size != r.understandings.size
+            )(CatalogLocation(id.name, "requirements.understandings"))
           ).flatten
         }
-        if (invalid.nonEmpty) Left(CatalogProblem(
-          "Select unique, known chambers and Understandings and enter positive whole levels.", invalid))
+        if (invalid.nonEmpty)
+          Left(
+            CatalogProblem(
+              "Select unique, known chambers and Understandings and enter positive whole levels.",
+              invalid
+            )
+          )
         else checkCycles(definitions).map(_ => definitions)
       }
 
