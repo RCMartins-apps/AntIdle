@@ -802,6 +802,27 @@ def check_promotion(browser, origin, catalog_path, output):
         page.close()
 
 
+def check_resident_queen(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        try:
+            page.goto(origin + '/population')
+            picker = page.get_by_label('Caste', exact=True)
+            for caste in ('small', 'worker', 'scout', 'replete', 'daughter-queen'):
+                picker.select_option(caste)
+                expect(page.get_by_label('Adult upkeep · Sugar/s')).to_be_visible()
+            picker.select_option('resident-queen')
+            expect(page.get_by_label('Adult upkeep · Sugar/s')).to_have_count(0)
+            link = page.get_by_role('link', name='Edit queen laying intervals in Colony Base')
+            if output:
+                page.screenshot(path=str(output / f'resident-queen-{width}.png'))
+            link.click()
+            expect(page.locator('#laying-earlyLayingTicks')).to_be_focused()
+            expect(page.locator('#laying-panel')).to_have_attribute('open', '')
+        finally:
+            page.close()
+
+
 def check_population(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -901,6 +922,7 @@ def main():
                         check_relocation(browser, server.origin, output)
                         check_explore_navigation(browser, server.origin, output)
                         check_explore(browser, server.origin, exploration, output)
+                        check_resident_queen(browser, server.origin, output)
                         check_population(browser, server.origin, population, output)
                         check_promotion(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
