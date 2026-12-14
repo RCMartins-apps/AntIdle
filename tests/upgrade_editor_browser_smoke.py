@@ -427,8 +427,39 @@ def check_relocation(browser, origin, output):
             page.close()
 
 
+def check_explore_navigation(browser, origin, output):
+    page = browser.new_page(viewport={'width': 1280, 'height': 550})
+    try:
+        page.goto(origin + '/explore')
+        map_canvas = page.get_by_label('Authored hex map')
+        expect(map_canvas).to_be_visible()
+        expect(page.locator('.explore-map-key').get_by_text('Nest (0, 0)', exact=True)).to_be_visible()
+        expect(page.locator('.explore-map-key')).to_contain_text('Ring 1')
+        map_canvas.hover()
+        page.mouse.wheel(0, 450)
+        page.wait_for_function('document.querySelector("main").scrollTop > 0')
+        assert page.locator('header').bounding_box()['y'] == 0
+        search = page.get_by_role('searchbox', name='Find coordinates')
+        search.fill('0, -2')
+        search.press('Enter')
+        expect(page.get_by_role('button', name='Hex (0, -2)', exact=True)).to_be_focused()
+        page.get_by_text('Discoveries (1)', exact=True).click()
+        page.locator('.explore-hex-inspector').get_by_role('button', name='Edit Aphid Shelters').click()
+        expect(page.get_by_label('Discovery record')).to_have_value('aphid-shelters')
+        if output:
+            map_canvas.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'explore-workshop-desktop.png'))
+    finally:
+        page.close()
+
+
 def check_explore(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+    def find_hex(coordinates):
+        search = page.get_by_role('searchbox', name='Find coordinates')
+        search.fill(coordinates)
+        search.press('Enter')
+
     try:
         page.goto(origin + '/settings-index')
         search = page.get_by_label('Search balance settings')
@@ -505,7 +536,7 @@ def check_explore(browser, origin, catalog_path, output):
         assert after['routes']['woodland-edge'] == {'deposit': 2400000, 'collectionSeconds': 25}
         page.reload()
         expect(page.get_by_label('Collect Insects · Finite deposit')).to_have_value('240')
-        page.get_by_label('Jump to hex', exact=True).select_option('aphid-thicket')
+        find_hex('(0, -2)')
         expect(page.get_by_label('Finite Knowledge')).to_have_value('800')
         expect(page.get_by_label('Base search time (s)')).to_have_attribute('placeholder', '120')
         expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_count(0)
@@ -524,9 +555,9 @@ def check_explore(browser, origin, catalog_path, output):
         page.get_by_label('New hex ID').fill('custom-water-hex')
         page.get_by_label('Unlock gate').select_option('outer')
         page.get_by_role('button', name='Add hex', exact=True).click()
-        expect(page.get_by_label('Jump to hex', exact=True)).to_have_value('custom-water-hex')
+        expect(page.get_by_label('Selected hex', exact=True)).to_have_value('custom-water-hex')
         page.get_by_label('Finite Knowledge').fill('25')
-        page.get_by_label('Jump to hex', exact=True).select_option('dry-clearing')
+        find_hex('(0, 1)')
         move = page.get_by_role('button', name='Move Collect Water', exact=True)
         move.click()
         destination = page.get_by_label('Move destination', exact=True)
@@ -538,15 +569,32 @@ def check_explore(browser, origin, catalog_path, output):
             page.locator('#explore-layout').scroll_into_view_if_needed()
             page.screenshot(path=str(output / 'route-move.png'))
         page.get_by_role('button', name='Move route', exact=True).click()
-        expect(page.get_by_label('Jump to hex', exact=True)).to_have_value('custom-water-hex')
-        expect(page.get_by_text('Assigned routes: Collect Water')).to_be_visible()
+        expect(page.get_by_label('Selected hex', exact=True)).to_have_value('custom-water-hex')
+        expect(page.get_by_role('button', name='Edit Collect Water', exact=True)).to_be_visible()
+        custom = page.locator('#custom-hexes')
+        custom.locator('summary').click()
+        expect(custom).to_contain_text('Ring 2 · Priority 3 · 0 unlocks')
+        custom.get_by_role('combobox').select_option('2')
+        custom.get_by_role('button', name='(2, -1)').click()
+        expect(page.get_by_role('button', name='Hex (2, -1)', exact=True)).to_be_focused()
+        order = page.locator('#discovery-order')
+        order.locator('summary').click()
+        expect(order).to_contain_text('Gated · Requires Beyond the Woodland')
+        order.get_by_label('Discovery progression context').select_option('outer')
+        expect(order).to_contain_text('First eligible tier · Priority 3')
+        if output:
+            page.locator('.explore-map-canvas').screenshot(path=str(output / 'explore-map-mobile.png'))
+        order.get_by_label('Discovery ring').select_option('1')
+        expect(order).to_contain_text('Priority 1 · Random tie possible')
+        find_hex('0, 0')
+        expect(page.locator('#explore-layout')).to_contain_text('marked at the center')
         dialog = review_save(page)
         expect(dialog).to_contain_text('(2, -1)')
         expect(dialog).to_contain_text('Discovery priority 3')
         dialog.get_by_role('button', name='Confirm save', exact=True).click()
         expect(page.locator('#status')).to_contain_text('Saved Explore settings')
         page.reload()
-        page.get_by_label('Jump to hex', exact=True).select_option('custom-water-hex')
+        find_hex('(2, -1)')
         expect(page.get_by_label('Finite Knowledge')).to_have_value('25')
         saved_hex = next(hex_record for hex_record in json.loads(catalog_path.read_text())['layout']
                          if hex_record['id'] == 'custom-water-hex')
@@ -559,14 +607,17 @@ def check_explore(browser, origin, catalog_path, output):
         if output:
             priority.scroll_into_view_if_needed()
             page.screenshot(path=str(output / 'discovery-priority.png'))
+        page.get_by_role('button', name='+ Add route', exact=True).click()
         page.get_by_label('Route ID', exact=True).fill('custom-water-pool')
         page.get_by_label('Deposit per hex').fill('120')
         page.get_by_role('button', name='Add route', exact=True).click()
-        expect(page.get_by_text('Assigned routes: Collect Water, custom-water-pool')).to_be_visible()
-        page.get_by_label('Jump to hex', exact=True).select_option('aphid-thicket')
-        page.get_by_label('Route definition').select_option('custom-water-pool')
-        page.get_by_role('button', name='Attach to this hex').click()
-        expect(page.get_by_text('Assigned routes: custom-water-pool', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Edit custom-water-pool', exact=True)).to_be_visible()
+        expect(page.get_by_role('button', name='Edit Collect Water', exact=True)).to_be_visible()
+        find_hex('(0, -2)')
+        page.get_by_role('button', name='+ Add route', exact=True).click()
+        page.get_by_label('Route to attach', exact=True).select_option('custom-water-pool')
+        page.get_by_role('button', name='Attach route', exact=True).click()
+        expect(page.get_by_role('button', name='Edit custom-water-pool', exact=True)).to_be_visible()
         dialog = review_save(page)
         expect(dialog).to_contain_text('custom-water-pool')
         dialog.get_by_role('button', name='Confirm save', exact=True).click()
@@ -577,7 +628,7 @@ def check_explore(browser, origin, catalog_path, output):
             'custom-water-hex', 'aphid-thicket'
         }
         page.reload()
-        page.get_by_label('Jump to hex', exact=True).select_option('aphid-thicket')
+        find_hex('(0, -2)')
         expect(page.get_by_label('Collect water · Finite deposit')).to_have_value('120')
         page.get_by_text('Generation rules', exact=True).click()
         page.get_by_role('button', name='Add ring').click()
@@ -848,6 +899,7 @@ def main():
                             finally:
                                 isolated.shutdown()
                         check_relocation(browser, server.origin, output)
+                        check_explore_navigation(browser, server.origin, output)
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
                         check_promotion(browser, server.origin, population, output)

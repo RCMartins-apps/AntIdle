@@ -4,6 +4,160 @@ function position(site) {
   return `(${site.q}, ${site.r})`;
 }
 
+function ringOf({q, r}) {
+  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+}
+
+function disclosure(label, className = 'explore-hex-tools') {
+  const panel = document.createElement('details');
+  panel.className = className;
+  const summary = document.createElement('summary');
+  summary.textContent = label;
+  panel.append(summary);
+  return panel;
+}
+
+function exploreRow(label, ...details) {
+  const row = document.createElement('div');
+  row.className = 'explore-row';
+  const name = document.createElement('span');
+  name.textContent = label;
+  row.append(name, ...details);
+  return row;
+}
+
+function ringPicker(label, rings) {
+  const picker = document.createElement('select');
+  picker.setAttribute('aria-label', label);
+  picker.append(...rings.map(ring => new Option('Ring ' + ring, ring)));
+  return picker;
+}
+
+function hexNavigation(catalog, selected, metadata, previous) {
+  const controls = document.createElement('div');
+  controls.className = 'explore-search';
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = 'Coordinates, e.g. 2, -1';
+  input.setAttribute('aria-label', 'Find coordinates');
+  const message = document.createElement('output');
+  message.setAttribute('role', 'status');
+  function find() {
+    const coordinates = input.value.trim().replace(/^\((.*)\)$/, '$1').trim();
+    const pair = coordinates.match(/^(-?\d+)(?:\s*,\s*|\s+)(-?\d+)$/);
+    if (!pair) {
+      message.textContent = 'Enter two whole coordinates, such as 2, -1.';
+      return;
+    }
+    const [q, r] = pair.slice(1).map(Number);
+    const hex = catalog.layout.find(site => site.q === q && site.r === r);
+    if (hex) showHex(hex.id);
+    else message.textContent = q === 0 && r === 0
+      ? 'This is the nest, marked at the center of the map.'
+      : 'No authored hex at these coordinates.';
+  }
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      find();
+    }
+  });
+  controls.append(input, referenceButton('Go', find));
+  const custom = catalog.layout.filter(site => site.id.startsWith('custom-')).sort((a, b) =>
+    ringOf(a) - ringOf(b) || a.q - b.q || a.r - b.r);
+  const list = disclosure('Custom hexes (' + custom.length + ')');
+  list.id = 'custom-hexes';
+  list.open = previous?.open ?? false;
+  const filter = ringPicker('Filter custom hexes by ring', [...new Set(custom.map(ringOf))]);
+  filter.prepend(new Option('All rings', ''));
+  filter.value = [...filter.options].some(option => option.value === previous?.ring) ? previous.ring : '';
+  const rows = document.createElement('div');
+  function render() {
+    const matches = custom.filter(site => !filter.value || ringOf(site) === Number(filter.value));
+    rows.replaceChildren(...matches.map(site => {
+      const unlocks = catalog.discoveries.filter(gate => gate.destination === site.id).length;
+      const resources = [...new Set(site.routes.map(id =>
+        catalog.routes[id]?.cargo?.resource ?? metadata.sites.flatMap(entry => entry.routes).find(route => route.id === id)?.resource
+      ).filter(resource => metadata.icons[resource]))];
+      const row = exploreRow('Ring ' + ringOf(site) + ' · Priority ' + (site.discoveryPriority ?? 1)
+        + ' · ' + unlocks + (unlocks === 1 ? ' unlock' : ' unlocks'),
+      ...resources.map(resource => {
+        const icon = workshopResourceIcon(metadata.icons[resource]);
+        icon.removeAttribute('aria-hidden');
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', resource);
+        return icon;
+      }), referenceButton(position(site), () => showHex(site.id)));
+      if (site.id === selected) row.setAttribute('aria-current', 'true');
+      return row;
+    }));
+    if (!matches.length) rows.textContent = 'No custom hexes in this view.';
+  }
+  filter.onchange = render;
+  render();
+  list.append(filter, rows);
+  return {controls, message, list};
+}
+
+function discoveryOrder(catalog, selected, previous) {
+  const panel = disclosure('Discovery order');
+  panel.id = 'discovery-order';
+  panel.open = previous?.open ?? false;
+  const ring = ringPicker('Discovery ring', []);
+  function syncRings() {
+    const current = ring.value || previous?.ring;
+    const rings = [...new Set([...catalog.layout.map(ringOf),
+      ...(catalog.generation?.rings ?? []).map(rule => rule.ring)])].sort((a, b) => a - b);
+    ring.replaceChildren(...rings.map(value => new Option('Ring ' + value, value)));
+    ring.value = rings.includes(Number(current)) ? current : String(ringOf(selected));
+  }
+  syncRings();
+  const context = document.createElement('select');
+  context.setAttribute('aria-label', 'Discovery progression context');
+  context.append(new Option('Local Exploration', 'local'), new Option('Beyond the Woodland', 'outer'));
+  context.value = previous?.context ?? 'local';
+  const summary = document.createElement('p');
+  const output = document.createElement('div');
+  function render() {
+    const currentRing = Number(ring.value);
+    const outer = context.value === 'outer';
+    const eligible = catalog.layout.filter(site => outer || !site.beyondWoodland);
+    const highest = Math.max(...eligible.map(site => site.discoveryPriority ?? 1),
+      outer && catalog.generation ? 1 : -Infinity);
+    summary.textContent = 'Unrevealed sites compete across rings. Shows scouting reveals before any sites are known; searches unlock discoveries separately.';
+    const sites = eligible.filter(site => ringOf(site) === currentRing);
+    const priorities = [...new Set(sites.map(site => site.discoveryPriority ?? 1))].sort((a, b) => b - a);
+    output.replaceChildren(...priorities.map(priority => {
+      const ties = eligible.filter(site => (site.discoveryPriority ?? 1) === priority).length > 1;
+      const generatedTie = outer && catalog.generation && priority === 1;
+      return exploreRow((priority === highest ? 'First eligible tier · ' : '') +
+        'Priority ' + priority + (ties || generatedTie ? ' · Random tie possible' : ''),
+        ...sites.filter(site => (site.discoveryPriority ?? 1) === priority)
+          .map(site => referenceButton(position(site), () => showHex(site.id))));
+    }));
+    const gated = catalog.layout.filter(site => ringOf(site) === currentRing && !outer && site.beyondWoodland);
+    if (gated.length) output.append(exploreRow('Gated · Requires Beyond the Woodland',
+      ...gated.map(site => referenceButton(position(site), () => showHex(site.id)))));
+    const generated = catalog.generation?.rings.find(rule => rule.ring === currentRing);
+    if (generated) {
+      output.append(exploreRow(outer
+        ? generated.count + ' generated · Priority 1 · See Generation rules for positions'
+        : 'Generated sites · Requires Beyond the Woodland'));
+    }
+    if (!output.childElementCount) output.textContent = 'No scouting candidates in this ring.';
+  }
+  ring.onchange = context.onchange = render;
+  panel.addEventListener('toggle', () => {
+    if (panel.open) {
+      syncRings();
+      render();
+    }
+  });
+  render();
+  panel.append(ring, context, summary, output);
+  return panel;
+}
+
 function routeLabel(metadata, id) {
   if (id === 'rival-food-cache') return 'Raid Site';
   if (id.startsWith('custom-')) return id;
@@ -87,7 +241,6 @@ function showRoute(id) {
 
 function routeEditor(catalog, hex, change, metadata) {
   const section = document.createElement('details');
-  section.open = true;
   const summary = document.createElement('summary');
   summary.textContent = 'Reusable collection routes';
   const picker = document.createElement('select');
@@ -189,7 +342,18 @@ function routeEditor(catalog, hex, change, metadata) {
   }
   picker.addEventListener('change', render);
   render();
-  section.append(summary, layoutInput('Route definition', picker), fields, controls, feedback, references);
+  const attachPicker = document.createElement('select');
+  attachPicker.setAttribute('aria-label', 'Route to attach');
+  attachPicker.append(new Option('Choose an existing route', ''),
+    ...Object.keys(catalog.routes).filter(id => !hex.routes.includes(id))
+      .map(id => new Option(routeLabel(metadata, id), id)));
+  const attach = referenceButton('Attach route', () => {
+    if (attachPicker.value) change(() => hex.routes.push(attachPicker.value));
+  });
+  attach.disabled = true;
+  attachPicker.onchange = () => { attach.disabled = !attachPicker.value; };
+  section.append(summary, layoutInput('Route to attach', attachPicker), attach,
+    layoutInput('Route definition', picker), fields, controls, feedback, references);
   return section;
 }
 
@@ -401,7 +565,7 @@ const mapLayout = {
     const cancelHex = button('Cancel new hex', () => select(selected));
     const newId = layoutInput('New hex ID', id);
     const heading = document.createElement('h3');
-    const selectedLabel = 'Ring ' + Math.max(Math.abs(hex.q), Math.abs(hex.r), Math.abs(hex.q + hex.r)) + ' · ' + position(hex);
+    const selectedLabel = 'Ring ' + ringOf(hex) + ' · ' + position(hex);
     heading.textContent = selectedLabel;
     const inspector = document.createElement('section');
     inspector.className = 'explore-hex-inspector';
@@ -481,22 +645,32 @@ const mapLayout = {
       const reason = route === 'rival-food-cache' ? 'Raid site stays in place' :
         route.startsWith('custom-') || assigned.filter(id => id === route).length > 1
           ? 'Edit shared or custom attachments in Collection routes' : '';
-      if (reason) {
-        const hint = document.createElement('small');
-        hint.textContent = label + ' · ' + reason;
-        list.append(hint);
-        continue;
+      const resource = catalog.routes[route]?.cargo?.resource ??
+        metadata.sites.flatMap(site => site.routes).find(entry => entry.id === route)?.resource;
+      const definition = catalog.routes[route];
+      const figures = [
+        definition?.cargo ? reviewAmount(definition.cargo.amount, metadata.unit) + ' / base trip' : '',
+        definition?.deposit != null ? reviewAmount(definition.deposit, metadata.unit) + ' deposit' : ''
+      ].filter(Boolean);
+      const labelWithYield = [label, ...figures].join(' · ');
+      const edit = referenceButton('Edit ' + label, () => showRoute(route));
+      const row = exploreRow(labelWithYield, edit);
+      if (metadata.icons[resource]) row.firstChild.prepend(workshopResourceIcon(metadata.icons[resource]), ' ');
+      if (!reason) {
+        const move = button('Move ' + label, () => {
+          moving = route;
+          trigger = move;
+          refreshMove();
+          destination.focus();
+        });
+        row.append(move);
+      } else if (route === 'rival-food-cache') {
+        row.append('Fixed raid site');
       }
-      const move = button('Move ' + label, () => {
-        moving = route;
-        trigger = move;
-        refreshMove();
-        destination.focus();
-      });
-      list.append(move);
+      list.append(row);
     }
-    const routes = document.createElement('p');
-    routes.textContent = 'Assigned routes: ' + (hex.routes.map(id => routeLabel(metadata, id)).join(', ') || 'None');
+    list.className = 'explore-route-list';
+    if (!hex.routes.length) list.textContent = 'No routes attached.';
     const ns = 'http://www.w3.org/2000/svg';
     const map = document.createElementNS(ns, 'svg');
     const locations = new Map(catalog.layout.map(entry => [`${entry.q},${entry.r}`, entry]));
@@ -515,6 +689,18 @@ const mapLayout = {
       .map(entry => ({entry, x: 30 * entry.q, y: 35 * (entry.r + entry.q / 2)}));
     const xs = [0, ...points.map(point => point.x)];
     const ys = [0, ...points.map(point => point.y)];
+    const maxRing = Math.max(...[...locations.values()].map(ringOf));
+    const ringColors = ['#d3a858', '#83b9aa', '#b2a1e2', '#91b5ea'];
+    const mapKey = document.createElement('div');
+    mapKey.className = 'explore-map-key';
+    const nestKey = document.createElement('span');
+    nestKey.textContent = 'Nest (0, 0)';
+    mapKey.append(nestKey);
+    const corners = [[-20, 0], [-10,-17.5], [10,-17.5], [20,0], [10,17.5], [-10,17.5]];
+    const neighbors = [[-1,0], [0,-1], [1,-1], [1,0], [0,1], [-1,1]];
+    const outerY = maxRing * 35;
+    xs.push(-30 * maxRing, 30 * maxRing);
+    ys.push(-outerY, outerY);
     const left = Math.min(...xs) - 25;
     const top = Math.min(...ys) - 25;
     map.setAttribute('viewBox', [left, top, Math.max(...xs) - left + 25, Math.max(...ys) - top + 25].join(' '));
@@ -523,12 +709,12 @@ const mapLayout = {
     map.setAttribute('aria-label', 'Authored hex map');
     for (const {entry, x, y} of points) {
       const tile = document.createElementNS(ns, 'polygon');
-      tile.setAttribute('points', [[-20, 0], [-10,-17], [10,-17], [20,0], [10,17], [-10,17]]
+      tile.setAttribute('points', corners
         .map(([dx, dy]) => `${x + dx},${y + dy}`).join(' '));
       tile.setAttribute('stroke', 'currentColor');
       tile.setAttribute('fill', entry?.id === selected ? 'var(--accent)' : 'var(--panel)');
       const label = entry.empty ? `Empty hex (${entry.q}, ${entry.r})` :
-        entry.id ? `Hex (${entry.q}, ${entry.r})` : 'Nest';
+        entry.id ? `Hex (${entry.q}, ${entry.r})` : 'Nest (0, 0)';
       if (entry.empty) tile.setAttribute('stroke-dasharray', '3 3');
       const title = document.createElementNS(ns, 'title');
       title.textContent = label;
@@ -565,10 +751,72 @@ const mapLayout = {
       tiles.set(entry, tile);
       map.append(tile);
     }
+    for (let ring = 1; ring <= maxRing; ring++) {
+      const color = ringColors[(ring - 1) % ringColors.length];
+      const outline = document.createElementNS(ns, 'path');
+      let path = '';
+      for (let a = -ring; a <= ring; a++) {
+        for (let b = -ring; b <= ring; b++) {
+          if (ringOf({q: a, r: b}) !== ring) continue;
+          for (const [index, [dq, dr]] of neighbors.entries()) {
+            if (ringOf({q: a + dq, r: b + dr}) <= ring) continue;
+            const x = 30 * a;
+            const y = 35 * (b + a / 2);
+            const [dx, dy] = corners[index];
+            const [ex, ey] = corners[(index + 1) % corners.length];
+            path += `M${x + dx} ${y + dy}L${x + ex} ${y + ey}`;
+          }
+        }
+      }
+      outline.setAttribute('d', path);
+      outline.setAttribute('stroke', color);
+      outline.setAttribute('fill', 'none');
+      outline.setAttribute('vector-effect', 'non-scaling-stroke');
+      outline.setAttribute('stroke-dasharray', ring % 2 ? 'none' : '5 3');
+      outline.setAttribute('pointer-events', 'none');
+      outline.setAttribute('aria-hidden', 'true');
+      map.append(outline);
+      if (maxRing <= 6 || ring === 1 || ring === ringOf(hex) || ring === maxRing) {
+        const key = document.createElement('span');
+        key.style.color = color;
+        key.textContent = 'Ring ' + ring;
+        key.style.borderBottom = '1px ' + (ring % 2 ? 'solid' : 'dashed');
+        mapKey.append(key);
+      }
+    }
+    const nest = document.createElementNS(ns, 'text');
+    nest.setAttribute('text-anchor', 'middle');
+    nest.setAttribute('fill', 'var(--accent)');
+    nest.setAttribute('font-size', '10');
+    nest.setAttribute('y', '12');
+    nest.setAttribute('pointer-events', 'none');
+    nest.textContent = '(0, 0)';
+    map.append(nest);
+    if (metadata.icons.nest) {
+      const icon = workshopResourceIcon(metadata.icons.nest);
+      icon.setAttribute('x', '-10');
+      icon.setAttribute('y', '-13');
+      icon.setAttribute('width', '20');
+      icon.setAttribute('height', '20');
+      icon.setAttribute('pointer-events', 'none');
+      map.append(icon);
+    }
     const workspace = document.createElement('div');
     workspace.className = 'explore-map-workspace';
     const canvas = document.createElement('div');
-    canvas.append(moveControls, map);
+    canvas.className = 'explore-map-canvas';
+    const previousList = panel.querySelector('#custom-hexes');
+    const previousOrder = panel.querySelector('#discovery-order');
+    const navigation = hexNavigation(catalog, selected, metadata, {
+      open: previousList?.open, ring: previousList?.querySelector('select').value
+    });
+    const order = discoveryOrder(catalog, hex, {
+      open: previousOrder?.open,
+      ring: previousOrder?.open ? previousOrder.querySelector('select').value : undefined,
+      context: previousOrder?.querySelectorAll('select')[1].value
+    });
+    canvas.append(navigation.controls, navigation.message, moveControls, map, mapKey, navigation.list, order);
+
     const discoveries = document.createElement('details');
     const discoveryHeading = document.createElement('summary');
     const sourceDiscoveries = catalog.discoveries.filter(gate => gate.destination === hex.id);
@@ -576,11 +824,30 @@ const mapLayout = {
     discoveries.append(discoveryHeading);
     for (const gate of sourceDiscoveries) {
       const item = document.createElement('div');
-      item.textContent = gate.title;
+      item.className = 'explore-row';
+      const label = document.createElement('span');
+      const effect = catalog.discoveries.find(entry => entry.id === gate.effect);
+      label.textContent = gate.title + (effect ? ' → ' + effect.title : '');
+      const edit = referenceButton('Edit ' + gate.title, () => {
+        const editor = document.getElementById('discovery-editor');
+        editor.closest('details').open = true;
+        const picker = editor.querySelector('select');
+        picker.value = gate.id;
+        picker.onchange();
+        picker.focus();
+      });
+      item.append(label, edit);
       discoveries.append(item);
     }
     const fields = document.getElementById('explore-fields');
-    existing.append(fields, routes, list, discoveries, routeEditor(catalog, hex, change, metadata));
+    const definitions = routeEditor(catalog, hex, change, metadata);
+    const addRoute = referenceButton('+ Add route', () => {
+      definitions.open = true;
+      definitions.querySelector('[aria-label="Route to attach"]').focus();
+    });
+    const routeHeading = exploreRow('Routes', addRoute);
+    existing.append(routeHeading, list, definitions, discoveries, fields);
+
     inspector.append(heading, controls, newId, hint, actions, message, existing);
     workspace.append(canvas, inspector);
     panel.replaceChildren(workspace);

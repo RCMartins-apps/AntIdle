@@ -242,7 +242,11 @@ object BalanceMain {
       val candidate = fs.readFileSync(0, "utf8").asInstanceOf[String]
       ExplorationBalance.checked(candidate) match {
         case Right(definition) =>
-          import pt.rcmartins.antidle.game.{ExplorationDestination, ExplorationHelper}
+          import pt.rcmartins.antidle.game.{
+            ExplorationDestination,
+            ExplorationHelper,
+            ResourceIcons
+          }
           val routes = ExplorationDestination.stock.map(route => route.id -> route).toMap
           val sites = definition.hexes.map { hex =>
             val site = hex.site
@@ -296,7 +300,10 @@ object BalanceMain {
               }.toMap,
               definition.discoveries,
               definition.discoveries.map(d => d.id -> d.title).toMap,
-              UpgradeTuning.costIcons
+              UpgradeTuning.costIcons + ("nest" -> UpgradeTuning.CostIcon(
+                ResourceIcons.Colony.id,
+                ResourceIcons.Colony.path
+              ))
             ).toJson
           )
         case Left(error) =>

@@ -350,3 +350,27 @@ main {
 .explore-references a {
   color: var(--accent);
 }
+
+/* The Workshop pane owns scrolling, including over the map and its inspector. */
+.explore-workspace { overflow: visible; }
+.explore-workspace > select[hidden] { display: none; }
+.explore-map-canvas { min-width: 0; }
+.explore-map-canvas svg[aria-label="Authored hex map"] { display: block; touch-action: pan-y pinch-zoom; }
+.explore-map-canvas svg[aria-label="Authored hex map"] polygon[role="button"] { cursor: pointer; }
+.explore-map-canvas svg[aria-label="Authored hex map"] polygon:focus-visible { stroke-width: 3; }
+.explore-map-key, .explore-row, .explore-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+.explore-map-key { color: var(--muted); font-size: .8rem; margin-bottom: .45rem; }
+.explore-search input { flex: 1 1 8rem; min-width: 0; }
+.explore-row {
+  border-block-start: 1px solid var(--border);
+  padding-block: .35rem;
+}
+.explore-row > span:first-child { flex: 1 1 10rem; }
+.explore-row[aria-current="true"] { border-color: var(--accent); }
+.explore-hex-tools { margin-top: .55rem; }
+.explore-hex-tools > summary { cursor: pointer; }
