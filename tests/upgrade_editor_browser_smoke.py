@@ -582,6 +582,8 @@ def check_explore(browser, origin, catalog_path, output):
         expect(order).to_contain_text('Gated · Requires Beyond the Woodland')
         order.get_by_label('Discovery progression context').select_option('outer')
         expect(order).to_contain_text('First eligible tier · Priority 3')
+        if output:
+            page.locator('.explore-map-canvas').screenshot(path=str(output / 'explore-map-mobile.png'))
         order.get_by_label('Discovery ring').select_option('1')
         expect(order).to_contain_text('Priority 1 · Random tie possible')
         find_hex('0, 0')

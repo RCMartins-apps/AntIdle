@@ -812,7 +812,7 @@ const mapLayout = {
     });
     const order = discoveryOrder(catalog, hex, {
       open: previousOrder?.open,
-      ring: previousOrder?.querySelector('select').value,
+      ring: previousOrder?.open ? previousOrder.querySelector('select').value : undefined,
       context: previousOrder?.querySelectorAll('select')[1].value
     });
     canvas.append(navigation.controls, navigation.message, moveControls, map, mapKey, navigation.list, order);
