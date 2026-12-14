@@ -6,9 +6,11 @@ const castes = {
   scout: 'Scout',
   replete: 'Replete',
   'daughter-queen': 'Daughter queen',
+  'resident-queen': 'Resident queen',
 };
 
 function populationFields(caste, metadata) {
+  if (caste.id === 'resident-queen') return [];
   const values = metadata.catalog[caste.id];
   const careScale = metadata.unit * metadata.ticksPerSecond;
   const field = (key, label, min, max, scale = 1, icon, step) => ({
@@ -62,6 +64,16 @@ const royalEditor = {
   render() {},
   changes() { return []; },
   extraFields(catalog, site, metadata) {
+    if (site.id === 'resident-queen') {
+      this.showPromotion = null;
+      const role = document.createElement('p');
+      role.textContent = 'One resident queen per colony. She has no adult upkeep or lifespan timer. Her emergency brood uses a fixed recovery profile.';
+      const laying = document.createElement('a');
+      laying.href = '/colony-base#field=laying-earlyLayingTicks';
+      laying.textContent = 'Edit queen laying intervals in Colony Base';
+      document.getElementById('population-fields').append(role, laying);
+      return;
+    }
     if (site.id === 'replete') {
       const panel = document.getElementById('population-fields');
       const details = document.createElement('details');
