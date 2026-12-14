@@ -340,16 +340,79 @@ const mapLayout = {
       }, id.value);
     }));
     const list = document.createElement('div');
+    list.className = 'draft-review-actions';
+    const moveControls = document.createElement('div');
+    moveControls.hidden = true;
+    const moveStatus = document.createElement('p');
+    moveStatus.setAttribute('role', 'status');
+    const destination = document.createElement('select');
+    destination.setAttribute('aria-label', 'Move destination');
+    destination.append(new Option('Choose a destination', ''));
+    const targets = catalog.layout.filter(entry => entry.id !== hex.id);
+    for (const target of targets) destination.append(new Option(position(target), target.id));
+    const tiles = new Map();
     const assigned = catalog.layout.flatMap(entry => entry.routes);
-    for (const route of new Set(assigned)) {
-      if (route === 'rival-food-cache' || route.startsWith('custom-') || assigned.filter(id => id === route).length > 1) continue;
-      const owner = catalog.layout.find(entry => entry.routes.includes(route));
-      if (owner === hex) continue;
-      const attach = button('Move ' + routeLabel(metadata, route) + ' here', () => change(() => {
-        owner.routes = owner.routes.filter(id => id !== route);
-        hex.routes.push(route);
-      }));
-      list.append(attach);
+    let moving;
+    let trigger;
+    function refreshMove() {
+      moveControls.hidden = !moving;
+      list.hidden = Boolean(moving);
+      const target = targets.find(entry => entry.id === destination.value);
+      moveStatus.textContent = moving
+        ? routeLabel(metadata, moving) + ' · ' + position(hex) + ' → ' + (target ? position(target) : 'Choose a destination')
+        : '';
+      confirmMove.disabled = !target;
+      for (const [entry, tile] of tiles) {
+        const eligible = Boolean(entry.id && entry !== hex);
+        const chosen = moving ? target === entry : entry.id === selected;
+        tile.setAttribute('aria-pressed', String(chosen));
+        tile.setAttribute('aria-disabled', String(Boolean(moving && !eligible)));
+        tile.setAttribute('stroke-width', moving && eligible ? '2' : '1');
+        tile.setAttribute('fill', chosen ? 'var(--accent)' : 'var(--panel)');
+      }
+    }
+    function cancelMove() {
+      moving = undefined;
+      destination.value = '';
+      refreshMove();
+      trigger?.focus();
+    }
+    const confirmMove = button('Move route', () => {
+      const target = targets.find(entry => entry.id === destination.value);
+      if (!moving || !target) return;
+      const route = moving;
+      change(() => {
+        hex.routes = hex.routes.filter(id => id !== route);
+        target.routes.push(route);
+      }, target.id);
+    });
+    destination.onchange = refreshMove;
+    const cancel = button('Cancel move', cancelMove);
+    moveControls.append(moveStatus, layoutInput('Move destination', destination), confirmMove, cancel);
+    panel.onkeydown = event => {
+      if (moving && event.key === 'Escape') {
+        event.preventDefault();
+        cancelMove();
+      }
+    };
+    for (const route of hex.routes) {
+      const label = routeLabel(metadata, route);
+      const reason = route === 'rival-food-cache' ? 'Raid site stays in place' :
+        route.startsWith('custom-') || assigned.filter(id => id === route).length > 1
+          ? 'Edit shared or custom attachments in Collection routes' : '';
+      if (reason) {
+        const hint = document.createElement('small');
+        hint.textContent = label + ' · ' + reason;
+        list.append(hint);
+        continue;
+      }
+      const move = button('Move ' + label, () => {
+        moving = route;
+        trigger = move;
+        refreshMove();
+        destination.focus();
+      });
+      list.append(move);
     }
     const routes = document.createElement('p');
     routes.textContent = 'Assigned routes: ' + (hex.routes.map(id => routeLabel(metadata, id)).join(', ') || 'None');
@@ -395,6 +458,15 @@ const mapLayout = {
         tile.setAttribute('aria-label', label);
         tile.setAttribute('aria-pressed', String(entry.id === selected));
         const activate = () => {
+          if (moving) {
+            if (entry.id && entry !== hex) {
+              destination.value = entry.id;
+              refreshMove();
+            } else {
+              moveStatus.textContent = 'Choose a different authored hex.';
+            }
+            return;
+          }
           if (entry.id) select(entry.id);
           else {
             q.value = entry.q;
@@ -412,9 +484,10 @@ const mapLayout = {
           }
         });
       }
+      tiles.set(entry, tile);
       map.append(tile);
     }
-    panel.replaceChildren(map, controls, hint, actions, routes, list, message, routeEditor(catalog, hex, change, metadata));
+    panel.replaceChildren(moveControls, map, controls, hint, actions, routes, list, message, routeEditor(catalog, hex, change, metadata));
   },
   changes(saved, catalog, metadata) {
     const describe = hex => hex ? [
