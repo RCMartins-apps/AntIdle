@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raid frontier trial · AntIdle</title>
+<style>
+body{font:16px/1.5 system-ui;background:#131613;color:#eee;margin:2rem auto;padding:0 1rem;max-width:38rem}
+section{padding:1rem;margin:1rem 0;border:1px solid #536050;border-radius:.6rem;background:#1a201b}
+button,input{font:inherit}button{padding:.35rem .65rem;margin:.2rem;background:#272e27;color:inherit;border:1px solid #777;border-radius:.35rem}
+button:disabled{opacity:.55} strong{color:#f4c578} label{display:block} svg{width:1em;height:1em;vertical-align:-.15em;fill:none;stroke:currentColor;stroke-width:1.6}
+</style>
+<svg hidden aria-hidden="true"><defs>
+<path id="protein" d="M8 4C3 5 2 10 4 15s7 7 12 4 7-9 3-13-7-4-11-2ZM14 8a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/>
+<path id="sugar" d="M12 2 21 7v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5M12 12v10"/>
+</defs></svg>
+<h1>Raid frontier trial</h1>
+<p id="progress"></p>
+<p id="stock"></p>
+<p id="message" role="status"></p>
+<div id="sites"></div>
+<button id="advance">Advance 2 minutes</button>
+<button id="grow">Raise 5 workers</button>
+<button id="reset">Reset trial</button>
+<p><small>Trial controls simulate time and growth. Saves are separate from the game.</small></p>
+<script>
+'use strict';
+const sites = [
+  {id:'protein', ring:1, position:'(−1, 0)', adults:75, resistance:15, minutes:2, reward:100, income:12},
+  {id:'sugar', ring:1, position:'(1, −1)', adults:75, resistance:18, minutes:2, reward:350, income:60},
+  {id:'outer', ring:2, position:'(2, −1)', adults:90, resistance:25, minutes:4, reward:160, income:18},
+];
+const key = 'antidle.raidFrontier.v1';
+const initial = () => ({workers:74, sugar:1900, protein:0, won:[], mission:null});
+let state = JSON.parse(localStorage.getItem(key)) ?? initial();
+const el = id => document.getElementById(id);
+const held = site => state.won.includes(site.id);
+const unlocked = site => sites.filter(other => other.ring < site.ring).every(held);
+const icon = kind => '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#'+kind+'"/></svg>';
+const stock = (kind, amount) => icon(kind) + ' ' + amount + ' ' + kind;
+function forecast(site, workers) {
+  const extra = workers - site.resistance;
+  return {chance:Math.min(95, 50 + 2 * extra), losses:Math.max(1, 6 - Math.floor(extra / 5)),
+    cost:workers * (site.ring === 1 ? 30 : 40)};
+}
+function supply(site) { return site.id === 'sugar' ? 'sugar' : 'protein'; }
+function draw() {
+  const ringOne = sites.filter(site => site.ring === 1).filter(held).length;
+  el('progress').textContent = ringOne === 2 ? 'Ring 2 available' : 'Ring 1 · Raids won ' + ringOne + '/2';
+  el('stock').innerHTML = (state.workers + 1) + ' adults · ' + stock('sugar', state.sugar) + ' · ' + stock('protein', state.protein);
+  el('grow').disabled = !!state.mission;
+  el('sites').replaceChildren(...sites.map(site => {
+    const card = document.createElement('section');
+    const active = state.mission?.id === site.id;
+    card.innerHTML = '<strong>Ring ' + site.ring + ' · ' + site.position + '</strong>';
+    const info = document.createElement('p');
+    card.append(info);
+    if (!unlocked(site)) info.textContent = 'Win both Ring 1 raids to scout this site.';
+    else if (held(site)) info.innerHTML = 'Held territory · +' + stock(supply(site), site.income) + '/min';
+    else if (active) info.textContent = 'Raid underway · ' + state.mission.minutes + ' min remaining';
+    else {
+      info.innerHTML = 'Victory: ' + stock(supply(site), site.reward) + ' now · +' +
+        stock(supply(site), site.income) + '/min while held';
+      const label = document.createElement('label');
+      label.textContent = 'Workers to send ';
+      const crew = document.createElement('input');
+      crew.type = 'number';
+      crew.min = site.resistance;
+      crew.max = Math.max(0, state.workers - 15);
+      crew.value = site.resistance;
+      label.append(crew);
+      const review = document.createElement('p');
+      const launch = document.createElement('button');
+      launch.textContent = 'Send raid';
+      function update() {
+        const f = forecast(site, crew.valueAsNumber);
+        const valid = crew.value !== '' && crew.validity.valid;
+        review.innerHTML = valid ? f.chance + '% victory · ' + stock('sugar', f.cost) +
+          ' · ' + site.minutes + ' min · ' + f.losses + ' / ' + (f.losses + 3) + ' losses on win / defeat'
+          : 'Keep at least 15 workers at home.';
+        launch.disabled = !valid || state.workers + 1 < site.adults || !!state.mission || f.cost > state.sugar;
+      }
+      crew.oninput = update;
+      launch.onclick = () => {
+        if (launch.disabled) return;
+        const f = forecast(site, crew.valueAsNumber);
+        const win = Math.random() * 100 < f.chance;
+        state.sugar -= f.cost;
+        state.mission = {id:site.id, minutes:site.minutes, win, losses:f.losses + (win ? 0 : 3)};
+        el('message').textContent = '';
+        draw();
+      };
+      card.append('Requires ' + site.adults + ' adults', label, review, launch);
+      update();
+    }
+    return card;
+  }));
+  localStorage.setItem(key, JSON.stringify(state));
+}
+el('advance').onclick = () => {
+  for (const site of sites.filter(held)) state[supply(site)] += 2 * site.income;
+  state.sugar += 100;
+  const mission = state.mission;
+  if (mission) {
+    mission.minutes -= 2;
+    if (mission.minutes <= 0) {
+      const site = sites.find(site => site.id === mission.id);
+      if (mission.win && !held(site)) {
+        state.won.push(site.id);
+        state[supply(site)] += site.reward;
+      }
+      state.workers -= mission.losses;
+      state.mission = null;
+      el('message').textContent = (mission.win ? 'Victory' : 'Defeat · Regroup and retry') + ' · ' + mission.losses + ' workers lost';
+    }
+  }
+  draw();
+};
+el('grow').onclick = () => { state.workers += 5; draw(); };
+el('reset').onclick = () => { state = initial(); el('message').textContent = ''; draw(); };
+draw();
+</script>
+</html>
