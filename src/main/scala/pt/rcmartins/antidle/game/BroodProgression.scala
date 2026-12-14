@@ -63,7 +63,7 @@ object BroodProgression {
   }
 
   def incoming(ants: AntsData): Int = ants.eggsAndLarvae.count {
-    case b: AntBrood.Developing => b.kind != "scout"
+    case b: AntBrood.Developing => b.kind != "scout" && !b.kind.startsWith("custom-")
     case _: AntBrood.Egg        => true
     case _                      => false
   }
@@ -110,6 +110,34 @@ object BroodProgression {
         interval(data.ants, data.nestAttributes, data.upgrades)
       )
   }
+
+  def customEggCost(data: AllData, kind: String): Option[ActionCost] =
+    for {
+      caste <- PopulationBalance.current.get(kind)
+      custom <- caste.customWorker
+      upgrade <- UpgradesData.UpgradeType.fromCatalogId(custom.unlockUpgrade)
+      if data
+        .upgrades(upgrade)
+        .unlocked && data.ants.standardWorkersUnlocked && data.unlocks.actions.canLayEggs
+    } yield ActionCost(sugar = custom.eggSugar, protein = custom.eggProtein)
+
+  def payableCustomEgg(data: AllData, kind: String): Option[ActionCost] =
+    customEggCost(data, kind)
+      .filter(cost =>
+        data.ants.layingCooldown <= 0L && data.ants.queuedEggs == 0 &&
+          openPlaces(data.ants, data.nestAttributes) > 0 &&
+          availableColonySlots(data.ants, data.nestAttributes) >= u &&
+          data.basicResources.hasResources(cost)
+      )
+
+  def layCustom(data: AllData, kind: String): AllData =
+    payableCustomEgg(data, kind).fold(data)(cost =>
+      beginLaying(
+        data.spendResources(cost),
+        kind,
+        interval(data.ants, data.nestAttributes, data.upgrades)
+      )
+    )
 
   def nextIsScout(ants: AntsData, nest: NestAttributes): Boolean =
     if (ants.scoutEggOrders.isEmpty) false
@@ -296,7 +324,17 @@ object BroodProgression {
       small = false,
       lineage = ants.lineage
     ) +
-      nurseContribution(ants.smallNurses, upgrades, small = true, lineage = ants.lineage)
+      nurseContribution(ants.smallNurses, upgrades, small = true, lineage = ants.lineage) +
+      nurseContribution(
+        ants.customWorkers.iterator.collect {
+          case (id, cohorts)
+              if PopulationBalance.current.get(id).exists(_.customWorker.exists(_.canNurse)) =>
+            cohorts.iterator.map(_.count).sum * u
+        }.sum,
+        upgrades,
+        small = false,
+        lineage = ants.lineage
+      )
 
   private def tend(
       a: AntsData,
@@ -428,10 +466,30 @@ object BroodProgression {
     val scouts = adults.count {
       case b: AntBrood.Developing => b.kind == "scout"; case _ => false
     }.toLong
-    val workers = adults.size.toLong - small - scouts
+    val custom = adults
+      .collect {
+        case brood: AntBrood.Developing if brood.kind.startsWith("custom-") => brood
+      }
+      .groupBy(_.kind)
+    val newCustomWorkers = custom.foldLeft(a.customWorkers) { case (counts, (kind, brood)) =>
+      if (PopulationBalance.current.get(kind).exists(_.customWorker.nonEmpty))
+        counts.updated(
+          kind,
+          counts.getOrElse(kind, Nil) ++
+            PopulationAging.customNewborn(data, kind, brood.size.toLong)
+        )
+      else
+        counts.updated(
+          kind,
+          counts.getOrElse(kind, Nil) :+
+            AgeCohort(data.currentTick + 45L * PopulationAging.Minute, brood.size.toLong)
+        )
+    }
+    val workers = adults.size.toLong - small - scouts - custom.valuesIterator.map(_.size).sum
     val ants = a.copy(
       smallWorkers = a.smallWorkers + small * u,
       workers = a.workers + workers * u,
+      customWorkers = newCustomWorkers,
       scouts = a.scouts + scouts * u,
       eggsAndLarvae = growing,
       layingCooldown = remaining,
@@ -446,7 +504,7 @@ object BroodProgression {
             .copy(nurseryRefuse = Midden.nextRefuse(a, data.nestAttributes, larvalSugar)),
           statistics = data.statistics.copy(
             eggsCount = data.statistics.eggsCount.addValue(laid),
-            workersMatured = data.statistics.workersMatured.addValue(small + workers),
+            workersMatured = data.statistics.workersMatured.addValue(adults.size.toLong - scouts),
             smallWorkersMatured = data.statistics.smallWorkersMatured.addValue(small),
             scoutsMatured = data.statistics.scoutsMatured.addValue(scouts),
             maxAliveWorkers = data.statistics.maxAliveWorkers.max(ants.totalWorkersCount)

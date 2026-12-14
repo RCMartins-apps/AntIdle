@@ -132,7 +132,8 @@ object TickUpdater {
                       val survivors = PopulationAging.starveOne(allData)
                       val losses =
                         (allData.ants.workers - survivors.workers + allData.ants.smallWorkers - survivors.smallWorkers + allData.ants.scouts - survivors.scouts +
-                          allData.ants.repletes - survivors.repletes + allData.ants.daughterQueens - survivors.daughterQueens) / u
+                          allData.ants.repletes - survivors.repletes + allData.ants.daughterQueens - survivors.daughterQueens) / u +
+                          allData.ants.customWorkerCount - survivors.customWorkerCount
                       val updated = allData
                         .copy(ants = survivors)
                         .modify(_.statistics.starvationDeaths)

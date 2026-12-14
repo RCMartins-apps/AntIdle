@@ -62,6 +62,15 @@ object PopulationAging {
       .filter(_.count > 0L)
   }
 
+  private[game] def customNewborn(data: AllData, kind: String, count: Long): List[AgeCohort] =
+    newborn(
+      count,
+      data.currentTick,
+      data.world.saveSeed + data.currentTick + kind.hashCode,
+      data.upgrades,
+      kind
+    )
+
   private def smallNewborn(count: Long, data: AllData): List[AgeCohort] =
     newborn(
       count,
@@ -228,7 +237,18 @@ object PopulationAging {
       else if (ScoutProgression.atHome(data.ants, data.exploration) >= u)
         data.ants.copy(scouts = data.ants.scouts - u)
       else if (data.ants.repletes >= u) data.ants.copy(repletes = data.ants.repletes - u)
-      else if (data.ants.daughterQueens >= u)
+      else if (data.ants.customWorkerCount > 0L) {
+        val (kind, cohorts) =
+          data.ants.customWorkers.iterator.filter(_._2.exists(_.count > 0L)).minBy {
+            case (kind, cohorts) =>
+              (cohorts.iterator.filter(_.count > 0L).map(_.expiresAt).min, kind)
+          }
+        val remainder = take(cohorts.sortBy(_.expiresAt), 1L)._1
+        data.ants.copy(customWorkers =
+          if (remainder.isEmpty) data.ants.customWorkers - kind
+          else data.ants.customWorkers.updated(kind, remainder)
+        )
+      } else if (data.ants.daughterQueens >= u)
         data.ants.copy(daughterQueens = data.ants.daughterQueens - u)
       else data.ants
     ants.copy(sugarCumulativeDebt = Math.max(0L, ants.sugarCumulativeDebt - AntDeathRiskThreshold))
@@ -237,7 +257,22 @@ object PopulationAging {
   def tick(data: AllData): AllData = applyDeaths(data, summarize = true)
 
   private def applyDeaths(data: AllData, summarize: Boolean): AllData = {
-    val ready = reconcile(data)
+    val reconciled = reconcile(data)
+    val customWorkers = reconciled.ants.customWorkers.iterator
+      .map { case (kind, cohorts) =>
+        kind -> cohorts.filter(_.expiresAt > reconciled.currentTick)
+      }
+      .filter(_._2.nonEmpty)
+      .toMap
+    val customLosses = reconciled.ants.customWorkerCount -
+      customWorkers.valuesIterator.flatMap(_.iterator).map(_.count).sum
+    val ready = reconciled
+      .modify(_.ants.customWorkers)
+      .setTo(customWorkers)
+      .modify(_.ants.ages.pendingWorkers)
+      .using(_ + customLosses)
+      .modify(_.statistics.workersLostToAging)
+      .using(_.addValue(customLosses))
     if (!ready.ants.ages.active) ready
     else {
       val ages = ready.ants.ages

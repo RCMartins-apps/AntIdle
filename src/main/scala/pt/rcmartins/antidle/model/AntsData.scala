@@ -29,6 +29,7 @@ case class AntsData(
     broodPriority: BroodPriority = BroodPriority.Balanced,
     emergencyForagingTicks: Long = 0L,
     agingJobVacancies: Seq[(AntTask, Long)] = Seq.empty,
+    customWorkers: Map[String, List[AgeCohort]] = Map.empty,
 ) {
 
   lazy val idleWorkersCount: Long =
@@ -47,8 +48,11 @@ case class AntsData(
 
   lazy val workersCount: Int = (workers / u).toInt
 
+  lazy val customWorkerCount: Long =
+    customWorkers.valuesIterator.flatMap(_.iterator).map(_.count).sum
+
   lazy val populationCount: Int = totalWorkersCount + (scouts / u).toInt + (repletes / u).toInt +
-    (daughterQueens / u).toInt + eggsAndLarvae.length + royalBrood.size
+    (daughterQueens / u).toInt + eggsAndLarvae.length + royalBrood.size + customWorkerCount.toInt
 
   lazy val upkeepWorkersCount: Long =
     (scouts + repletes + daughterQueens + idleWorkersCount +
