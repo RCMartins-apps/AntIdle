@@ -340,3 +340,13 @@ main {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+.explore-references ul {
+  display: grid;
+  gap: .35rem;
+  padding-inline-start: 1.25rem;
+  margin-block: .5rem;
+}
+.explore-references a {
+  color: var(--accent);
+}

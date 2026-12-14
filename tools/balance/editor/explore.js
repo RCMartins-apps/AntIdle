@@ -42,14 +42,60 @@ function layoutInput(label, input, icon) {
   return wrapper;
 }
 
+function referenceButton(label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.onclick = action;
+  return button;
+}
+
+function usedBy(rows) {
+  const details = document.createElement('details');
+  details.className = 'explore-references';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Used by';
+  const list = document.createElement('ul');
+  for (const row of rows.length ? rows : ['No references']) {
+    const item = document.createElement('li');
+    item.append(row);
+    list.append(item);
+  }
+  details.append(summary, list);
+  return details;
+}
+
+function showHex(id) {
+  const picker = document.getElementById('explore-site');
+  picker.value = id;
+  picker.dispatchEvent(new Event('change'));
+  const layout = document.getElementById('explore-layout');
+  layout.closest('details').open = true;
+  const tile = layout.querySelector('[aria-pressed="true"]');
+  tile?.focus();
+  tile?.scrollIntoView({block: 'nearest'});
+}
+
+function showRoute(id) {
+  const picker = document.getElementById('collection-route-definition');
+  picker.value = id;
+  picker.dispatchEvent(new Event('change'));
+  picker.closest('details').open = true;
+  picker.closest('#explore-layout').closest('details').open = true;
+  picker.focus();
+}
+
 function routeEditor(catalog, hex, change, metadata) {
   const section = document.createElement('details');
   section.open = true;
   const summary = document.createElement('summary');
   summary.textContent = 'Reusable collection routes';
   const picker = document.createElement('select');
+  picker.id = 'collection-route-definition';
+  const previousRoute = document.getElementById(picker.id)?.value;
   picker.append(new Option('Create a route', ''), ...Object.keys(catalog.routes).sort()
     .map(id => new Option(routeLabel(metadata, id), id)));
+  if (previousRoute && Object.hasOwn(catalog.routes, previousRoute)) picker.value = previousRoute;
   const fields = document.createElement('div');
   fields.className = 'fields';
   const feedback = document.createElement('p');
@@ -64,7 +110,10 @@ function routeEditor(catalog, hex, change, metadata) {
     controls.append(btn);
     return btn;
   }
+  const references = document.createElement('div');
   function render() {
+    references.replaceChildren();
+    feedback.textContent = '';
     fields.replaceChildren();
     controls.replaceChildren();
     const selected = picker.value;
@@ -122,16 +171,25 @@ function routeEditor(catalog, hex, change, metadata) {
     }
     if (selected) {
       const used = catalog.layout.filter(site => site.routes.includes(selected));
+      const disclosure = usedBy(used.map(site => referenceButton('Attached hex ' + position(site), () => showHex(site.id))));
+      references.append(disclosure);
       if (!hex.routes.includes(selected)) action('Attach to this hex', () => change(() => hex.routes.push(selected)));
       else if (selected.startsWith('custom-'))
         action('Detach from this hex', () => change(() => { hex.routes = hex.routes.filter(id => id !== selected); }));
-      if (selected.startsWith('custom-') && used.length === 0)
-        action('Delete unassigned route', () => change(draft => { delete draft.routes[selected]; }));
+      if (selected.startsWith('custom-'))
+        action(used.length ? 'Delete route' : 'Delete unassigned route', () => {
+          if (used.length) {
+            feedback.textContent = 'Detach the route from the listed hexes before deleting it.';
+            disclosure.open = true;
+            return;
+          }
+          change(draft => { delete draft.routes[selected]; });
+        });
     }
   }
   picker.addEventListener('change', render);
   render();
-  section.append(summary, layoutInput('Route definition', picker), fields, controls, feedback);
+  section.append(summary, layoutInput('Route definition', picker), fields, controls, feedback, references);
   return section;
 }
 
@@ -717,15 +775,32 @@ function renderDiscoveries(catalog, metadata, change) {
     effect.append(new Option('Prerequisite only', ''), ...gates.filter(g => !g.id.startsWith('custom-')).map(g => new Option(g.title, g.id)));
     effect.value = fixed ? current.id : current?.effect ?? '';
     effect.disabled = Boolean(fixed);
-    const users = [...(metadata.researchUsers[id.value] ?? [])];
-    for (const [key, route] of Object.entries(catalog.routes)) {
-      const fallback = {'seed-gathering': 'seed-cache', 'scavenge-water': 'dew-plants', 'collect-resin': 'resin-seep'};
-      if ((route.requiredDiscovery ?? fallback[key]) === id.value) users.push(routeLabel(metadata, key));
-    }
-    users.push(...gates.filter(g => g.effect === id.value).map(g => g.title));
+    const sourceHex = catalog.layout.find(hex => hex.id === current?.destination);
+    const research = (metadata.researchUsers[id.value] ?? []).map(entry => {
+      const link = document.createElement('a');
+      link.href = '/#' + new URLSearchParams({upgrade: entry.id, field: entry.field});
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Saved research · ' + entry.title;
+      return link;
+    });
+    const fallback = {'seed-gathering': 'seed-cache', 'scavenge-water': 'dew-plants', 'collect-resin': 'resin-seep'};
+    const routes = Object.entries(catalog.routes)
+      .filter(([key, route]) => (route.requiredDiscovery ?? fallback[key]) === id.value)
+      .map(([key]) => referenceButton('Collection route · ' + routeLabel(metadata, key), () => showRoute(key)));
+    const grants = gates.filter(g => g.effect === id.value).map(g =>
+      referenceButton('Discovery effect · ' + g.title, () => {
+        picker.value = g.id;
+        picker.onchange();
+        picker.focus();
+      }));
+    const users = [...research, ...routes, ...grants];
+    const disclosure = usedBy([
+      ...(sourceHex ? [referenceButton('Source hex ' + position(sourceHex), () => showHex(sourceHex.id))] : []),
+      ...users
+    ]);
     const message = document.createElement('p');
     message.setAttribute('role', 'status');
-    message.textContent = current ? 'Used by ' + [...(fixed ? ['built-in unlock'] : []), ...users].join(', ').replace(/^$/, 'no routes or research') : '';
     const apply = document.createElement('button');
     apply.type = 'button';
     apply.textContent = current ? 'Update discovery' : 'Add discovery';
@@ -744,12 +819,19 @@ function renderDiscoveries(catalog, metadata, change) {
     forms.replaceChildren(layoutInput('Discovery ID', id), layoutInput('Display label', title),
       layoutInput('Source site', source), layoutInput('Completed searches', searches),
       layoutInput('Unlock effect', effect), message, apply);
+    if (current) forms.append(disclosure);
     if (current && !fixed) {
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = 'Remove discovery';
-      remove.disabled = users.length > 0;
-      remove.onclick = () => change(() => gates.splice(gates.indexOf(current), 1));
+      remove.onclick = () => {
+        if (users.length) {
+          disclosure.open = true;
+          message.textContent = 'Remove the listed prerequisites or effects before deleting this discovery.';
+          return;
+        }
+        change(() => gates.splice(gates.indexOf(current), 1));
+      };
       forms.append(remove);
     }
   };

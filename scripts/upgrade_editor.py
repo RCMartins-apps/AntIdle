@@ -134,12 +134,17 @@ class EditorServer(ThreadingHTTPServer):
             catalog = json.loads(source)
             catalog.setdefault('discoveries', metadata['gates'])
             users = {}
-            for entry in json.loads(self.catalog_path(CATALOG).read_bytes()).values():
-                gate = entry.get('requirements', {}).get('discovery')
-                if gate:
+            for upgrade_id, entry in json.loads(self.catalog_path(CATALOG).read_bytes()).items():
+                requirements = entry.get('requirements', {})
+                references = [(requirements.get('discovery'), 'requirements.discovery')]
+                references.extend((path.get('discovery'), 'requirements.alternativePaths')
+                                  for path in requirements.get('alternativePaths', []))
+                for gate, field in dict.fromkeys(references):
+                    if not gate:
+                        continue
                     if gate not in metadata['discoveries']:
                         raise ValueError(f"{gate} is required by {entry['title']}.")
-                    users.setdefault(gate, []).append(entry['title'])
+                    users.setdefault(gate, []).append(dict(id=upgrade_id, title=entry['title'], field=field))
             metadata['researchUsers'] = users
             catalog.setdefault('layout', metadata['layout'])
             catalog.setdefault('scouts', metadata['scouts'])
