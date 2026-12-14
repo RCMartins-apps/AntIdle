@@ -318,18 +318,19 @@ const mapLayout = {
       return control;
     }
     controls.append(layoutInput('q coordinate', q), layoutInput('r coordinate', r),
-      layoutInput('Unlock gate', gate), layoutInput('Discovery priority', priority), layoutInput('New hex ID', id));
+      layoutInput('Unlock gate', gate), layoutInput('Discovery priority', priority));
     const actions = document.createElement('div');
     actions.className = 'draft-review-actions';
     const check = (a, b, skip) => {
       if (catalog.layout.some(entry => entry.id !== skip && entry.q === a && entry.r === b))
         throw new Error('A hex already occupies this coordinate.');
     };
-    actions.append(button('Update selected hex', () => {
+    const update = button('Update selected hex', () => {
       const [a, b] = coordinates();
       check(a, b, hex.id);
       change(() => Object.assign(hex, {q: a, r: b, beyondWoodland: gate.value === 'outer', discoveryPriority: priority.valueAsNumber}));
-    }), button('Add hex', () => {
+    });
+    const addHex = button('Add hex', () => {
       const [a, b] = coordinates();
       check(a, b);
       if (!/^[a-z][a-z0-9-]{0,62}$/.test(id.value) || id.value === 'surroundings' || catalog.sites[id.value])
@@ -338,7 +339,29 @@ const mapLayout = {
         draft.layout.push({id: id.value, q: a, r: b, routes: [], beyondWoodland: gate.value === 'outer', discoveryPriority: priority.valueAsNumber});
         draft.sites[id.value] = {knowledge: 10000};
       }, id.value);
-    }));
+    });
+    const cancelHex = button('Cancel new hex', () => select(selected));
+    const newId = layoutInput('New hex ID', id);
+    const heading = document.createElement('h3');
+    const selectedLabel = 'Ring ' + Math.max(Math.abs(hex.q), Math.abs(hex.r), Math.abs(hex.q + hex.r)) + ' · ' + position(hex);
+    heading.textContent = selectedLabel;
+    const inspector = document.createElement('section');
+    inspector.className = 'explore-hex-inspector';
+    inspector.setAttribute('aria-label', 'Selected hex inspector');
+    const existing = document.createElement('div');
+    function createAt(entry) {
+      heading.textContent = 'Add hex at ' + position(entry);
+      q.value = entry.q;
+      r.value = entry.r;
+      id.value = '';
+      gate.value = 'local';
+      priority.value = 1;
+      newId.hidden = addHex.hidden = cancelHex.hidden = false;
+      update.hidden = existing.hidden = true;
+      id.focus();
+    }
+    newId.hidden = addHex.hidden = cancelHex.hidden = true;
+    actions.append(update, addHex, cancelHex);
     const list = document.createElement('div');
     list.className = 'draft-review-actions';
     const moveControls = document.createElement('div');
@@ -469,10 +492,7 @@ const mapLayout = {
           }
           if (entry.id) select(entry.id);
           else {
-            q.value = entry.q;
-            r.value = entry.r;
-            priority.value = 1;
-            id.focus();
+            createAt(entry);
           }
         };
         tile.addEventListener('click', activate);
@@ -487,7 +507,25 @@ const mapLayout = {
       tiles.set(entry, tile);
       map.append(tile);
     }
-    panel.replaceChildren(moveControls, map, controls, hint, actions, routes, list, message, routeEditor(catalog, hex, change, metadata));
+    const workspace = document.createElement('div');
+    workspace.className = 'explore-map-workspace';
+    const canvas = document.createElement('div');
+    canvas.append(moveControls, map);
+    const discoveries = document.createElement('details');
+    const discoveryHeading = document.createElement('summary');
+    const sourceDiscoveries = catalog.discoveries.filter(gate => gate.destination === hex.id);
+    discoveryHeading.textContent = 'Discoveries (' + sourceDiscoveries.length + ')';
+    discoveries.append(discoveryHeading);
+    for (const gate of sourceDiscoveries) {
+      const item = document.createElement('div');
+      item.textContent = gate.title;
+      discoveries.append(item);
+    }
+    const fields = document.getElementById('explore-fields');
+    existing.append(fields, routes, list, discoveries, routeEditor(catalog, hex, change, metadata));
+    inspector.append(heading, controls, newId, hint, actions, message, existing);
+    workspace.append(canvas, inspector);
+    panel.replaceChildren(workspace);
   },
   changes(saved, catalog, metadata) {
     const describe = hex => hex ? [
