@@ -316,3 +316,37 @@ main {
   .header-controls {width: 100%;}
   .header .header-actions {margin-left: 0; justify-content: flex-start;}
 }
+
+.explore-map-workspace {
+  display: grid;
+  gap: 1rem;
+}
+.explore-hex-inspector {
+  min-width: 0;
+}
+.explore-hex-inspector h3 {
+  margin: .5rem 0;
+  font-size: 1rem;
+}
+.explore-hex-inspector details {
+  margin-block: .5rem;
+}
+@media (min-width: 1000px) {
+  .explore-workspace {
+    width: min(100%, 62rem);
+    max-width: none;
+  }
+  .explore-map-workspace {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.explore-references ul {
+  display: grid;
+  gap: .35rem;
+  padding-inline-start: 1.25rem;
+  margin-block: .5rem;
+}
+.explore-references a {
+  color: var(--accent);
+}

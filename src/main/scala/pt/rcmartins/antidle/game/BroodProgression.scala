@@ -272,12 +272,31 @@ object BroodProgression {
   def carePerNurse(upgrades: UpgradesData): Long =
     2L * u * balance.UpgradeBalance.broodNurseCarePercent(upgrades) / 100L
 
-  def nurseContribution(workers: Long, upgrades: UpgradesData, small: Boolean): Long =
-    workers / u * carePerNurse(upgrades) / (if (small) 2L else 1L)
+  def nurseContribution(
+      workers: Long,
+      upgrades: UpgradesData,
+      small: Boolean,
+      lineage: Lineage = Lineage()
+  ): Long = {
+    val bonus = balance.LineageBalance
+      .passiveBonuses(lineage)
+      .collect { case balance.UpgradeBonus.BroodNurseCare(percent) =>
+        percent.toLong
+      }
+      .sum
+      .min(100L)
+    val care = carePerNurse(upgrades) + 2L * u * bonus / 100L
+    workers / u * care / (if (small) 2L else 1L)
+  }
 
   def nursePower(ants: AntsData, upgrades: UpgradesData = UpgradesData.initial): Long =
-    nurseContribution(ants.taskWorkers(AntTask.BroodNurse), upgrades, small = false) +
-      nurseContribution(ants.smallNurses, upgrades, small = true)
+    nurseContribution(
+      ants.taskWorkers(AntTask.BroodNurse),
+      upgrades,
+      small = false,
+      lineage = ants.lineage
+    ) +
+      nurseContribution(ants.smallNurses, upgrades, small = true, lineage = ants.lineage)
 
   private def tend(
       a: AntsData,

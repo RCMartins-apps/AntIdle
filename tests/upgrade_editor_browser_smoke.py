@@ -46,6 +46,39 @@ def check_unlock_cycle(browser, origin, tuning, output):
         page.close()
 
 
+def check_alternative_paths(browser, origin, output):
+    for width, level in [(390,'2'),(1280,'3')]:
+        page=browser.new_page(viewport={'width':width,'height':850})
+        page.goto(origin+'/#upgrade=StandardWorkers&field=requirements.alternativePaths')
+        disclosure=page.locator('details').filter(has=page.get_by_text('Alternative paths',exact=True)).last
+        if disclosure.get_attribute('open') is None:
+            disclosure.locator('summary').press('Enter')
+        if not disclosure.get_by_role('group',name='Path 1',exact=True).count():
+            disclosure.get_by_role('button',name='+ Add path').press('Enter')
+            first=disclosure.get_by_role('group',name='Path 1',exact=True)
+            first.get_by_label('Add chamber',exact=True).select_option('Nursery')
+            first.get_by_label('Add chamber',exact=True).select_option('Nest')
+            disclosure.get_by_role('button',name='+ Add path').press('Enter')
+            disclosure.get_by_role('group',name='Path 2',exact=True).get_by_label('Discovery').select_option('resin-seep')
+        first=disclosure.get_by_role('group',name='Path 1',exact=True)
+        field=first.get_by_label('Minimum level 1')
+        previous=field.input_value()
+        field.fill(level)
+        page.get_by_role('button',name='Undo',exact=True).press('Enter')
+        expect(field).to_have_value(previous)
+        page.get_by_role('button',name='Redo',exact=True).press('Enter')
+        expect(field).to_have_value(level)
+        field.scroll_into_view_if_needed()
+        if output:
+            first.screenshot(path=str(output / f'alternative-path-{width}.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved to')
+        page.reload()
+        expect(field).to_have_value(level)
+        expect(first.get_by_label('Chamber 2',exact=True)).to_have_value('Nest')
+        page.close()
+
+
 def check(browser, origin, tuning, output):
     context = browser.new_context(viewport={'width': 1440, 'height': 940})
     page = context.new_page()
@@ -367,6 +400,33 @@ def check_milestones(browser, origin, output):
         page.close()
 
 
+def check_relocation(browser, origin, output):
+    for width in (390, 1280):
+        page = browser.new_page(viewport={'width': width, 'height': 844}, is_mobile=width == 390, has_touch=width == 390)
+        try:
+            page.goto(origin + '/explore#field=relocation-batch')
+            field = page.locator('#relocation-batch')
+            expect(field).to_have_value('10')
+            field.fill('6')
+            expect(page.locator('#housing-result')).to_contain_text('Batch fits')
+            page.get_by_role('button', name='Undo', exact=True).click()
+            expect(field).to_have_value('10')
+            page.get_by_role('button', name='Redo', exact=True).click()
+            field.evaluate("el => el.closest('details').open = true")
+            page.locator('#housing-result').scroll_into_view_if_needed()
+            if output:
+                page.screenshot(path=str(output / f'relocation-{width}.png'))
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+            page.reload()
+            expect(field).to_have_value('6')
+            field.fill('10')
+            save_changes(page)
+            expect(page.locator('#status')).to_contain_text('Saved Explore settings')
+        finally:
+            page.close()
+
+
 def check_explore(browser, origin, catalog_path, output):
     page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
     try:
@@ -445,25 +505,40 @@ def check_explore(browser, origin, catalog_path, output):
         assert after['routes']['woodland-edge'] == {'deposit': 2400000, 'collectionSeconds': 25}
         page.reload()
         expect(page.get_by_label('Collect Insects · Finite deposit')).to_have_value('240')
-        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        page.get_by_label('Jump to hex', exact=True).select_option('aphid-thicket')
         expect(page.get_by_label('Finite Knowledge')).to_have_value('800')
         expect(page.get_by_label('Base search time (s)')).to_have_attribute('placeholder', '120')
         expect(page.get_by_label('Collect Insects · Base trip time (s)')).to_have_count(0)
-        page.get_by_text('Map layout', exact=True).click()
         priority = page.get_by_label('Discovery priority', exact=True)
         expect(priority).to_have_value('1')
         priority.fill('1.5')
         page.get_by_role('button', name='Update selected hex').click()
         expect(page.locator('#explore-layout')).to_contain_text('Enter a whole discovery priority')
+        empty = page.get_by_role('button', name='Empty hex (2, -1)', exact=True)
+        empty.press('Enter')
+        expect(page.get_by_role('heading', name='Add hex at (2, -1)')).to_be_visible()
+        page.get_by_role('button', name='Cancel new hex').press('Enter')
+        expect(page.get_by_label('New hex ID')).not_to_be_visible()
+        empty.press('Enter')
         priority.fill('3')
-        page.get_by_label('q coordinate').fill('2')
-        page.get_by_label('r coordinate').fill('-1')
         page.get_by_label('New hex ID').fill('custom-water-hex')
         page.get_by_label('Unlock gate').select_option('outer')
         page.get_by_role('button', name='Add hex', exact=True).click()
-        expect(page.get_by_label('Site', exact=True)).to_have_value('custom-water-hex')
+        expect(page.get_by_label('Jump to hex', exact=True)).to_have_value('custom-water-hex')
         page.get_by_label('Finite Knowledge').fill('25')
-        page.get_by_role('button', name='Move Collect Water here', exact=True).click()
+        page.get_by_label('Jump to hex', exact=True).select_option('dry-clearing')
+        move = page.get_by_role('button', name='Move Collect Water', exact=True)
+        move.click()
+        destination = page.get_by_label('Move destination', exact=True)
+        destination.press('Escape')
+        expect(destination).not_to_be_visible()
+        move.click()
+        destination.select_option('custom-water-hex')
+        if output:
+            page.locator('#explore-layout').scroll_into_view_if_needed()
+            page.screenshot(path=str(output / 'route-move.png'))
+        page.get_by_role('button', name='Move route', exact=True).click()
+        expect(page.get_by_label('Jump to hex', exact=True)).to_have_value('custom-water-hex')
         expect(page.get_by_text('Assigned routes: Collect Water')).to_be_visible()
         dialog = review_save(page)
         expect(dialog).to_contain_text('(2, -1)')
@@ -471,7 +546,7 @@ def check_explore(browser, origin, catalog_path, output):
         dialog.get_by_role('button', name='Confirm save', exact=True).click()
         expect(page.locator('#status')).to_contain_text('Saved Explore settings')
         page.reload()
-        page.get_by_label('Site', exact=True).select_option('custom-water-hex')
+        page.get_by_label('Jump to hex', exact=True).select_option('custom-water-hex')
         expect(page.get_by_label('Finite Knowledge')).to_have_value('25')
         saved_hex = next(hex_record for hex_record in json.loads(catalog_path.read_text())['layout']
                          if hex_record['id'] == 'custom-water-hex')
@@ -488,7 +563,7 @@ def check_explore(browser, origin, catalog_path, output):
         page.get_by_label('Deposit per hex').fill('120')
         page.get_by_role('button', name='Add route', exact=True).click()
         expect(page.get_by_text('Assigned routes: Collect Water, custom-water-pool')).to_be_visible()
-        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        page.get_by_label('Jump to hex', exact=True).select_option('aphid-thicket')
         page.get_by_label('Route definition').select_option('custom-water-pool')
         page.get_by_role('button', name='Attach to this hex').click()
         expect(page.get_by_text('Assigned routes: custom-water-pool', exact=True)).to_be_visible()
@@ -502,9 +577,8 @@ def check_explore(browser, origin, catalog_path, output):
             'custom-water-hex', 'aphid-thicket'
         }
         page.reload()
-        page.get_by_label('Site', exact=True).select_option('aphid-thicket')
+        page.get_by_label('Jump to hex', exact=True).select_option('aphid-thicket')
         expect(page.get_by_label('Collect water · Finite deposit')).to_have_value('120')
-        page.get_by_text('Map layout', exact=True).click()
         page.get_by_text('Generation rules', exact=True).click()
         page.get_by_role('button', name='Add ring').click()
         page.get_by_label('Guarantee water').check()
@@ -624,6 +698,31 @@ def check_lineage(browser, origin, output):
         page.close()
 
 
+def check_passive_understanding(browser, origin, output):
+    for width, effect in [(390, 'broodNurseCare'), (1280, 'scoutDurationReduction')]:
+        page = browser.new_page(viewport={'width': width, 'height': 850})
+        page.goto(origin + '/lineage')
+        page.locator('#new-understanding').click()
+        name = f'Passive {width}'
+        key = f'custom-passive-{width}'
+        page.locator('#rule-name').fill(name)
+        page.get_by_text('Add to draft', exact=True).click()
+        page.locator(f'#{key}-effect').select_option(effect)
+        amount = page.locator(f'#{key}-effect-percent')
+        amount.fill('25')
+        amount.press('Tab')
+        if output:
+            amount.scroll_into_view_if_needed()
+            page.screenshot(path=str(output / f'passive-understanding-{width}.png'))
+        save_changes(page)
+        expect(page.locator('#status')).to_contain_text('Saved Lineage', timeout=20000)
+        page.reload()
+        page.locator('#lineage-understanding').select_option(key)
+        expect(page.locator(f'#{key}-effect')).to_have_value(effect)
+        expect(amount).to_have_value('25')
+        page.close()
+
+
 def check_promotion(browser, origin, catalog_path, output):
     for width, amount in [(390, '80'), (1280, '90')]:
         page = browser.new_page(viewport={'width': width, 'height': 850})
@@ -738,6 +837,7 @@ def main():
                     try:
                         check_unlock_cycle(browser, server.origin, tuning, output)
                         check(browser, server.origin, tuning, output)
+                        check_alternative_paths(browser, server.origin, output)
                         base = Path(directory) / 'milestone-base.json'
                         shutil.copyfile(balance_dir / 'colony-base.json', base)
                         with EditorServer(0, balance_bundle(), colony_base=base) as isolated:
@@ -747,10 +847,12 @@ def main():
                                 check_milestones(browser, isolated.origin, output)
                             finally:
                                 isolated.shutdown()
+                        check_relocation(browser, server.origin, output)
                         check_explore(browser, server.origin, exploration, output)
                         check_population(browser, server.origin, population, output)
                         check_promotion(browser, server.origin, population, output)
                         check_lineage(browser, server.origin, output)
+                        check_passive_understanding(browser, server.origin, output)
                         check_custom_chamber(browser, server.origin, output)
                         page = browser.new_page(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
                         page.goto(server.origin + '/chambers')

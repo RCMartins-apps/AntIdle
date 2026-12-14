@@ -21,10 +21,10 @@
   <p id="draft-summary" hidden></p>
   <p id="status" role="status" aria-live="polite">Loading exploration settings…</p>
   <main class="chamber-workspace">
-    <form id="explore-editor" class="inspector chamber-editor" hidden>
-      <label><span id="explore-site-label">Site</span><select id="explore-site" aria-labelledby="explore-site-label"></select></label>
-      <details>
+    <form id="explore-editor" class="inspector chamber-editor explore-workspace" hidden>
+      <details open>
         <summary>Map layout</summary>
+        <label><span id="explore-site-label">Jump to hex</span><select id="explore-site" aria-labelledby="explore-site-label"></select></label>
         <div id="explore-layout"></div>
         <details><summary>Generation rules</summary><div id="rings"></div><output id="ring-result" aria-live="polite"></output></details>
       </details>
@@ -42,6 +42,16 @@
         <div id="trail-fields" class="chamber-bonus-list"></div>
         <button type="button" id="trail-preview">Preview trail</button>
         <div id="trail-rates" aria-live="polite"></div>
+      </details>
+      <details>
+        <summary>Aphid relocation</summary>
+        <div id="relocation-fields" class="chamber-bonus-list"></div>
+        <div id="housing-sample" class="fields">
+          <label>Places<input form="preview-only" type="number" min="0" value="20"></label>
+          <label>Residents<input form="preview-only" type="number" min="0" value="10"></label>
+          <label>Reserved<input form="preview-only" type="number" min="0" value="4"></label>
+        </div>
+        <output id="housing-result" aria-live="polite"></output>
       </details>
     </form>
     <section class="comparison" aria-label="Balance comparison">

@@ -92,6 +92,10 @@ Promise.all(['/api/colony-base', '/api/chambers', '/api/catalog', '/api/explore'
   })) {
     sites.push({title: 'Scout missions · ' + title, url: link('/explore', {field: 'scouts-' + field})});
   }
+  for (const field of Object.keys(explore.catalog.relocation)) {
+    sites.push({title: 'Aphid relocation · ' + label(field), url: link('/explore', {field: 'relocation-' + field})});
+  }
+
   const populationFields = {
     adultSugarPerSecond: 'Adult sugar upkeep', eggCare: 'Egg care time',
     larvaCare: 'Larval care time', pupaCare: 'Pupal care time', larvalSugar: 'Sugar per larva',
