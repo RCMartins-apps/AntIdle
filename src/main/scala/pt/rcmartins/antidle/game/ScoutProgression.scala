@@ -36,7 +36,10 @@ object ScoutProgression {
       (ants.scouts / u - travelingScouts) * adults("scout").upkeepPerTick +
       ants.smallWorkers / u * adults("small").upkeepPerTick +
       ants.repletes / u * adults("replete").upkeepPerTick +
-      ants.daughterQueens / u * adults("daughter-queen").upkeepPerTick
+      ants.daughterQueens / u * adults("daughter-queen").upkeepPerTick +
+      ants.customWorkers.iterator.map { case (id, cohorts) =>
+        cohorts.iterator.map(_.count).sum * adults.getOrElse(id, adults("worker")).upkeepPerTick
+      }.sum
   }
 
   def canRaise(allData: AllData): Boolean =

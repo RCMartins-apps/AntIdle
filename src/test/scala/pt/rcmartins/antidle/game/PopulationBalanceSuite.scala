@@ -61,10 +61,42 @@ class PopulationBalanceSuite extends FunSuite {
     assert(PopulationBalance.checked(catalog.updated("worker", custom).toJson).isLeft)
     assert(PopulationBalance.checked(catalog.updated("unsupported", custom).toJson).isLeft)
     PopulationBalance.withScenario(candidate.toJson) {
-      val laid = BroodProgression.beginLaying(AllData.initial, id, 1L)
+      val fresh = AllData.initial.giveResources(sugar = 20L * u)
+      assertEquals(BroodProgression.layCustom(fresh, id), fresh)
+      val unlocked = fresh.copy(
+        ants = fresh.ants.copy(standardWorkersUnlocked = true),
+        upgrades =
+          fresh.upgrades.unlock(pt.rcmartins.antidle.model.UpgradesData.UpgradeType.StandardWorkers)
+      )
+      val laid = BroodProgression.layCustom(unlocked, id)
+      assertEquals(laid.basicResources.sugar.amount, unlocked.basicResources.sugar.amount - 2L * u)
+      assertEquals(BroodProgression.layCustom(laid, id), laid)
       val brood = laid.ants.eggsAndLarvae.last.asInstanceOf[AntBrood.Developing]
       assertEquals(brood.kind, id)
       assertEquals(brood.profile, custom.development)
+      val ready = laid.copy(ants =
+        laid.ants.copy(
+          layingCooldown = 0L,
+          eggsAndLarvae = Seq(brood.copy(care = brood.totalCare, laying = false))
+        )
+      )
+      val adult = BroodProgression.tick(ready)
+      assertEquals(adult.ants.customWorkerCount, 1L)
+      assertEquals(adult.ants.workers, ready.ants.workers)
+      assertEquals(adult.ants.populationCount, ready.ants.populationCount)
+      assert(BroodProgression.nursePower(adult.ants) > BroodProgression.nursePower(ready.ants))
+      assertEquals(
+        adult.ants.toJson.fromJson[pt.rcmartins.antidle.model.AntsData],
+        Right(adult.ants)
+      )
+      val expires = adult.ants.customWorkers(id).head.expiresAt
+      assertEquals(
+        PopulationAging
+          .tick(adult.copy(world = adult.world.copy(currentTick = expires)))
+          .ants
+          .customWorkerCount,
+        0L
+      )
     }
   }
 

@@ -6,16 +6,23 @@ const castes = {
   scout: 'Scout',
   replete: 'Replete',
   'daughter-queen': 'Daughter queen',
+  'resident-queen': 'Resident queen',
 };
 
 function populationFields(caste, metadata) {
   const values = metadata.catalog[caste.id];
+  if (!values) return [];
   const careScale = metadata.unit * metadata.ticksPerSecond;
   const field = (key, label, min, max, scale = 1, icon, step) => ({
     site: caste.id, record: caste.label, id: caste.id, key, label, min, max, scale, icon, step,
   });
   const result = [field('adultSugarPerSecond', 'Adult upkeep · Sugar/s', 0, 100,
     metadata.unit, 'sugar', metadata.ticksPerSecond / metadata.unit)];
+  if (values.customWorker) {
+    for (const [key, label, icon] of [
+      ['eggSugar', 'Egg sugar cost', 'sugar'], ['eggProtein', 'Egg protein cost', 'protein']
+    ]) result.push({...field(key, label, 0, 10000, metadata.unit, icon), group: caste.id, id: 'customWorker'});
+  }
   if (values.royal) result.push(...royalFields(metadata));
   if (values.eggCare !== undefined) {
     for (const [key, label] of [['eggCare', 'Egg care time (s)'], ['larvaCare', 'Larval care time (s)'], ['pupaCare', 'Pupal care time (s)']]) {
@@ -59,9 +66,86 @@ function royalFields(metadata) {
 }
 
 const royalEditor = {
-  render() {},
-  changes() { return []; },
+  render(catalog, selected, change, select, metadata) {
+    const tools = document.getElementById('caste-authoring');
+    const custom = catalog[selected]?.customWorker;
+    const open = tools.querySelector('details')?.open;
+    const details = document.createElement('details');
+    details.open = open ?? false;
+    const summary = document.createElement('summary');
+    summary.textContent = custom ? 'Custom caste identity' : '+ New caste';
+    const id = document.createElement('input');
+    id.placeholder = 'custom-nursery-attendant';
+    id.value = custom ? selected : '';
+    id.readOnly = Boolean(custom);
+    const name = document.createElement('input');
+    name.maxLength = 60;
+    name.value = custom?.name ?? '';
+    const unlock = document.createElement('select');
+    unlock.append(new Option('Choose research', ''));
+    for (const [key, title] of Object.entries(metadata.upgradeTitles ?? {}))
+      unlock.append(new Option(title, key));
+    unlock.value = custom?.unlockUpgrade ?? '';
+    const icon = document.createElement('select');
+    icon.append(new Option('Worker', 'worker'), new Option('Scout', 'scout'), new Option('Egg', 'egg'));
+    icon.value = custom?.icon ?? 'worker';
+    const message = document.createElement('output');
+    message.setAttribute('role', 'status');
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.textContent = custom ? 'Update caste' : 'Add caste to draft';
+    save.onclick = () => {
+      const key = id.value.trim();
+      if (!/^custom-[a-z0-9]+(-[a-z0-9]+)*$/.test(key) || key.length > 72 || (!custom && Object.hasOwn(catalog, key))) {
+        message.textContent = 'Enter a unique custom- ID using lowercase letters, digits and hyphens.';
+        return;
+      }
+      if (!name.value.trim() || !unlock.value) {
+        message.textContent = 'Enter a name and select the unlocking research.';
+        return;
+      }
+      change(draft => {
+        const base = custom ? draft[key] : structuredClone(draft.worker);
+        base.customWorker = {...(custom ?? {eggSugar: 0, eggProtein: 0, canNurse: true}),
+          name: name.value.trim(), unlockUpgrade: unlock.value, icon: icon.value};
+        draft[key] = base;
+        metadata.catalog[key] = base;
+      }, key);
+    };
+    const label = (text, input) => {
+      const node = document.createElement('label');
+      node.className = 'field';
+      input.setAttribute('aria-label', text);
+      node.append(text, input);
+      return node;
+    };
+    details.append(summary, label('Stable caste ID', id), label('Display name', name),
+      label('Unlocking research', unlock), label('Caste icon', icon), 'Role: Brood Nurse', save, message);
+    tools.replaceChildren(details);
+  },
+  changes(saved, catalog) {
+    return Object.entries(catalog).flatMap(([id, caste]) => {
+      if (!caste.customWorker) return [];
+      const describe = custom => custom ? `${custom.name} · ${custom.unlockUpgrade} · ${custom.icon ?? 'worker'} icon` : 'New caste';
+      const before = describe(saved[id]?.customWorker);
+      const after = describe(caste.customWorker);
+      return before === after ? [] : [{
+        site: id, id: 'customWorker', key: 'eggSugar', record: caste.customWorker.name,
+        label: 'Caste identity and unlock', before, after
+      }];
+    });
+  },
   extraFields(catalog, site, metadata) {
+    if (site.id === 'resident-queen') {
+      this.showPromotion = null;
+      const role = document.createElement('p');
+      role.textContent = 'One resident queen per colony. She has no adult upkeep or lifespan timer. Her emergency brood uses a fixed recovery profile.';
+      const laying = document.createElement('a');
+      laying.href = '/colony-base#field=laying-earlyLayingTicks';
+      laying.textContent = 'Edit queen laying intervals in Colony Base';
+      document.getElementById('population-fields').append(role, laying);
+      return;
+    }
     if (site.id === 'replete') {
       const panel = document.getElementById('population-fields');
       const details = document.createElement('details');
@@ -128,9 +212,16 @@ workshopRecordEditor({
   pickerId: 'population-caste',
   fieldsId: 'population-fields',
   name: 'Population',
-  records: () => Object.entries(castes).map(([id, label]) => ({id, label})),
+  records: (metadata, catalog) => {
+    Object.assign(metadata.catalog, catalog);
+    return [
+      ...Object.entries(castes).map(([id, label]) => ({id, label})),
+      ...Object.entries(catalog).filter(([, caste]) => caste.customWorker)
+        .map(([id, caste]) => ({id, label: caste.customWorker.name})),
+    ];
+  },
   fields: populationFields,
   warningText: catalog => Object.entries(catalog)
     .filter(([, values]) => values.minLifeMinutes > values.maxLifeMinutes)
-    .map(([id]) => `${castes[id]} minimum lifespan exceeds its maximum.`).join(' '),
+    .map(([id]) => `${castes[id] ?? catalog[id].customWorker?.name ?? id} minimum lifespan exceeds its maximum.`).join(' '),
 });

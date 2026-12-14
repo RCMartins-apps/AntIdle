@@ -158,6 +158,11 @@ class EditorServer(ThreadingHTTPServer):
             metadata = read_catalog(self.bundle, source.decode('utf-8'), '--validate-population')
             catalog = json.loads(source)
             catalog['replete'].setdefault('promotion', metadata.pop('promotion'))
+            upgrades = json.loads(self.catalog_path(CATALOG).read_bytes())
+            metadata['upgradeTitles'] = {key: entry['title'] for key, entry in upgrades.items()}
+            for key, caste in catalog.items():
+                if 'customWorker' in caste and caste['customWorker']['unlockUpgrade'] not in upgrades:
+                    raise ValueError(f"{key}: Unlocking research must exist in the saved upgrade catalog.")
             data = {**metadata, 'catalog': catalog}
         else:
             data = read_catalog(self.bundle, source.decode('utf-8'), '--upgrade-catalog', str(self.catalog_path(EXPLORE)),

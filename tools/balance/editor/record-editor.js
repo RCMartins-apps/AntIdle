@@ -26,7 +26,7 @@ function workshopRecordEditor({endpoint, formId, pickerId, fieldsId, name, recor
   }
 
   function recordValues(data, field) {
-    return field.group ? data[field.group][field.id] : data[field.id];
+    return field.group ? data[field.group]?.[field.id] : data[field.id];
   }
 
   function inputId(field) {

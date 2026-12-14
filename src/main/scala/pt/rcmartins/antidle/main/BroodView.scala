@@ -186,17 +186,30 @@ private[main] object BroodView {
   }
 
   def render(implicit owner: Owner): ReactiveHtmlElement[HTMLDivElement] = {
-    def eggCounts(scout: Boolean): ReactiveHtmlElement[HTMLSpanElement] = {
+    def eggCounts(
+        scout: Boolean,
+        customKind: Option[String] = None
+    ): ReactiveHtmlElement[HTMLSpanElement] = {
       val counts = antsSignal.map { ants =>
         val small = !ants.standardWorkersUnlocked
         val brood = ants.eggsAndLarvae.count {
           case b: AntBrood.Developing =>
-            if (scout) b.kind == "scout" else if (small) b.small else !b.small && b.kind != "scout"
-          case _: AntBrood.ScoutEgg => scout
-          case _                    => !scout && !small
+            customKind.fold(
+              if (scout) b.kind == "scout"
+              else if (small) b.small
+              else !b.small && b.kind != "scout" && !b.kind.startsWith("custom-")
+            )(_ == b.kind)
+          case _: AntBrood.ScoutEgg => scout && customKind.isEmpty
+          case _                    => customKind.isEmpty && !scout && !small
         }
-        val adults = if (scout) ants.scouts else if (small) ants.smallWorkers else ants.workers
-        (if (scout) ants.scoutEggOrders.size else ants.eggOrders, brood, adults)
+        val adults = customKind.fold(
+          if (scout) ants.scouts else if (small) ants.smallWorkers else ants.workers
+        )(kind => ants.customWorkers.getOrElse(kind, Nil).map(_.count).sum * u)
+        (
+          if (customKind.nonEmpty) 0 else if (scout) ants.scoutEggOrders.size else ants.eggOrders,
+          brood,
+          adults
+        )
       }.distinct
       span(
         className := "brood-action-counts",
@@ -519,6 +532,43 @@ private[main] object BroodView {
             ),
           )
         },
+      ),
+      div(
+        className := "row",
+        balance.PopulationBalance.current.toSeq.sortBy(_._1).flatMap { case (kind, caste) =>
+          caste.customWorker.map { custom =>
+            child.maybe <-- snapshotSignal
+              .map(data => BroodProgression.customEggCost(data, kind).nonEmpty)
+              .distinct
+              .map { visible =>
+                Option.when(visible)(
+                  actionButton(
+                    name = s"Raise ${custom.name} Egg",
+                    buttonContent = Some(
+                      span(
+                        ResourceIcons.icon(custom.icon match {
+                          case "scout" => ResourceIcons.Scouts
+                          case "egg"   => ResourceIcons.Eggs
+                          case _       => ResourceIcons.Workers
+                        }),
+                        s" Raise ${custom.name} Egg"
+                      )
+                    ),
+                    detailsId = Some("brood.raise-" + kind),
+                    progressBadge = Some(eggCounts(scout = false, customKind = Some(kind))),
+                    enabledSignal =
+                      snapshotSignal.map(BroodProgression.payableCustomEgg(_, kind).nonEmpty),
+                    descriptionSignal = Val(Some(eggDescription(kind))),
+                    costSignal =
+                      Val(ActionCost(sugar = custom.eggSugar, protein = custom.eggProtein)),
+                    bonusSignal = Val(ActionBonus.empty),
+                    onClickAction =
+                      _ => actionUpdater.writer.onNext(BroodProgression.layCustom(_, kind)),
+                  )
+                )
+              }
+          }
+        }
       ),
       div(
         className := "brood-options position-relative mt-2 border-top pt-1",

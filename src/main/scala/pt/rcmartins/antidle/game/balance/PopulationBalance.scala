@@ -62,13 +62,15 @@ object PopulationBalance {
       unlockUpgrade: String,
       eggSugar: Long,
       eggProtein: Long,
-      canNurse: Boolean
+      canNurse: Boolean,
+      icon: String = "worker"
   ) {
     def valid: Boolean =
       name.trim.nonEmpty && name.length <= 60 &&
         unlockUpgrade.matches("[A-Za-z0-9][A-Za-z0-9-]{0,71}") &&
         List(eggSugar, eggProtein).forall(amount => amount >= 0L && amount <= 10000L * u) &&
-        canNurse
+        canNurse && Set("worker", "scout", "egg").contains(icon)
+
   }
 
   object CustomWorker {
