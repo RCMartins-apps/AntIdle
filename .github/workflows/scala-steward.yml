@@ -1,0 +1,38 @@
+name: Scala Steward
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 9 * * 6'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  scala-steward:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Scala Steward
+        uses: scala-steward-org/scala-steward-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge for Scala Steward PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq '.[] | select(
+              .user.login == "github-actions[bot]" and
+              .head.repo.full_name == .base.repo.full_name and
+              (.head.ref | startswith("update/")) and
+              .auto_merge == null and
+              (.draft | not)
+            ) | .number' |
+          while read -r pr; do
+            gh pr merge "$pr" \
+              --repo "$GITHUB_REPOSITORY" \
+              --auto --squash
+          done
