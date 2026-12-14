@@ -57,6 +57,25 @@ object PopulationBalance {
   def promotion: Promotion = adult("replete").promotion.getOrElse(Promotion())
 
   @jsonNoExtraFields
+  case class CustomWorker(
+      name: String,
+      unlockUpgrade: String,
+      eggSugar: Long,
+      eggProtein: Long,
+      canNurse: Boolean
+  ) {
+    def valid: Boolean =
+      name.trim.nonEmpty && name.length <= 60 &&
+        unlockUpgrade.matches("[A-Za-z0-9][A-Za-z0-9-]{0,71}") &&
+        List(eggSugar, eggProtein).forall(amount => amount >= 0L && amount <= 10000L * u) &&
+        canNurse
+  }
+
+  object CustomWorker {
+    implicit val codec: JsonCodec[CustomWorker] = DeriveJsonCodec.gen[CustomWorker]
+  }
+
+  @jsonNoExtraFields
   case class Caste(
       adultSugarPerSecond: Long,
       eggCare: Option[Long] = None,
@@ -67,7 +86,8 @@ object PopulationBalance {
       minLifeMinutes: Option[Int] = None,
       maxLifeMinutes: Option[Int] = None,
       royal: Option[Royal] = None,
-      promotion: Option[Promotion] = None
+      promotion: Option[Promotion] = None,
+      customWorker: Option[CustomWorker] = None
   ) {
     def development: Development =
       Development(eggCare.get, larvaCare.get, pupaCare.get, larvalSugar.get, larvalProtein.get)
@@ -96,15 +116,16 @@ object PopulationBalance {
 
   def checked(json: String): Either[String, Map[String, Caste]] =
     json.fromJson[Map[String, Caste]].flatMap { catalog =>
-      if (catalog.keySet != ids.toSet)
-        Left("Population settings must contain exactly the existing castes.")
+      if (!ids.forall(catalog.contains))
+        Left("Population settings must contain all shipped castes.")
       else
-        ids.iterator
+        catalog.keys.toList.sorted.iterator
           .flatMap { id =>
             val caste = catalog(id)
             val care = List(caste.eggCare, caste.larvaCare, caste.pupaCare)
             val food = List(caste.larvalSugar, caste.larvalProtein)
-            val develops = ids.take(3).contains(id)
+            val custom = !ids.contains(id)
+            val develops = custom || ids.take(3).contains(id)
             val validDevelopment =
               if (develops)
                 care.forall(
@@ -119,7 +140,14 @@ object PopulationBalance {
               case (None, None) => id == "daughter-queen"
               case _            => false
             }
-            if (caste.promotion.exists(r => id != "replete" || !r.valid))
+            if (
+              custom && (!id.matches("custom-[a-z0-9]+(-[a-z0-9]+)*") || id.length > 72 ||
+                !caste.customWorker.exists(_.valid))
+            )
+              Some(s"$id: Invalid custom worker ID, name, egg cost, unlock or nursing eligibility.")
+            else if (!custom && caste.customWorker.nonEmpty)
+              Some(s"$id: Shipped castes cannot be replaced with a custom worker.")
+            else if (caste.promotion.exists(r => id != "replete" || !r.valid))
               Some(s"$id: Invalid promotion costs or water capacity.")
             else
               Option.when(
