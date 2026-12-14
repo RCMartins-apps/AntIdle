@@ -6,8 +6,7 @@ on:
     - cron: '0 9 * * 6'
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   scala-steward:
@@ -16,16 +15,20 @@ jobs:
       - name: Run Scala Steward
         uses: scala-steward-org/scala-steward-action@v2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.SCALA_STEWARD_TOKEN }}
 
       - name: Enable auto-merge for Scala Steward PRs
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STEWARD_LOGIN: ${{ vars.SCALA_STEWARD_LOGIN }}
+          GH_TOKEN: ${{ secrets.SCALA_STEWARD_TOKEN }}
         run: |
-          gh api --paginate \
+          steward_login="${STEWARD_LOGIN:-$(gh api user --jq .login)}"
+          gh api --paginate --slurp \
             "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
-            --jq '.[] | select(
-              .user.login == "github-actions[bot]" and
+            | jq -r --arg login "$steward_login" '.[][] | select(
+              .user.login == $login and
+              .base.ref == "main" and
+              ([.labels[].name] | any(. == "needs-manual-testing" or . == "hold") | not) and
               .head.repo.full_name == .base.repo.full_name and
               (.head.ref | startswith("update/")) and
               .auto_merge == null and
