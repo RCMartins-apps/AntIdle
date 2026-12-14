@@ -21,10 +21,10 @@
   <p id="draft-summary" hidden></p>
   <p id="status" role="status" aria-live="polite">Loading exploration settings…</p>
   <main class="chamber-workspace">
-    <form id="explore-editor" class="inspector chamber-editor" hidden>
-      <label><span id="explore-site-label">Site</span><select id="explore-site" aria-labelledby="explore-site-label"></select></label>
-      <details>
+    <form id="explore-editor" class="inspector chamber-editor explore-workspace" hidden>
+      <details open>
         <summary>Map layout</summary>
+        <label><span id="explore-site-label">Jump to hex</span><select id="explore-site" aria-labelledby="explore-site-label"></select></label>
         <div id="explore-layout"></div>
         <details><summary>Generation rules</summary><div id="rings"></div><output id="ring-result" aria-live="polite"></output></details>
       </details>
