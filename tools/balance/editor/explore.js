@@ -138,8 +138,10 @@ function discoveryOrder(catalog, selected, previous) {
     const gated = catalog.layout.filter(site => ringOf(site) === currentRing && !outer && site.beyondWoodland);
     if (gated.length) output.append(exploreRow('Gated · Requires Beyond the Woodland',
       ...gated.map(site => referenceButton(position(site), () => showHex(site.id)))));
-    if (catalog.generation?.rings.some(rule => rule.ring === currentRing)) {
-      output.append(exploreRow(outer ? 'Generated sites · Priority 1 · Depends on colony seed'
+    const generated = catalog.generation?.rings.find(rule => rule.ring === currentRing);
+    if (generated) {
+      output.append(exploreRow(outer
+        ? generated.count + ' generated · Priority 1 · See Generation rules for positions'
         : 'Generated sites · Requires Beyond the Woodland'));
     }
     if (!output.childElementCount) output.textContent = 'No scouting candidates in this ring.';
