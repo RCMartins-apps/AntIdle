@@ -46,4 +46,26 @@ class PopulationBalanceSuite extends FunSuite {
     assert(PopulationBalance.checked(invalidFood.toJson).isLeft)
   }
 
+  test("custom worker catalog keeps shipped castes and snapshots custom brood care") {
+    val catalog = PopulationBalance.current
+    val custom = catalog("worker").copy(
+      eggCare = Some(2L * u),
+      customWorker = Some(
+        PopulationBalance.CustomWorker("Nursery Attendant", "StandardWorkers", 2L * u, 0L, true)
+      )
+    )
+    val id = "custom-nursery-attendant"
+    val candidate = catalog.updated(id, custom)
+    assertEquals(PopulationBalance.checked(candidate.toJson), Right(candidate))
+    assert(PopulationBalance.checked((candidate - "worker").toJson).isLeft)
+    assert(PopulationBalance.checked(catalog.updated("worker", custom).toJson).isLeft)
+    assert(PopulationBalance.checked(catalog.updated("unsupported", custom).toJson).isLeft)
+    PopulationBalance.withScenario(candidate.toJson) {
+      val laid = BroodProgression.beginLaying(AllData.initial, id, 1L)
+      val brood = laid.ants.eggsAndLarvae.last.asInstanceOf[AntBrood.Developing]
+      assertEquals(brood.kind, id)
+      assertEquals(brood.profile, custom.development)
+    }
+  }
+
 }
