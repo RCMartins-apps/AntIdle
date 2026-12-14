@@ -346,6 +346,7 @@ const mapLayout = {
     const moveStatus = document.createElement('p');
     moveStatus.setAttribute('role', 'status');
     const destination = document.createElement('select');
+    destination.setAttribute('aria-label', 'Move destination');
     destination.append(new Option('Choose a destination', ''));
     const targets = catalog.layout.filter(entry => entry.id !== hex.id);
     for (const target of targets) destination.append(new Option(position(target), target.id));
