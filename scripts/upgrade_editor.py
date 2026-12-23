@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import NamedTemporaryFile
 from threading import Event, Lock
 
@@ -100,19 +101,15 @@ def atomic_write(path, contents):
         staged.unlink(missing_ok=True)
 
 
-class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING, population=POPULATION_TUNING, lineage=LINEAGE_TUNING):
-        super().__init__(('127.0.0.1', port), EditorHandler)
+class WorkshopCatalogs:
+    def __init__(self, bundle, tuning=TUNING, chambers=CHAMBER_TUNING,
+                 colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING,
+                 population=POPULATION_TUNING, lineage=LINEAGE_TUNING):
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
         self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration, population, lineage)))
         self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
-        self.write_lock = Lock()
-        self.comparison_lock = Lock()
-        self.comparison = None
-        self.host = f'127.0.0.1:{self.server_port}'
-        self.origin = 'http://' + self.host
 
     def catalog_path(self, route):
         return self.catalog_paths[route]
@@ -166,6 +163,19 @@ class EditorServer(ThreadingHTTPServer):
 
     def response(self, data, source):
         return {**data, 'revision': revision(source), 'workspace': self.workspace, 'scenarios': SCENARIOS}
+
+
+class EditorServer(WorkshopCatalogs, ThreadingHTTPServer):
+    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING,
+                 colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING,
+                 population=POPULATION_TUNING, lineage=LINEAGE_TUNING):
+        WorkshopCatalogs.__init__(self, bundle, tuning, chambers, colony_base, exploration, population, lineage)
+        ThreadingHTTPServer.__init__(self, ('127.0.0.1', port), EditorHandler)
+        self.write_lock = Lock()
+        self.comparison_lock = Lock()
+        self.comparison = None
+        self.host = f'127.0.0.1:{self.server_port}'
+        self.origin = f'http://{self.host}'
 
 
 class EditorHandler(BaseHTTPRequestHandler):
@@ -329,11 +339,39 @@ class EditorHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})
 
 
+def validate_catalogs(catalogs):
+    invalid_json = False
+    for path in catalogs.catalog_paths.values():
+        try:
+            json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as error:
+            print(f'{path}: {error}', file=sys.stderr)
+            invalid_json = True
+    if invalid_json:
+        return 1
+
+    failed = False
+    for route, path in catalogs.catalog_paths.items():
+        try:
+            catalogs.catalog(route, path.read_bytes())
+        except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+            print(f'{path}: {error}', file=sys.stderr)
+            if isinstance(error, CatalogError):
+                for location in error.response.get('locations', []):
+                    print(f"  {location['record']} → {location['field']}", file=sys.stderr)
+            failed = True
+    if failed:
+        return 1
+    print(f'Validated {len(catalogs.catalog_paths)} Workshop catalogs.')
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8765, help='Port on 127.0.0.1')
     parser.add_argument('--sbt', default='sbt', help='Path to the project’s sbt executable')
     parser.add_argument('--skip-build', action='store_true', help='Use an existing balance runner build')
+    parser.add_argument('--validate', action='store_true', help='Validate all saved balance catalogs in the terminal')
     args = parser.parse_args()
     if not args.skip_build:
         try:
@@ -341,10 +379,12 @@ def main():
                 args.sbt, 'set ThisBuild / offline := true', 'balance/fastOptJS'
             )
             subprocess.run(command, cwd=ROOT, check=True)
-        except FileNotFoundError as error:
+        except (FileNotFoundError, subprocess.CalledProcessError) as error:
             parser.error(str(error))
     try:
         bundle = balance_bundle()
+        if args.validate:
+            return validate_catalogs(WorkshopCatalogs(bundle))
         with EditorServer(args.port, bundle) as server:
             print(f'Open {server.origin} in your browser. Press Ctrl+C here to stop.', flush=True)
             server.serve_forever()
@@ -355,4 +395,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

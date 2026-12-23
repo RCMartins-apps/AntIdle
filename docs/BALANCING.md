@@ -20,6 +20,17 @@ On Windows, the launcher automatically resolves `sbt.bat` or `sbt.cmd`
 through `cmd.exe`. If sbt is not on `PATH`, pass its full path, for example
 `python scripts/upgrade_editor.py --sbt C:\\tools\\sbt\\bin\\sbt.bat`.
 
+To check saved catalogs from the terminal after editing JSON, run:
+
+```sh
+python3 scripts/upgrade_editor.py --validate
+```
+
+This checks all six balance catalogs with the Workshop's engine validators.
+It reports invalid files and any available record and field details, exits
+nonzero on failure, and leaves the catalogs untouched. Pass `--skip-build` to
+reuse an existing balance runner.
+
 The Workshop header stays visible while you scroll the active editor.
 In **Upgrades**, the tree and upgrade settings have separate scroll areas.
 On narrow screens, scroll the workspace below the header to move between them.
