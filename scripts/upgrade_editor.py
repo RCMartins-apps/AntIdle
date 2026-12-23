@@ -101,19 +101,15 @@ def atomic_write(path, contents):
         staged.unlink(missing_ok=True)
 
 
-class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING, colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING, population=POPULATION_TUNING, lineage=LINEAGE_TUNING, *, bind_and_activate=True):
-        super().__init__(('127.0.0.1', port), EditorHandler, bind_and_activate=bind_and_activate)
+class WorkshopCatalogs:
+    def __init__(self, bundle, tuning=TUNING, chambers=CHAMBER_TUNING,
+                 colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING,
+                 population=POPULATION_TUNING, lineage=LINEAGE_TUNING):
         self.bundle = bundle
         self.tuning = tuning
         self.chambers = chambers
         self.catalog_paths = dict(zip(CATALOG_ROUTES, (tuning, chambers, colony_base, exploration, population, lineage)))
         self.workspace = revision(json.dumps([str(path.resolve()) for path in (tuning, chambers)]).encode())
-        self.write_lock = Lock()
-        self.comparison_lock = Lock()
-        self.comparison = None
-        self.host = f'127.0.0.1:{self.server_address[1]}'
-        self.origin = 'http://' + self.host
 
     def catalog_path(self, route):
         return self.catalog_paths[route]
@@ -167,6 +163,19 @@ class EditorServer(ThreadingHTTPServer):
 
     def response(self, data, source):
         return {**data, 'revision': revision(source), 'workspace': self.workspace, 'scenarios': SCENARIOS}
+
+
+class EditorServer(WorkshopCatalogs, ThreadingHTTPServer):
+    def __init__(self, port, bundle, tuning=TUNING, chambers=CHAMBER_TUNING,
+                 colony_base=COLONY_BASE_TUNING, exploration=EXPLORE_TUNING,
+                 population=POPULATION_TUNING, lineage=LINEAGE_TUNING):
+        WorkshopCatalogs.__init__(self, bundle, tuning, chambers, colony_base, exploration, population, lineage)
+        ThreadingHTTPServer.__init__(self, ('127.0.0.1', port), EditorHandler)
+        self.write_lock = Lock()
+        self.comparison_lock = Lock()
+        self.comparison = None
+        self.host = f'127.0.0.1:{self.server_port}'
+        self.origin = f'http://{self.host}'
 
 
 class EditorHandler(BaseHTTPRequestHandler):
@@ -330,9 +339,9 @@ class EditorHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.UNPROCESSABLE_ENTITY, error.response if isinstance(error, CatalogError) else {'error': str(error)})
 
 
-def validate_catalogs(server):
+def validate_catalogs(catalogs):
     invalid_json = False
-    for path in server.catalog_paths.values():
+    for path in catalogs.catalog_paths.values():
         try:
             json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError) as error:
@@ -342,9 +351,9 @@ def validate_catalogs(server):
         return 1
 
     failed = False
-    for route, path in server.catalog_paths.items():
+    for route, path in catalogs.catalog_paths.items():
         try:
-            server.catalog(route, path.read_bytes())
+            catalogs.catalog(route, path.read_bytes())
         except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
             print(f'{path}: {error}', file=sys.stderr)
             if isinstance(error, CatalogError):
@@ -353,7 +362,7 @@ def validate_catalogs(server):
             failed = True
     if failed:
         return 1
-    print(f'Validated {len(server.catalog_paths)} Workshop catalogs.')
+    print(f'Validated {len(catalogs.catalog_paths)} Workshop catalogs.')
     return 0
 
 
@@ -374,9 +383,9 @@ def main():
             parser.error(str(error))
     try:
         bundle = balance_bundle()
-        with EditorServer(args.port, bundle, bind_and_activate=not args.validate) as server:
-            if args.validate:
-                return validate_catalogs(server)
+        if args.validate:
+            return validate_catalogs(WorkshopCatalogs(bundle))
+        with EditorServer(args.port, bundle) as server:
             print(f'Open {server.origin} in your browser. Press Ctrl+C here to stop.', flush=True)
             server.serve_forever()
     except KeyboardInterrupt:
