@@ -72,8 +72,8 @@ lazy val root =
         "org.scalameta"              %%% "munit"         % "1.0.0" % Test,
         "com.softwaremill.quicklens" %%% "quicklens"     % "1.9.8",
         // java.time library support for Scala.js
-        "io.github.cquiroz" %%% "scala-java-time"      % "2.6.0",
-        "io.github.cquiroz" %%% "scala-java-time-tzdb" % "2.6.0",
+        "io.github.cquiroz" %%% "scala-java-time"      % "2.11.0",
+        "io.github.cquiroz" %%% "scala-java-time-tzdb" % "2.11.0",
       )
     )
 
