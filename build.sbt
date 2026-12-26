@@ -64,7 +64,7 @@ lazy val root =
       scalacOptions ++= ScalacOptions.allScalacOptions,
       scalaJSUseMainModuleInitializer := true,
       libraryDependencies ++= Seq(
-        "com.raquo"                  %%% "laminar"       % "17.1.0",
+        "com.raquo"                  %%% "laminar"       % "17.2.1",
         "org.querki"                 %%% "jquery-facade" % "2.1",
         "dev.zio"                    %%% "zio"           % "2.1.9",
         "dev.zio"                    %%% "zio-json"      % "0.7.3",
