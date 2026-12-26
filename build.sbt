@@ -66,7 +66,7 @@ lazy val root =
       libraryDependencies ++= Seq(
         "com.raquo"                  %%% "laminar"       % "17.1.0",
         "org.querki"                 %%% "jquery-facade" % "2.1",
-        "dev.zio"                    %%% "zio"           % "2.1.9",
+        "dev.zio"                    %%% "zio"           % "2.1.28",
         "dev.zio"                    %%% "zio-json"      % "0.7.3",
         "dev.zio"                    %%% "zio-prelude"   % "1.0.0-RC31",
         "org.scalameta"              %%% "munit"         % "1.0.0" % Test,
