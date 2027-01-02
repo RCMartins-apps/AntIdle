@@ -22,7 +22,7 @@ object LineageBalance {
     case Some(UpgradeBonus.ScoutDurationReduction(n)) =>
       rule.resource.isEmpty && rule.amount.isEmpty && n >= 1 && n <= 50
     case Some(_) => false
-    case None =>
+    case None    =>
       rule.resource.exists(
         Set("sugar", "protein", "water", "resin", "knowledge", "tunnelingSpace")
       ) &&

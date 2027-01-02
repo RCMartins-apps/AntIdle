@@ -61,13 +61,11 @@ case class UpgradeRequirements(
     alternativePaths: List[ResearchPath] = Nil,
 ) {
   def met(data: AllData): Boolean =
-    (alternativePaths.isEmpty || alternativePaths.exists(_.met(data))) && chamberLevels.forall {
-      requirement =>
-        ChamberPricing
-          .requirementKind(requirement.chamber)
-          .exists(kind =>
-            Construction.level(data.nestAttributes.chambers, kind) >= requirement.level
-          )
+    (alternativePaths.isEmpty || alternativePaths
+      .exists(_.met(data))) && chamberLevels.forall { requirement =>
+      ChamberPricing
+        .requirementKind(requirement.chamber)
+        .exists(kind => Construction.level(data.nestAttributes.chambers, kind) >= requirement.level)
     } &&
       understandings.forall(id =>
         Prestige.understandings.exists(u => u.id == id && u.owned(data.ants.lineage))

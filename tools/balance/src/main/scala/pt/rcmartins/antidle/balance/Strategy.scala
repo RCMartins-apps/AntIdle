@@ -41,7 +41,7 @@ object Strategy {
     case ChamberType.Nest        => d.unlocks.actions.canBuildNestUpgrade
     case ChamberType.Queen       => d.unlocks.actions.canBuildQueenChamber
     case ChamberType.FoodStorage => d.unlocks.actions.canBuildFoodStorageChamber
-    case ChamberType.Nursery =>
+    case ChamberType.Nursery     =>
       BroodProgression.nurseryAvailable(d.ants, d.nestAttributes, d.exploration)
     case ChamberType.Aphid        => d.upgrades(AphidTending).unlocked
     case ChamberType.Replete      => d.upgrades(RepleteStorage).unlocked

@@ -13,7 +13,7 @@ private[main] object ResourceCapacityView {
   def render(resource: String): ReactiveHtmlElement[HTMLDivElement] = {
     val rows = snapshotSignal.map { data =>
       val (limit, bonuses) = resource match {
-        case "sugar" => (data.basicResources.sugar.maxAmount, true)
+        case "sugar"   => (data.basicResources.sugar.maxAmount, true)
         case "protein" =>
           (data.basicResources.protein.maxAmount, data.upgrades(ProteinStorage).unlocked)
         case "water"          => (data.basicResources.water.maxAmount, true)

@@ -215,7 +215,7 @@ object RoyalBroodProgression {
       case Some(_) if nest.royalBroodSlots == 0                       => "Needs Royal Nursery"
       case Some(_) if ants.daughterQueens / u >= nest.royalBroodSlots => "Royal nursery full"
       case Some(_) if nurses(ants, nest) == 0L                        => "Needs Royal Nurses"
-      case Some(brood) =>
+      case Some(brood)                                                =>
         val planned = care(ants, nest, resources)
         val wanted = Math.min(nurses(ants, nest), stageEnd(brood) - brood.careUnits)
         val costs = scaledCost(unitCost(brood), if (planned.units == 0L) 1L else wanted)

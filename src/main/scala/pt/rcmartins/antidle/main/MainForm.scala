@@ -150,9 +150,8 @@ object MainForm {
     .distinct
 
   def apply(): ReactiveHtmlElement[HTMLDivElement] = {
-    implicit val owner: Owner = new OneTimeOwner(() =>
-      println("MainForm owner is being called after dispose")
-    )
+    implicit val owner: Owner =
+      new OneTimeOwner(() => println("MainForm owner is being called after dispose"))
 
     dom.window.addEventListener(
       "resize",
@@ -697,9 +696,8 @@ object MainForm {
             else
               div(
                 className := "log-reports",
-                child.maybe <-- updates.map(item =>
-                  Option.when(item.events.size == 1)(row(item.events.head))
-                ),
+                child.maybe <-- updates
+                  .map(item => Option.when(item.events.size == 1)(row(item.events.head))),
                 detailsTag(
                   display <-- updates.map(item => if (item.events.size > 1) "" else "none"),
                   summaryTag(
@@ -1360,7 +1358,7 @@ object MainForm {
                     case (false, _)                              => None
                     case (true, OutpostProgression.SeedStation)  => Some(div(b("Seed Station")))
                     case (true, OutpostProgression.ScoutStation) => Some(div(b("Scout Station")))
-                    case (true, _) =>
+                    case (true, _)                               =>
                       Some(
                         div(
                           className := "mt-2 d-grid gap-2",
@@ -2335,7 +2333,7 @@ object MainForm {
                           acknowledged.set(false)
                           result match {
                             case Left(reason) => rejection.set(Some(reason))
-                            case Right(_) =>
+                            case Right(_)     =>
                               selected.set(Set.empty)
                               drySeason.set(false)
                               advance(0)
@@ -2613,9 +2611,8 @@ object MainForm {
           val costs = basicCosts ++ workers ++ requirements.filter(_.isCost)
           if (costs.isEmpty) Seq(span(className := "text-body-secondary", "Free"))
           else
-            costs.map(cost =>
-              requirementLabel(cost, compact = true).amend(className := "text-nowrap")
-            )
+            costs
+              .map(cost => requirementLabel(cost, compact = true).amend(className := "text-nowrap"))
       },
     )
 
@@ -2751,9 +2748,8 @@ object MainForm {
           val visible = requirements.filterNot(_.isCost)
           if (visible.isEmpty) Nil
           else
-            List(div(className := "small text-muted text-start", "Requires")) ++ visible.map(
-              requirement => requirementLabel(requirement)
-            )
+            List(div(className := "small text-muted text-start", "Requires")) ++ visible
+              .map(requirement => requirementLabel(requirement))
         },
       ),
       child.maybe <-- costSignal.combineWith(bonusSignal).map { case (cost, bonus) =>
@@ -3134,7 +3130,7 @@ object MainForm {
             ) * TicksPerSecond
           }
         )
-      case AntTask.BroodNurse => broodCareBadge(amountSignal, small = false)
+      case AntTask.BroodNurse     => broodCareBadge(amountSignal, small = false)
       case AntTask.WaterCollector =>
         jobRate(
           ResourceIcons.Water,
@@ -3209,10 +3205,11 @@ object MainForm {
           antTask.name,
           nbsp,
           "(",
-          child.text <-- amountSignal.combineWith(nestSignal, antsSignal).map { case (amount, nest, ants) =>
-            if (DefaultWorkerAssignment.capacity(antTask, nest) != Long.MaxValue)
-              s"${amount / u}/${DefaultWorkerAssignment.availableCapacity(ants, antTask, nest) / u}"
-            else prettyNumberStr(amount)
+          child.text <-- amountSignal.combineWith(nestSignal, antsSignal).map {
+            case (amount, nest, ants) =>
+              if (DefaultWorkerAssignment.capacity(antTask, nest) != Long.MaxValue)
+                s"${amount / u}/${DefaultWorkerAssignment.availableCapacity(ants, antTask, nest) / u}"
+              else prettyNumberStr(amount)
           },
           ")"
         ),

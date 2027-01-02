@@ -154,7 +154,7 @@ object Utils {
     SaveLoad.initializeSlots()
     SaveLoad.loadFromLocalStorage() match {
       case Right(loaded) => SaveLoad.restore(loaded, manual = false)
-      case Left(error) =>
+      case Left(error)   =>
         pause = false
         if (error != SaveLoad.Missing) SaveLoad.showError(error)
     }
