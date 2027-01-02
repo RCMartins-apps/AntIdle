@@ -43,7 +43,7 @@ object UpgradeTuning {
       max: Int = 0
   ) {
     def accepts(value: Json): Boolean = value match {
-      case Json.Str(id) => choices.exists(_.value == id)
+      case Json.Str(id)    => choices.exists(_.value == id)
       case Json.Num(value) =>
         choices.isEmpty && value.compareTo(java.math.BigDecimal.valueOf(min.toLong)) >= 0 && value
           .compareTo(java.math.BigDecimal.valueOf(max.toLong)) <= 0
@@ -362,7 +362,7 @@ object UpgradeTuning {
                 case Nil                    => false
                 case id :: _ if id == start => true
                 case id :: rest if seen(id) => visit(rest, seen)
-                case id :: rest =>
+                case id :: rest             =>
                   visit(dependencies(id).filter(blocked).toList ::: rest, seen + id)
               }
             visit(dependencies(start).filter(blocked).toList, Set.empty)
@@ -441,7 +441,7 @@ object UpgradeTuning {
         seen: Set[UpgradeType]
     ): Either[CatalogProblem, Unit] =
       paths match {
-        case Nil => Right(())
+        case Nil          => Right(())
         case path :: rest =>
           val id = path.head
           if (seen(id)) visit(rest, seen)

@@ -394,7 +394,7 @@ object BalanceMain {
       } else UpgradeTuning.checkedCatalog(candidate)
       result match {
         case Right(catalog) => println(catalog.toJson)
-        case Left(error) =>
+        case Left(error)    =>
           println(error.toJson)
           js.Dynamic.global.process.exitCode = 1
       }

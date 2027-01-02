@@ -75,9 +75,8 @@ object ExplorationHelper {
       .unless(RaidProgression.isRaid(destination) || crews.isEmpty) {
         val key = resource(destination)
         val bestCargo = amount(load(data, crews.last, destination), key)
-        crews.find(crew =>
-          bestCargo > 0L && amount(load(data, crew, destination), key) >= bestCargo
-        )
+        crews
+          .find(crew => bestCargo > 0L && amount(load(data, crew, destination), key) >= bestCargo)
       }
       .flatten
   }
@@ -225,7 +224,7 @@ object ExplorationHelper {
         .find(amount(cargo, _) > 0L)
         .getOrElse(resource(destination))
       val retained = key match {
-        case "sugar" => received.basicResources.sugar.amount - removed.basicResources.sugar.amount
+        case "sugar"   => received.basicResources.sugar.amount - removed.basicResources.sugar.amount
         case "protein" =>
           received.basicResources.protein.amount - removed.basicResources.protein.amount
         case "water" => received.basicResources.water.amount - removed.basicResources.water.amount

@@ -121,7 +121,7 @@ private[main] object ExploreView {
                       party.mission match {
                         case "aphids" => s"Relocating ${party.aphids} aphids"
                         case "reveal" => "Exploring surroundings"
-                        case "study" =>
+                        case "study"  =>
                           s"Searching ${ExplorationMap.site(party.destination).label}"
                         case _ =>
                           val action = if (raid) "Raiding" else "Collecting"
@@ -998,7 +998,7 @@ private[main] object ExploreView {
                     .combineWith(feedback(site.id))
                     .map {
                       case (_, state) if state.kind == "unknown" => "Unexplored hexagon"
-                      case (items, state) =>
+                      case (items, state)                        =>
                         val status = Option.when(state.percent.isDefined || state.kind == "trail")(
                           state.label
                         )

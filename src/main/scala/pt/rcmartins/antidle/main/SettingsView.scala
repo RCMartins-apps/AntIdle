@@ -30,7 +30,7 @@ private[main] object SettingsView {
             SaveLoad.withWriteLock(
               SaveLoad.saveImportedColony(data, playtest = true) match {
                 case Left(error) => statusText.set(error.message)
-                case Right(_) =>
+                case Right(_)    =>
                   if (SaveLoad.inPlaytest)
                     SaveLoad.restore(SaveLoad.Loaded(data, recovered = false), manual = true)
                   else window.location.assign(SaveLoad.slotUrl(playtest = true))

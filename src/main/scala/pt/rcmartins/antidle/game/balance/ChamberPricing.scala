@@ -152,7 +152,7 @@ object ChamberPricing {
   private def bonusValue(bonus: UpgradeBonus): Option[(String, String, Long)] = bonus match {
     case UpgradeBonus.StorageCapacity(resource, amount) =>
       Some(("storageCapacity", resource, amount))
-    case UpgradeBonus.SlotCapacity(slot, count) => Some(("slotCapacity", slot, count.toLong))
+    case UpgradeBonus.SlotCapacity(slot, count)   => Some(("slotCapacity", slot, count.toLong))
     case UpgradeBonus.LayingSpeedPercent(percent) =>
       Some(("layingSpeedPercent", "", percent.toLong))
     case UpgradeBonus.ProductionPercent(source, percent) =>
@@ -282,9 +282,8 @@ object ChamberPricing {
     prices
       .get(kind.id)
       .exists(
-        _.requires.forall(id =>
-          UpgradeBalance.orderedIds.exists(t => t.name == id && upgrades(t).unlocked)
-        )
+        _.requires
+          .forall(id => UpgradeBalance.orderedIds.exists(t => t.name == id && upgrades(t).unlocked))
       )
 
   def cost(kind: ChamberType, level: Int): ActionCost = {

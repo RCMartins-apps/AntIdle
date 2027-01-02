@@ -169,7 +169,7 @@ object BroodProgression {
       case _                  => 0L
     }
     val limit = task match {
-      case AntTask.Tunneler => Long.MaxValue
+      case AntTask.Tunneler                               => Long.MaxValue
       case AntTask.Scavenger if a.standardWorkersUnlocked =>
         Math.max(0L, 2L * u - a.taskWorkers(task))
       case AntTask.BroodNurse =>

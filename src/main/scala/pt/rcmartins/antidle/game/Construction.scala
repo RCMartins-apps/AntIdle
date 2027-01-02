@@ -59,7 +59,7 @@ object Construction {
         case ((planned, queue), task) =>
           val count = planned.getOrElse(task.chamberType, 0)
           val allowed = task.chamberType match {
-            case c: ChamberType.Custom => ChamberPricing.available(c, data.upgrades)
+            case c: ChamberType.Custom    => ChamberPricing.available(c, data.upgrades)
             case ChamberType.RoyalNursery =>
               data.upgrades(RoyalNurseryPlanning).unlocked &&
                 nest.chambers.royalNurseryChamber.level == 0 && count == 0

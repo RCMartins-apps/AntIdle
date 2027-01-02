@@ -44,7 +44,7 @@ object AgingJobReplacement {
   private def room(data: AllData, ants: AntsData, task: AntTask): Long = {
     val limit = task match {
       case AntTask.AphidTender if !data.upgrades(UpgradeType.AphidTending).unlocked => 0L
-      case AntTask.TrailForager =>
+      case AntTask.TrailForager                                                     =>
         PheromoneTrails.targetWorkers(data.exploration)
       case _ => DefaultWorkerAssignment.capacity(task, data.nestAttributes)
     }

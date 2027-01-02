@@ -10,7 +10,7 @@ object DefaultWorkerAssignment {
     case AntTask.AphidTender    => AphidHusbandry.capacity(nest)
     case AntTask.SeedForager    => OutpostProgression.capacity(nest)
     case AntTask.Scavenger      => 2L * pt.rcmartins.antidle.game.Constants.u
-    case AntTask.BroodNurse =>
+    case AntTask.BroodNurse     =>
       ChamberBonuses.nurseryNurseCapacity(nest)
     case AntTask.RefuseCarrier =>
       if (Midden.visible(nest)) Midden.Places.toLong * pt.rcmartins.antidle.game.Constants.u else 0L

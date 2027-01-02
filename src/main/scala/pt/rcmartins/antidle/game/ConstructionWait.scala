@@ -38,7 +38,7 @@ object ConstructionWait {
         }
         capacity match {
           case Some(i) => Left(CapacityTooLow(names(i)))
-          case None =>
+          case None    =>
             val waits =
               required.indices.map(i => ResourceWait.ticks(required(i), stored(i), income(i)))
             if (waits.exists(_ < 0L)) Left(NeedsResources)

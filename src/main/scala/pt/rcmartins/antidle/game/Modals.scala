@@ -28,7 +28,7 @@ object Modals {
     def prepare(destination: Boolean): Unit = {
       val raw = fileSource.now().fold(dataVar.now())(_._2)
       SaveLoad.decode(raw) match {
-        case Left(error) => modalError.set(Some(error.message))
+        case Left(error)     => modalError.set(Some(error.message))
         case Right(incoming) =>
           Utils.useSignalValue[AllData](
             Utils.snapshotSignal,
@@ -67,7 +67,7 @@ object Modals {
         {
           SaveLoad.saveImportedColony(pending.incoming, pending.destination) match {
             case Left(error) => failed(error.message)
-            case Right(_) =>
+            case Right(_)    =>
               submitting.set(false)
               fileSource.set(None)
               dataVar.set("")

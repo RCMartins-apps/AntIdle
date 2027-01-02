@@ -578,17 +578,19 @@ private[main] object BroodView {
                 else "Aging · Next 5m"
               }.distinct
             ),
-            children <-- forecast.map(_.map { case (icon, caste, count) =>
-              val label = s"$count ${if (count == 1L) caste.stripSuffix("s") else caste}"
-              span(
-                className := "d-inline-flex align-items-center gap-1",
-                role := "img",
-                aria.label := label,
-                title := label,
-                ResourceIcons.icon(icon),
-                span(className := (if (count > 0L) "text-danger fw-bold" else ""), count.toString)
-              )
-            })
+            children <-- forecast.map(
+              _.map { case (icon, caste, count) =>
+                val label = s"$count ${if (count == 1L) caste.stripSuffix("s") else caste}"
+                span(
+                  className := "d-inline-flex align-items-center gap-1",
+                  role := "img",
+                  aria.label := label,
+                  title := label,
+                  ResourceIcons.icon(icon),
+                  span(className := (if (count > 0L) "text-danger fw-bold" else ""), count.toString)
+                )
+              }
+            )
           )
         },
       ),
